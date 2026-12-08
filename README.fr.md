@@ -46,6 +46,16 @@ npm test
 npm run build
 ```
 
+## Se connecter
+
+Les inscriptions sont fermées : les comptes se créent en ligne de commande, par une personne qui a accès à la base. Mettre le mot de passe dans un fichier (jamais sur la ligne de commande), puis lancer :
+
+```
+USER_EMAIL=vous@example.com USER_NAME="Votre Nom" USER_HANDLE=votre-identifiant-github PASSWORD_FILE=./password.txt npm run user:create
+```
+
+Le mot de passe fait de 12 à 128 caractères. L'identifiant est celui du membre sur GitHub, comparé au champ `owner` des sources. Supprimer ensuite le fichier du mot de passe. `DATABASE_URL` et `BETTER_AUTH_SECRET` (au moins 32 caractères) doivent être définis. La page de connexion est sur `/fr/login` et `/en/login`.
+
 ## Non affilié
 
 Vigie est un projet indépendant, non affilié à Salesforce.

@@ -46,6 +46,16 @@ npm test
 npm run build
 ```
 
+## Sign in
+
+Sign-up is closed: accounts are created from the command line by someone with access to the database. Put the password in a file (never on the command line), then run:
+
+```
+USER_EMAIL=you@example.com USER_NAME="Your Name" USER_HANDLE=your-github-handle PASSWORD_FILE=./password.txt npm run user:create
+```
+
+The password must be 12 to 128 characters long. The handle is the member's GitHub handle, matched against the `owner` of the sources. Delete the password file afterwards. `DATABASE_URL` and `BETTER_AUTH_SECRET` (at least 32 characters) must be set. The login page is at `/fr/login` and `/en/login`.
+
 ## Not affiliated
 
 Vigie is an independent project, not affiliated with Salesforce.

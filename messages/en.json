@@ -4,6 +4,13 @@
     "description": "An open-source tech watch engine: it collects, qualifies, publishes and readjusts a watch.",
     "repository": "Source code on GitHub"
   },
+  "Login": {
+    "title": "Sign in",
+    "email": "E-mail address",
+    "password": "Password",
+    "submit": "Sign in",
+    "error": "Incorrect e-mail address or password."
+  },
   "Footer": {
     "disclaimer": "Vigie is an independent project, not affiliated with Salesforce."
   }

@@ -12,10 +12,12 @@
     "packs:validate": "tsx scripts/packs-validate.ts",
     "packs:check": "tsx scripts/packs-check.ts",
     "collect": "tsx scripts/collect.ts",
+    "user:create": "tsx scripts/create-user.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
+    "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "feedsmith": "^3.1.0",
     "next": "16.5.1",

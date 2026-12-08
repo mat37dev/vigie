@@ -8,6 +8,13 @@
       "when": 1796754793509,
       "tag": "0000_bored_vermin",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796757897646,
+      "tag": "0001_nifty_valkyrie",
+      "breakpoints": true
     }
   ]
 }

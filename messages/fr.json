@@ -4,6 +4,13 @@
     "description": "Un moteur de veille technologique open source : il collecte, qualifie, publie et réajuste une veille.",
     "repository": "Code source sur GitHub"
   },
+  "Login": {
+    "title": "Connexion",
+    "email": "Adresse e-mail",
+    "password": "Mot de passe",
+    "submit": "Se connecter",
+    "error": "Adresse e-mail ou mot de passe incorrect."
+  },
   "Footer": {
     "disclaimer": "Vigie est un projet indépendant, non affilié à Salesforce."
   }
