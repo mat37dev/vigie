@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { createAuth, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../src/auth/auth";
 import { user } from "../src/db/auth-schema";
 import { closeDb, getDb } from "../src/db/client";
+import { githubLogin } from "../src/packs/schema";
 
 const REQUIRED = ["USER_EMAIL", "USER_NAME", "USER_HANDLE", "PASSWORD_FILE"] as const;
 
@@ -13,10 +14,15 @@ function readInput(): Record<(typeof REQUIRED)[number], string> {
   if (missing.length > 0) {
     throw new UsageError(`Missing environment variables: ${missing.join(", ")}`);
   }
+  const handle = githubLogin.safeParse(process.env.USER_HANDLE!.trim());
+  if (!handle.success) {
+    throw new UsageError(`USER_HANDLE ${handle.error.issues[0]?.message ?? "is invalid"}`);
+  }
   return {
     USER_EMAIL: process.env.USER_EMAIL!.trim().toLowerCase(),
     USER_NAME: process.env.USER_NAME!.trim(),
-    USER_HANDLE: process.env.USER_HANDLE!.trim(),
+    // GitHub logins are case-insensitive: stored in lower case, unique ignoring case.
+    USER_HANDLE: handle.data.toLowerCase(),
     PASSWORD_FILE: process.env.PASSWORD_FILE!.trim(),
   };
 }
@@ -55,6 +61,14 @@ async function main(): Promise<void> {
       throw new UsageError(`A user with the e-mail ${input.USER_EMAIL} already exists`);
     }
 
+    const sameHandle = await db
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.handle, input.USER_HANDLE));
+    if (sameHandle.length > 0) {
+      throw new UsageError(`A user with the handle ${input.USER_HANDLE} already exists`);
+    }
+
     // Sign-up is open on this instance only, which never serves requests.
     const auth = createAuth({ allowSignUp: true });
     await auth.api.signUpEmail({
@@ -65,6 +79,13 @@ async function main(): Promise<void> {
         password,
       },
     });
+    const [created] = await db
+      .select({ handle: user.handle })
+      .from(user)
+      .where(eq(user.email, input.USER_EMAIL));
+    if (created?.handle !== input.USER_HANDLE) {
+      throw new UsageError("The user was not created");
+    }
     console.log(`User created: ${input.USER_EMAIL} (${input.USER_HANDLE})`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);

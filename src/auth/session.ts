@@ -1,5 +1,7 @@
+import { hasLocale } from "next-intl";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { routing } from "@/i18n/routing";
 import { type Auth, getAuth } from "./auth";
 
 export type SessionUser = { id: string; email: string; name: string; handle: string };
@@ -17,11 +19,16 @@ export async function getSessionUser(
   return { id, email, name, handle };
 }
 
+/** Login page path for a locale; an unknown value falls back to the default locale. */
+export function loginPath(locale: string): string {
+  return `/${hasLocale(routing.locales, locale) ? locale : routing.defaultLocale}/login`;
+}
+
 /** The signed-in user of the current request; redirects to the login page otherwise. */
 export async function requireUser(locale: string): Promise<SessionUser> {
   const user = await getSessionUser(await headers());
   if (!user) {
-    redirect(`/${locale}/login`);
+    redirect(loginPath(locale));
   }
   return user;
 }

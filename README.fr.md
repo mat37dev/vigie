@@ -48,13 +48,35 @@ npm run build
 
 ## Se connecter
 
-Les inscriptions sont fermées : les comptes se créent en ligne de commande, par une personne qui a accès à la base. Mettre le mot de passe dans un fichier (jamais sur la ligne de commande), puis lancer :
+Les inscriptions sont fermées : les comptes se créent en ligne de commande, par une personne qui a accès à la base. Définir `DATABASE_URL` et `BETTER_AUTH_SECRET` (au moins 32 caractères), puis appliquer les migrations :
 
 ```
-USER_EMAIL=vous@example.com USER_NAME="Votre Nom" USER_HANDLE=votre-identifiant-github PASSWORD_FILE=./password.txt npm run user:create
+npm run db:migrate
 ```
 
-Le mot de passe fait de 12 à 128 caractères. L'identifiant est celui du membre sur GitHub, comparé au champ `owner` des sources. Supprimer ensuite le fichier du mot de passe. `DATABASE_URL` et `BETTER_AUTH_SECRET` (au moins 32 caractères) doivent être définis. La page de connexion est sur `/fr/login` et `/en/login`.
+Écrire le mot de passe dans un fichier hors du dépôt (jamais sur la ligne de commande), par exemple `~/vigie-password.txt`, puis créer l'utilisateur. Dans un shell POSIX :
+
+```
+export USER_EMAIL=vous@example.com
+export USER_NAME="Votre Nom"
+export USER_HANDLE=votre-identifiant-github
+export PASSWORD_FILE=~/vigie-password.txt
+npm run user:create
+```
+
+Dans PowerShell :
+
+```
+$env:USER_EMAIL = "vous@example.com"
+$env:USER_NAME = "Votre Nom"
+$env:USER_HANDLE = "votre-identifiant-github"
+$env:PASSWORD_FILE = "$HOME\vigie-password.txt"
+npm run user:create
+```
+
+Le mot de passe fait de 12 à 128 caractères. L'identifiant est celui du membre sur GitHub, comparé au champ `owner` des sources ; il est stocké en minuscules et doit être unique. Supprimer ensuite le fichier du mot de passe. La page de connexion est sur `/fr/login` et `/en/login`.
+
+Les tentatives de connexion sont limitées à 5 par 300 secondes, comptées par adresse client lue dans l'en-tête `X-Forwarded-For`. C'est fiable chez un hébergeur qui réécrit cet en-tête (Vercel le fait). Derrière un autre proxy, configurer les proxys de confiance de la bibliothèque d'authentification avant d'exposer le site. Définir `BETTER_AUTH_URL` avec l'origine à laquelle le site est servi.
 
 ## Non affilié
 

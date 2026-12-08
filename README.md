@@ -48,13 +48,35 @@ npm run build
 
 ## Sign in
 
-Sign-up is closed: accounts are created from the command line by someone with access to the database. Put the password in a file (never on the command line), then run:
+Sign-up is closed: accounts are created from the command line by someone with access to the database. Set `DATABASE_URL` and `BETTER_AUTH_SECRET` (at least 32 characters), then apply the migrations:
 
 ```
-USER_EMAIL=you@example.com USER_NAME="Your Name" USER_HANDLE=your-github-handle PASSWORD_FILE=./password.txt npm run user:create
+npm run db:migrate
 ```
 
-The password must be 12 to 128 characters long. The handle is the member's GitHub handle, matched against the `owner` of the sources. Delete the password file afterwards. `DATABASE_URL` and `BETTER_AUTH_SECRET` (at least 32 characters) must be set. The login page is at `/fr/login` and `/en/login`.
+Write the password to a file outside the repository (never on the command line), for instance `~/vigie-password.txt`, and create the user. In a POSIX shell:
+
+```
+export USER_EMAIL=you@example.com
+export USER_NAME="Your Name"
+export USER_HANDLE=your-github-handle
+export PASSWORD_FILE=~/vigie-password.txt
+npm run user:create
+```
+
+In PowerShell:
+
+```
+$env:USER_EMAIL = "you@example.com"
+$env:USER_NAME = "Your Name"
+$env:USER_HANDLE = "your-github-handle"
+$env:PASSWORD_FILE = "$HOME\vigie-password.txt"
+npm run user:create
+```
+
+The password must be 12 to 128 characters long. The handle is the member's GitHub login, matched against the `owner` of the sources; it is stored in lower case and must be unique. Delete the password file afterwards. The login page is at `/fr/login` and `/en/login`.
+
+Sign-in attempts are limited to 5 per 300 seconds, counted per client address taken from the `X-Forwarded-For` header. That is reliable on a host that overwrites the header (Vercel does). Behind any other proxy, configure the trusted proxy settings of the authentication library before exposing the site. Set `BETTER_AUTH_URL` to the origin the site is served from.
 
 ## Not affiliated
 

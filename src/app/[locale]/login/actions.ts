@@ -8,12 +8,12 @@ import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
 
 // Request headers the auth handler needs to check the origin and to rate-limit by client.
-const FORWARDED_HEADERS = ["origin", "referer", "user-agent", "x-forwarded-for", "x-real-ip"];
+const FORWARDED_HEADERS = ["origin", "referer", "user-agent", "x-forwarded-for"];
 
 function authUrl(requestHeaders: Headers): URL {
-  const base =
-    process.env.BETTER_AUTH_URL ??
-    `${requestHeaders.get("x-forwarded-proto") ?? "http"}://${requestHeaders.get("host") ?? "localhost:3000"}`;
+  const proto = requestHeaders.get("x-forwarded-proto")?.split(",")[0]?.trim() || "http";
+  const host = requestHeaders.get("host") || "localhost:3000";
+  const base = process.env.BETTER_AUTH_URL || `${proto}://${host}`;
   return new URL("/api/auth/sign-in/email", base);
 }
 
@@ -36,16 +36,23 @@ export async function signIn(formData: FormData): Promise<void> {
     }
   }
 
-  const response = await getAuth().handler(
-    new Request(authUrl(requestHeaders), {
-      method: "POST",
-      headers: forwarded,
-      body: JSON.stringify({
-        email: String(formData.get("email") ?? ""),
-        password: String(formData.get("password") ?? ""),
+  let response: Response;
+  try {
+    response = await getAuth().handler(
+      new Request(authUrl(requestHeaders), {
+        method: "POST",
+        headers: forwarded,
+        body: JSON.stringify({
+          email: String(formData.get("email") ?? ""),
+          password: String(formData.get("password") ?? ""),
+        }),
       }),
-    }),
-  );
+    );
+  } catch (error) {
+    // Whatever went wrong, the visitor sees the same message; the cause stays in the server log.
+    console.error("Sign-in failed", error);
+    redirect(`/${locale}/login?error=1`);
+  }
 
   if (!response.ok) {
     redirect(`/${locale}/login?error=1`);

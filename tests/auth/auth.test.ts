@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuth } from "@/auth/auth";
-import { getSessionUser } from "@/auth/session";
+import { getSessionUser, loginPath } from "@/auth/session";
 import type { Db } from "@/db/client";
-import { user } from "@/db/auth-schema";
+import { session, user } from "@/db/auth-schema";
 import { closeTestDb, createTestDb } from "../helpers/db";
 
 const TEST_SECRET = "test-only-secret-with-at-least-32-characters";
@@ -38,6 +38,13 @@ function post(path: string, body: unknown): Request {
   });
 }
 
+function cookieOf(response: Response): string {
+  return response.headers
+    .getSetCookie()
+    .map((entry) => entry.split(";")[0])
+    .join("; ");
+}
+
 function signIn(password: string): Request {
   return post("/sign-in/email", { email: MEMBER.email, password });
 }
@@ -59,7 +66,7 @@ describe("auth", () => {
     expect(await db.select().from(user)).toHaveLength(0);
   });
 
-  it("a handle supplied by a client in a sign-up body is refused", async () => {
+  it("sign-up is refused when the body carries a handle too", async () => {
     const auth = createAuth({ db });
 
     const response = await auth.handler(post("/sign-up/email", MEMBER));
@@ -75,10 +82,7 @@ describe("auth", () => {
     const response = await auth.handler(signIn(MEMBER.password));
     expect(response.status).toBe(200);
 
-    const cookie = response.headers
-      .getSetCookie()
-      .map((entry) => entry.split(";")[0])
-      .join("; ");
+    const cookie = cookieOf(response);
     expect(cookie).not.toBe("");
 
     const sessionUser = await getSessionUser(new Headers({ cookie }), auth);
@@ -88,6 +92,40 @@ describe("auth", () => {
       name: MEMBER.name,
       handle: MEMBER.handle,
     });
+  });
+
+  it("a signed-in user cannot change its own handle", async () => {
+    await createMember();
+    const auth = createAuth({ db });
+    const cookie = cookieOf(await auth.handler(signIn(MEMBER.password)));
+
+    const request = post("/update-user", { handle: "someone-else" });
+    request.headers.set("cookie", cookie);
+    const response = await auth.handler(request);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "FIELD_NOT_ALLOWED" });
+    const [row] = await db.select({ handle: user.handle }).from(user);
+    expect(row?.handle).toBe(MEMBER.handle);
+  });
+
+  it("two users cannot share a handle, whatever its case", async () => {
+    await createMember();
+    const open = createAuth({ allowSignUp: true, db });
+
+    await expect(
+      open.api.signUpEmail({
+        body: { ...MEMBER, email: "other@example.com", handle: MEMBER.handle.toUpperCase() },
+      }),
+    ).rejects.toThrow();
+
+    expect(await db.select().from(user)).toHaveLength(1);
+  });
+
+  it("creating a user leaves no session behind", async () => {
+    await createMember();
+
+    expect(await db.select().from(session)).toHaveLength(0);
   });
 
   it("a wrong password is refused", async () => {
@@ -122,5 +160,12 @@ describe("auth", () => {
     const auth = createAuth({ db });
 
     expect(await getSessionUser(new Headers(), auth)).toBeNull();
+  });
+
+  it("loginPath falls back to the default locale for an unknown segment", () => {
+    expect(loginPath("en")).toBe("/en/login");
+    expect(loginPath("fr")).toBe("/fr/login");
+    expect(loginPath("//evil.example")).toBe("/fr/login");
+    expect(loginPath("")).toBe("/fr/login");
   });
 });

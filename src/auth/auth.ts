@@ -40,6 +40,8 @@ function buildAuth(options: CreateAuthOptions) {
       disableSignUp: !allowSignUp,
       minPasswordLength: PASSWORD_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
+      // Creating a user must not leave a session behind.
+      autoSignIn: false,
     },
     user: {
       additionalFields: {

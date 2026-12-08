@@ -1,5 +1,5 @@
 {
-  "id": "0f75513a-4e07-44cd-9586-da96feb35d60",
+  "id": "497a916e-71d7-4d5a-a038-4af5ebe93193",
   "prevId": "e6214879-dad7-4a36-9ae8-f4f6f3fc2178",
   "version": "7",
   "dialect": "postgresql",
@@ -782,7 +782,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "user_handle_lower_idx": {
+          "name": "user_handle_lower_idx",
+          "columns": [
+            {
+              "expression": "lower(\"handle\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {

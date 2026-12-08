@@ -19,7 +19,7 @@ const text = z.string().trim().min(1, "must not be empty");
 const localized = z.strictObject({ fr: text, en: text });
 
 // GitHub login rules: alphanumeric and single hyphens, no leading or trailing hyphen, 1-39 characters.
-const githubLogin = z
+export const githubLogin = z
   .string()
   .regex(
     /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i,
