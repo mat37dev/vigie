@@ -1,7 +1,7 @@
 import type { Pack, SourceConfig } from "@/packs/schema";
 import type { Connector } from "./connectors";
 import { matchItem } from "./filter";
-import { mapWithLimit, SOURCE_CONCURRENCY } from "./run";
+import { describeError, mapWithLimit, SOURCE_CONCURRENCY } from "./run";
 
 export type SourceCheck = {
   source: SourceConfig;
@@ -27,13 +27,6 @@ export type CheckDeps = {
   fetch: typeof fetch;
   now: () => Date;
 };
-
-const ERROR_MAX = 200;
-
-function describeError(error: unknown): string {
-  const raw = error instanceof Error ? error.message || error.name : String(error);
-  return raw.replace(/\s+/g, " ").trim().slice(0, ERROR_MAX) || "unknown error";
-}
 
 async function checkSource(pack: Pack, source: SourceConfig, deps: CheckDeps): Promise<SourceCheck> {
   try {
@@ -92,8 +85,8 @@ export function renderCheck(rows: SourceCheck[]): string {
   const summary = summarizeCheck(rows);
   const noun = summary.total === 1 ? "source" : "sources";
   lines.push(
-    `${summary.total} ${noun}: ${summary.ok} ok, ${summary.frenchOk} French ok, ` +
-      `${summary.categories.length} categories among ok sources (${summary.categories.join(", ")})`,
+    `${summary.total} ${noun}: ${summary.ok} ok, ${summary.frenchOk} French ok; ` +
+      `categories among ok sources: ${summary.categories.length} (${summary.categories.join(", ")})`,
   );
   return lines.join("\n");
 }

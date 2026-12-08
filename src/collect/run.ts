@@ -45,7 +45,7 @@ type Job = { pack: Pack; config: SourceConfig; row: Source };
  * One-line, bounded description of a failure. The root cause is preferred: a database driver wraps its
  * error in a message that repeats the whole statement and its parameters, which must not reach the logs.
  */
-function describeError(error: unknown): string {
+export function describeError(error: unknown): string {
   const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
   const raw = cause instanceof Error ? cause.message || cause.name : String(cause);
   return raw.replace(/\s+/g, " ").trim().slice(0, ERROR_MAX) || "unknown error";

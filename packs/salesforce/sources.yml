@@ -197,15 +197,6 @@ sources:
     method: push
     owner: mat37dev
     filter: all
-  - id: sf-dreamforce-blog
-    name: Salesforce Blog, Dreamforce category
-    url: https://www.salesforce.com/blog/category/dreamforce/feed/
-    type: rss
-    lang: en
-    category: events
-    method: push
-    owner: mat37dev
-    filter: all
   - id: stackexchange-salesforce
     name: Salesforce Stack Exchange
     url: https://salesforce.stackexchange.com/feeds

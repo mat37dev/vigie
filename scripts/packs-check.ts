@@ -19,6 +19,10 @@ async function main(): Promise<void> {
   }
 
   const wanted = process.argv[2];
+  if (wanted === undefined && packs.length === 0) {
+    console.log("0 packs");
+    return;
+  }
   const selected = wanted === undefined ? packs : packs.filter((pack) => pack.config.id === wanted);
   if (selected.length === 0) {
     const known = packs.map((pack) => pack.config.id).join(", ") || "none";

@@ -115,6 +115,6 @@ describe("renderCheck", () => {
     expect(lines[0]).toMatch(/^source\s+status\s+entries\s+newest\s+passing$/);
     expect(lines[1]).toMatch(/^good\s+ok\s+50\s+2026-12-05\s+12\/50$/);
     expect(lines[2]).toMatch(/^bad\s+error: HTTP 404\s+0\s+-\s+0\/0$/);
-    expect(lines.at(-1)).toBe("2 sources: 1 ok, 1 French ok, 1 categories among ok sources (press)");
+    expect(lines.at(-1)).toBe("2 sources: 1 ok, 1 French ok; categories among ok sources: 1 (press)");
   });
 });

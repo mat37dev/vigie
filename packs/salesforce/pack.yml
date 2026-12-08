@@ -11,7 +11,7 @@ terms:
   - MuleSoft
   - Trailhead
   - Dreamforce
-  - Data Cloud
+  - Data 360
   - Lightning Web Components
 axes:
   - id: plateforme
@@ -21,37 +21,60 @@ axes:
     keywords:
       fr:
         - notes de version
+        - spring '2*
+        - summer '2*
+        - winter '2*
+        - mise à jour saisonnière
         - version d'api
         - versions d'api
         - fin de support
         - fin de vie
-        - mise à jour saisonnière
         - composants web lightning
-        - apex
         - lwc
+        - classe apex
+        - classes apex
+        - code apex
+        - déclencheur apex
+        - déclencheurs apex
+        - flow builder
+        - screen flow*
+        - record-triggered flow*
+        - flow orchestration
+        - flux déclench*
         - salesforce cli
-        - flux déclenché
+        - data cloud
+        - data 360
       en:
         - release notes
-        - spring release*
-        - summer release*
-        - winter release*
+        - spring '2*
+        - summer '2*
+        - winter '2*
+        - seasonal release*
         - api version*
+        - api deprecation*
         - end of support
-        - retirement*
-        - deprecat*
-        - apex
-        - lwc
+        - end of life
+        - feature retirement*
         - lightning web component*
-        - salesforce flow*
+        - lwc
+        - apex class*
+        - apex trigger*
+        - apex test*
+        - apex code
+        - flow builder
+        - screen flow*
         - record-triggered flow*
+        - flow orchestration
+        - salesforce flow*
         - salesforce cli
         - sf cli
         - scratch org*
         - metadata api
+        - data cloud
+        - data 360
     queries:
-      - '("Salesforce" OR "Apex" OR "Lightning Web Components") AND ("release notes" OR "API version" OR "retirement" OR "end of support") after:2026-01-01'
-      - '("Salesforce" OR "Apex" OR "LWC") AND ("notes de version" OR "fin de support" OR "mise à jour saisonnière" OR "version d''API") after:2026-01-01'
+      - '("Salesforce" OR "Apex" OR "Lightning Web Components") AND ("release notes" OR "API version" OR "feature retirement" OR "end of support")'
+      - '("Salesforce" OR "Apex" OR "LWC") AND ("notes de version" OR "fin de support" OR "mise à jour saisonnière" OR "version d''API")'
   - id: ia-agents
     name:
       fr: IA et agents
@@ -59,18 +82,23 @@ axes:
     keywords:
       fr:
         - agentforce
-        - einstein
+        - einstein gpt
+        - einstein copilot
+        - einstein trust layer
         - agent ia
         - agents ia
         - ia agentique
         - agentique
         - ia générative
         - moteur de raisonnement
-        - modèle* de langage
+        - modèle de langage
+        - modèles de langage
         - prompt builder
       en:
         - agentforce
-        - einstein
+        - einstein gpt
+        - einstein copilot
+        - einstein trust layer
         - ai agent*
         - agentic
         - generative ai
@@ -83,8 +111,8 @@ axes:
         - model context protocol
         - agent script
     queries:
-      - 'site:salesforce.com/blog ("Agentforce" OR "Einstein" OR "Prompt Builder") AND ("AI agents" OR "reasoning engine" OR "LLM") after:2026-01-01'
-      - '("Agentforce" OR "Einstein") AND ("agents IA" OR "IA agentique" OR "moteur de raisonnement" OR "modèle de langage") after:2026-01-01'
+      - '("Agentforce" OR "Einstein Copilot" OR "Prompt Builder") AND ("AI agents" OR "reasoning engine" OR "LLM")'
+      - '("Agentforce" OR "Einstein") AND ("agents IA" OR "IA agentique" OR "moteur de raisonnement" OR "modèle de langage")'
   - id: marche
     name:
       fr: Marché et carrières
@@ -94,44 +122,60 @@ axes:
         - résultats trimestriels
         - résultats financiers
         - rachat*
-        - racheter
-        - acquisition*
-        - concurrent*
-        - servicenow
-        - hubspot
-        - dynamics 365
-        - certification*
-        - recrutement*
-        - salaire*
-        - dreamforce
-        - trailblazerdx
+        - rachet*
+        - acquiert
+        - a acquis
+        - va acquérir
+        - s'offre
+        - met la main sur
         - parts de marché
-      en:
-        - earnings
-        - quarterly results
-        - fiscal year
-        - acquisition*
-        - acquire*
-        - market share
-        - competitor*
         - servicenow
         - hubspot
         - microsoft dynamics
         - dynamics 365
-        - certification*
-        - job market
-        - salary
-        - salaries
-        - layoffs
+        - certification salesforce
+        - certifications salesforce
+        - administrateur certifié
+        - offre d'emploi
+        - offres d'emploi
+        - emploi salesforce
+        - emplois salesforce
+        - recrute*
         - dreamforce
         - trailblazerdx
         - tdx
+      en:
+        - quarterly earnings
+        - earnings call
+        - quarterly results
+        - salesforce acquisition*
+        - acquires
+        - salesforce to acquire
+        - agreement to acquire
+        - acquired by salesforce
+        - market share
+        - servicenow
+        - hubspot
+        - microsoft dynamics
+        - dynamics 365
+        - salesforce certification*
+        - certified administrator
+        - certified platform developer
+        - job market
+        - salesforce salary
+        - salesforce salaries
+        - salesforce hiring
+        - salesforce layoff*
+        - salesforce job cuts
+        - dreamforce
+        - trailblazerdx
+        - tdx
+        - world tour
     queries:
-      - 'Salesforce AND (earnings OR acquisition OR "market share" OR layoffs) AND (ServiceNow OR HubSpot OR "Microsoft Dynamics") after:2026-01-01'
-      - '(site:lemagit.fr OR site:lemondeinformatique.fr OR site:silicon.fr) AND Salesforce AND (résultats OR rachat OR "parts de marché" OR concurrent) after:2026-01-01'
+      - 'Salesforce AND ("quarterly earnings" OR acquisition OR "market share" OR layoffs) AND (ServiceNow OR HubSpot OR "Microsoft Dynamics")'
+      - '(site:lemagit.fr OR site:lemondeinformatique.fr OR site:silicon.fr) AND Salesforce AND (résultats OR rachat OR "parts de marché" OR concurrent)'
 tags:
   - release
-  - security
   - agentforce
   - data-cloud
   - devtools
