@@ -13,3 +13,8 @@ export async function createTestDb(): Promise<Db> {
   await migrate(db, { migrationsFolder });
   return db;
 }
+
+/** Releases the in-memory database created by `createTestDb`. */
+export async function closeTestDb(db: Db): Promise<void> {
+  await (db as unknown as { $client: PGlite }).$client.close();
+}

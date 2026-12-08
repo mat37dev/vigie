@@ -1,0 +1,370 @@
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ConnectorError, type Connector, type RawEntry } from "@/collect/connectors";
+import { exitCodeFor, runCollect, type CollectReport } from "@/collect/run";
+import { syncPacks } from "@/collect/sync";
+import type { Db } from "@/db/client";
+import { collectRuns, items, sourceStats, sources } from "@/db/schema";
+import type { Pack } from "@/packs/schema";
+import { closeTestDb, createTestDb } from "../helpers/db";
+import { makePack, makeSource } from "../helpers/packs";
+
+const NOW = new Date("2026-12-08T12:00:00Z");
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+let db: Db;
+
+beforeEach(async () => {
+  db = await createTestDb();
+});
+
+afterEach(async () => {
+  await closeTestDb(db);
+});
+
+function daysAgo(days: number): Date {
+  return new Date(NOW.getTime() - days * DAY_MS);
+}
+
+function entry(path: string, overrides: Partial<RawEntry> = {}): RawEntry {
+  return {
+    url: `https://ex.com/${path}`,
+    title: `LWC tip ${path}`,
+    excerpt: "About components",
+    publishedAt: daysAgo(1),
+    ...overrides,
+  };
+}
+
+function fixed(entries: RawEntry[]): Connector {
+  return async () => entries;
+}
+
+async function collect(packs: Pack[], connector: Connector, now: Date = NOW): Promise<CollectReport> {
+  await syncPacks(db, packs, now);
+  return runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => now });
+}
+
+async function sourceRow(id: string) {
+  const [row] = await db.select().from(sources).where(eq(sources.id, id));
+  return row;
+}
+
+const single = (sourceOverrides = {}) => [makePack("sf", [makeSource("a", sourceOverrides)])];
+
+describe("runCollect", () => {
+  it("a first run ignores entries older than 14 days", async () => {
+    const report = await collect(
+      single(),
+      fixed([
+        entry("recent", { publishedAt: daysAgo(2) }),
+        entry("mid", { publishedAt: daysAgo(13) }),
+        entry("old", { publishedAt: daysAgo(20) }),
+      ]),
+    );
+
+    const [source] = report.sources;
+    expect(source.inserted + source.filtered).toBe(2);
+    expect(source.tooOld).toBe(1);
+    expect(source.fetched).toBe(3);
+    expect(await db.select().from(items)).toHaveLength(2);
+  });
+
+  it("keeps entries exactly 14 days old and entries without a date on a first run", async () => {
+    const report = await collect(
+      single(),
+      fixed([
+        entry("edge", { publishedAt: daysAgo(14) }),
+        entry("undated", { publishedAt: null }),
+        entry("just-over", { publishedAt: new Date(daysAgo(14).getTime() - 1) }),
+      ]),
+    );
+    expect(report.sources[0]).toMatchObject({ inserted: 2, tooOld: 1 });
+  });
+
+  it("a later run keeps old entries", async () => {
+    const packs = single();
+    await collect(packs, fixed([entry("first")]));
+    const report = await runCollect(db, packs, {
+      connectors: { rss: fixed([entry("old", { publishedAt: daysAgo(60) })]) },
+      fetch,
+      now: () => NOW,
+    });
+
+    expect(report.sources[0]).toMatchObject({ inserted: 1, tooOld: 0 });
+    expect(await db.select().from(items)).toHaveLength(2);
+  });
+
+  it("stores the canonical url, hash, lang, dates, state and axes of an item", async () => {
+    await collect(
+      single({ lang: "fr" }),
+      fixed([
+        entry("a?utm_source=rss", {
+          title: "LWC component news",
+          excerpt: "short",
+          publishedAt: daysAgo(3),
+        }),
+      ]),
+    );
+    const [row] = await db.select().from(items);
+    expect(row).toMatchObject({
+      packId: "sf",
+      sourceId: "sf/a",
+      url: "https://ex.com/a",
+      title: "LWC component news",
+      excerpt: "short",
+      lang: "fr",
+      publishedAt: daysAgo(3),
+      collectedAt: NOW,
+      state: "new",
+      axes: ["components"],
+    });
+    expect(row.urlHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("ignores an entry whose address cannot be made canonical", async () => {
+    const report = await collect(single(), fixed([entry("ok"), entry("x", { url: "ftp://ex.com/file" })]));
+    expect(report.sources[0]).toMatchObject({ fetched: 2, inserted: 1, duplicates: 0 });
+    expect(await db.select().from(items)).toHaveLength(1);
+  });
+
+  it("counts two entries with the same canonical address in one batch as one insert and one duplicate", async () => {
+    const report = await collect(
+      single(),
+      fixed([entry("a?utm_source=rss"), entry("a/")]),
+    );
+    expect(report.sources[0]).toMatchObject({ inserted: 1, duplicates: 1 });
+  });
+
+  it("the same article from two sources is stored once", async () => {
+    const packs = [makePack("sf", [makeSource("first"), makeSource("second")])];
+    await syncPacks(db, packs, NOW);
+    const connector: Connector = async (source) =>
+      source.id === "first" ? [entry("a?utm_source=rss")] : [entry("a/")];
+    const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
+
+    expect(await db.select().from(items)).toHaveLength(1);
+    const byId = Object.fromEntries(report.sources.map((s) => [s.id, s]));
+    expect(byId["sf/first"]).toMatchObject({ inserted: 1, duplicates: 0 });
+    expect(byId["sf/second"]).toMatchObject({ inserted: 0, duplicates: 1 });
+  });
+
+  it("a failing source does not stop the others", async () => {
+    const packs = [makePack("sf", [makeSource("bad"), makeSource("good")])];
+    await syncPacks(db, packs, NOW);
+    const connector: Connector = async (source) => {
+      if (source.id === "bad") throw new ConnectorError("bad", "HTTP 503");
+      return [entry("a")];
+    };
+    const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
+
+    expect(report.sources.map((s) => [s.id, s.status])).toEqual([
+      ["sf/bad", "error"],
+      ["sf/good", "ok"],
+    ]);
+    expect(report.sources[0].error).toBe("HTTP 503");
+    const bad = await sourceRow("sf/bad");
+    expect(bad).toMatchObject({ lastStatus: "error", lastError: "HTTP 503", lastRunAt: NOW, lastSuccessAt: null });
+    const good = await sourceRow("sf/good");
+    expect(good).toMatchObject({ lastStatus: "ok", lastError: null, lastRunAt: NOW, lastSuccessAt: NOW });
+    expect(await db.select().from(items)).toHaveLength(1);
+  });
+
+  it("a source's second failure keeps its last_success_at", async () => {
+    const packs = single();
+    await collect(packs, fixed([entry("a")]));
+    const later = new Date(NOW.getTime() + DAY_MS);
+    const failing: Connector = async () => {
+      throw new Error("boom\nsecond line " + "x".repeat(400));
+    };
+    const report = await runCollect(db, packs, { connectors: { rss: failing }, fetch, now: () => later });
+
+    const row = await sourceRow("sf/a");
+    expect(row.lastStatus).toBe("error");
+    expect(row.lastRunAt).toEqual(later);
+    expect(row.lastSuccessAt).toEqual(NOW);
+    expect(row.lastError).not.toContain("\n");
+    expect(row.lastError!.length).toBeLessThanOrEqual(300);
+    expect(report.sources[0].error).toBe(row.lastError);
+  });
+
+  it("a missing connector is reported as a source error", async () => {
+    const packs = single();
+    await syncPacks(db, packs, NOW);
+    const report = await runCollect(db, packs, { connectors: {}, fetch, now: () => NOW });
+
+    expect(report.sources[0]).toMatchObject({ status: "error", error: "no connector for type rss" });
+    expect((await sourceRow("sf/a")).lastError).toBe("no connector for type rss");
+  });
+
+  it("running twice inserts nothing new", async () => {
+    const packs = single();
+    const connector = fixed([entry("a"), entry("b")]);
+    const first = await collect(packs, connector);
+    const second = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
+
+    expect(first.sources[0]).toMatchObject({ inserted: 2, duplicates: 0 });
+    expect(second.sources[0]).toMatchObject({ inserted: 0, filtered: 0, duplicates: 2 });
+    expect(await db.select().from(items)).toHaveLength(2);
+  });
+
+  it("two overlapping runs neither fail nor duplicate", async () => {
+    const packs = [makePack("sf", [makeSource("a"), makeSource("b")])];
+    await syncPacks(db, packs, NOW);
+    const connector: Connector = async (source) => [entry(`${source.id}-1`), entry(`${source.id}-2`), entry("shared")];
+    const deps = { connectors: { rss: connector }, fetch, now: () => NOW };
+
+    const [one, two] = await Promise.all([runCollect(db, packs, deps), runCollect(db, packs, deps)]);
+
+    expect(await db.select().from(items)).toHaveLength(5);
+    const reports = [...one.sources, ...two.sources];
+    expect(reports.every((s) => s.status === "ok")).toBe(true);
+    expect(reports.reduce((sum, s) => sum + s.inserted, 0)).toBe(5);
+    expect(reports.reduce((sum, s) => sum + s.duplicates, 0)).toBe(4 * 3 - 5);
+    const stats = await db.select().from(sourceStats);
+    expect(stats.reduce((sum, s) => sum + s.newCount, 0)).toBe(5);
+    expect(stats.reduce((sum, s) => sum + s.duplicateCount, 0)).toBe(7);
+  });
+
+  it("an item that matches no pack term is stored as filtered", async () => {
+    const report = await collect(
+      single(),
+      fixed([entry("on-topic"), entry("off", { title: "Unrelated news", excerpt: "nothing" })]),
+    );
+    expect(report.sources[0]).toMatchObject({ inserted: 1, filtered: 1 });
+    const rows = await db.select().from(items);
+    expect(rows.map((r) => [r.title, r.state]).sort()).toEqual([
+      ["LWC tip on-topic", "new"],
+      ["Unrelated news", "filtered"],
+    ]);
+  });
+
+  it("stores everything as new when the source filter is all", async () => {
+    const report = await collect(single({ filter: "all" }), fixed([entry("off", { title: "Unrelated", excerpt: "" })]));
+    expect(report.sources[0]).toMatchObject({ inserted: 1, filtered: 0 });
+  });
+
+  it("filtered items older than 90 days are deleted, their counts stay in source_stats", async () => {
+    const packs = single();
+    const old = daysAgo(100);
+    await collect(packs, fixed([entry("off", { title: "Unrelated", excerpt: "" }), entry("on")]), old);
+    expect(await db.select().from(items)).toHaveLength(2);
+
+    await runCollect(db, packs, { connectors: { rss: fixed([]) }, fetch, now: () => NOW });
+
+    const rows = await db.select().from(items);
+    expect(rows.map((r) => r.state)).toEqual(["new"]);
+    const [stat] = await db.select().from(sourceStats).where(eq(sourceStats.day, "2026-08-30"));
+    expect(stat).toMatchObject({ newCount: 1, filteredCount: 1 });
+  });
+
+  it("keeps filtered items collected less than 90 days ago", async () => {
+    const packs = single();
+    await collect(packs, fixed([entry("off", { title: "Unrelated", excerpt: "" })]), daysAgo(89));
+    await runCollect(db, packs, { connectors: { rss: fixed([]) }, fetch, now: () => NOW });
+    expect(await db.select().from(items)).toHaveLength(1);
+  });
+
+  it("source_stats accumulates across two runs on the same day", async () => {
+    const packs = single();
+    await collect(packs, fixed([entry("a"), entry("off", { title: "Unrelated", excerpt: "" })]));
+    await runCollect(db, packs, {
+      connectors: { rss: fixed([entry("a"), entry("b")]) },
+      fetch,
+      now: () => new Date("2026-12-08T20:00:00Z"),
+    });
+
+    const stats = await db.select().from(sourceStats);
+    expect(stats).toHaveLength(1);
+    expect(stats[0]).toMatchObject({
+      sourceId: "sf/a",
+      day: "2026-12-08",
+      newCount: 2,
+      filteredCount: 1,
+      duplicateCount: 1,
+    });
+  });
+
+  it("records one collect_runs row per run", async () => {
+    const packs = [makePack("sf", [makeSource("bad"), makeSource("good")])];
+    await syncPacks(db, packs, NOW);
+    const connector: Connector = async (source) => {
+      if (source.id === "bad") throw new ConnectorError("bad", "HTTP 500");
+      return [entry("a"), entry("off", { title: "Unrelated", excerpt: "" })];
+    };
+    await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
+
+    const runs = await db.select().from(collectRuns);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({
+      startedAt: NOW,
+      finishedAt: NOW,
+      sourcesOk: 1,
+      sourcesFailed: 1,
+      itemsNew: 1,
+      itemsFiltered: 1,
+    });
+  });
+
+  it("skips removed sources and sources of packs that were not given", async () => {
+    const both = [makePack("sf", [makeSource("a"), makeSource("b")]), makePack("other", [makeSource("x")])];
+    await syncPacks(db, both, daysAgo(1));
+    const current = [makePack("sf", [makeSource("a")])];
+    await syncPacks(db, current, NOW);
+    const seen: string[] = [];
+    const connector: Connector = async (source) => {
+      seen.push(source.id);
+      return [];
+    };
+    const report = await runCollect(db, current, { connectors: { rss: connector }, fetch, now: () => NOW });
+
+    expect(seen).toEqual(["a"]);
+    expect(report.sources.map((s) => s.id)).toEqual(["sf/a"]);
+  });
+
+  it("runs at most four sources at the same time", async () => {
+    const packs = [makePack("sf", Array.from({ length: 9 }, (_, i) => makeSource(`s${i}`)))];
+    await syncPacks(db, packs, NOW);
+    let active = 0;
+    let peak = 0;
+    const connector: Connector = async () => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active -= 1;
+      return [];
+    };
+    const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
+
+    expect(peak).toBe(4);
+    expect(report.sources).toHaveLength(9);
+  });
+});
+
+describe("exitCodeFor", () => {
+  const report = (...statuses: ("ok" | "error")[]): CollectReport => ({
+    startedAt: NOW,
+    finishedAt: NOW,
+    sources: statuses.map((status, i) => ({
+      id: `sf/s${i}`,
+      status,
+      fetched: 0,
+      inserted: 0,
+      filtered: 0,
+      duplicates: 0,
+      tooOld: 0,
+    })),
+  });
+
+  it("returns 0 for a partial success", () => {
+    expect(exitCodeFor(report("ok", "error"))).toBe(0);
+  });
+
+  it("returns 1 when every source failed", () => {
+    expect(exitCodeFor(report("error", "error"))).toBe(1);
+  });
+
+  it("returns 0 when there is no source", () => {
+    expect(exitCodeFor(report())).toBe(0);
+  });
+});

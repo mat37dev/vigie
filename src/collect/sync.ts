@@ -1,0 +1,57 @@
+import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
+import type { Db } from "@/db/client";
+import { packs as packsTable, sources as sourcesTable } from "@/db/schema";
+import type { Pack } from "@/packs/schema";
+
+/**
+ * Mirror the pack files into the database. Packs absent from `packs` are left untouched; within a given
+ * pack, a source missing from its file is marked removed (it keeps its data) and comes back when it returns.
+ */
+export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<void> {
+  await db.transaction(async (tx) => {
+    for (const { config, sources } of packs) {
+      await tx
+        .insert(packsTable)
+        .values({ id: config.id, config, syncedAt: now })
+        .onConflictDoUpdate({ target: packsTable.id, set: { config, syncedAt: now } });
+
+      for (const source of sources) {
+        const fields = {
+          name: source.name,
+          url: source.url,
+          type: source.type,
+          lang: source.lang,
+          category: source.category,
+          method: source.method,
+          owner: source.owner,
+          filter: source.filter,
+        };
+        await tx
+          .insert(sourcesTable)
+          .values({
+            id: `${config.id}/${source.id}`,
+            packId: config.id,
+            key: source.id,
+            ...fields,
+            firstSeenAt: now,
+          })
+          .onConflictDoUpdate({
+            target: sourcesTable.id,
+            set: { ...fields, removedAt: null },
+          });
+      }
+
+      const keys = sources.map((source) => source.id);
+      await tx
+        .update(sourcesTable)
+        .set({ removedAt: now })
+        .where(
+          and(
+            eq(sourcesTable.packId, config.id),
+            isNull(sourcesTable.removedAt),
+            keys.length > 0 ? notInArray(sourcesTable.key, keys) : sql`true`,
+          ),
+        );
+    }
+  });
+}
