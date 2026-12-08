@@ -1,0 +1,48 @@
+import type { PackConfig } from "@/packs/schema";
+
+export type FilterResult = { passes: boolean; axes: string[] };
+
+/** Lower-case, strip accents and collapse every whitespace run (no-break spaces included) to one space. */
+function fold(value: string): string {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ");
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Build a matcher for one term. A match starts and ends at a word boundary, meaning the start or end of
+ * the text or a character that is not a letter or a digit. A trailing `*` lifts the end boundary, so the
+ * term matches the beginning of a word. Returns null for terms that are empty once trimmed.
+ */
+function compileTerm(term: string): RegExp | null {
+  let stem = fold(term).trim();
+  const prefix = stem.endsWith("*");
+  if (prefix) stem = stem.slice(0, -1).trim();
+  if (stem === "") return null;
+  const end = prefix ? "" : "(?![\\p{L}\\p{N}])";
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(stem)}${end}`, "u");
+}
+
+function matchesAny(terms: string[], haystack: string): boolean {
+  return terms.some((term) => compileTerm(term)?.test(haystack) ?? false);
+}
+
+/**
+ * Decide whether an item belongs to the pack and which axes it touches. In `terms` mode the item passes when
+ * one of the pack terms appears in its title or excerpt; in `all` mode it always passes. Axes are listed in
+ * pack order, whatever the mode.
+ */
+export function matchItem(
+  text: { title: string; excerpt: string },
+  pack: PackConfig,
+  mode: "terms" | "all",
+): FilterResult {
+  const haystack = fold(`${text.title}\n${text.excerpt}`);
+  const axes = pack.axes
+    .filter((axis) => matchesAny([...axis.keywords.fr, ...axis.keywords.en], haystack))
+    .map((axis) => axis.id);
+  const passes = mode === "all" || matchesAny(pack.terms, haystack);
+  return { passes, axes };
+}
