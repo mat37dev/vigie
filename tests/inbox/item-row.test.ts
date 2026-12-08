@@ -1,0 +1,69 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ItemRow, type ItemRowProps } from "@/components/item-row";
+
+function render(overrides: Partial<ItemRowProps> = {}, children?: string): string {
+  const props: ItemRowProps = {
+    title: "A post",
+    url: "https://example.com/post",
+    sourceName: "Example feed",
+    dateLabel: "8 Dec 2026",
+    excerpt: "A short excerpt",
+    axes: ["Components"],
+    ...overrides,
+  };
+  return renderToStaticMarkup(createElement(ItemRow, props, children));
+}
+
+describe("ItemRow", () => {
+  it("a title containing <script> is rendered as text", () => {
+    const markup = render({
+      title: "<script>alert(1)</script>",
+      excerpt: "<img src=x onerror=alert(1)>",
+      sourceName: "<b>feed</b>",
+    });
+
+    expect(markup).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(markup).not.toContain("<script");
+    expect(markup).not.toContain("<img");
+    expect(markup).not.toContain("<b>");
+  });
+
+  it("links an http or https URL in a new tab without an opener", () => {
+    const markup = render();
+
+    expect(markup).toContain('href="https://example.com/post"');
+    expect(markup).toContain('target="_blank"');
+    expect(markup).toContain('rel="noopener noreferrer"');
+  });
+
+  it("a javascript: URL is not rendered as an href", () => {
+    for (const url of ["javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,<p>x</p>", "not a url", ""]) {
+      const markup = render({ url, title: "Plain title" });
+
+      expect(markup, url).not.toContain("href=");
+      expect(markup, url).not.toContain("<a ");
+      expect(markup, url).toContain("Plain title");
+    }
+  });
+
+  it("shows the source, the date, the excerpt and the axes", () => {
+    const markup = render({ axes: ["Components", "Flows"] });
+
+    for (const text of ["Example feed", "8 Dec 2026", "A short excerpt", "Components", "Flows"]) {
+      expect(markup).toContain(text);
+    }
+  });
+
+  it("omits the axes list and the excerpt when there are none", () => {
+    const markup = render({ axes: [], excerpt: "" });
+
+    expect(markup).not.toContain("item-axes");
+    expect(markup).not.toContain("item-excerpt");
+  });
+
+  it("renders its children after the content", () => {
+    expect(render({}, "ACTIONS")).toContain("ACTIONS");
+  });
+});
