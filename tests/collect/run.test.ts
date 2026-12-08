@@ -1,11 +1,12 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ConnectorError, type Connector, type RawEntry } from "@/collect/connectors";
-import { exitCodeFor, runCollect, type CollectReport } from "@/collect/run";
+import { buildRows, exitCodeFor, runCollect, type CollectReport } from "@/collect/run";
 import { syncPacks } from "@/collect/sync";
 import type { Db } from "@/db/client";
 import { collectRuns, items, sourceStats, sources } from "@/db/schema";
 import type { Pack } from "@/packs/schema";
+import { canonicalUrl, urlHash } from "@/collect/normalize";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { makePack, makeSource } from "../helpers/packs";
 
@@ -144,9 +145,10 @@ describe("runCollect", () => {
     const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
 
     expect(await db.select().from(items)).toHaveLength(1);
-    const byId = Object.fromEntries(report.sources.map((s) => [s.id, s]));
-    expect(byId["sf/first"]).toMatchObject({ inserted: 1, duplicates: 0 });
-    expect(byId["sf/second"]).toMatchObject({ inserted: 0, duplicates: 1 });
+    const sum = (pick: (s: (typeof report.sources)[number]) => number) =>
+      report.sources.reduce((total, s) => total + pick(s), 0);
+    expect(sum((s) => s.inserted + s.filtered)).toBe(1);
+    expect(sum((s) => s.duplicates)).toBe(1);
   });
 
   it("a failing source does not stop the others", async () => {
@@ -168,6 +170,27 @@ describe("runCollect", () => {
     const good = await sourceRow("sf/good");
     expect(good).toMatchObject({ lastStatus: "ok", lastError: null, lastRunAt: NOW, lastSuccessAt: NOW });
     expect(await db.select().from(items)).toHaveLength(1);
+  });
+
+  it("a database error while storing one source does not stop the others", async () => {
+    const packs = [makePack("sf", [makeSource("bad"), makeSource("good")])];
+    await syncPacks(db, packs, NOW);
+    const connector: Connector = async (source) =>
+      source.id === "bad" ? [entry("x", { title: null as unknown as string })] : [entry("a")];
+    const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
+
+    expect(report.sources.map((s) => [s.id, s.status])).toEqual([
+      ["sf/bad", "error"],
+      ["sf/good", "ok"],
+    ]);
+    const bad = await sourceRow("sf/bad");
+    expect(bad).toMatchObject({ lastStatus: "error", lastRunAt: NOW, lastSuccessAt: null });
+    expect(bad.lastError).toBeTruthy();
+    expect(bad.lastError).not.toContain("\n");
+    expect(bad.lastError!.length).toBeLessThanOrEqual(300);
+    expect(report.sources[0].error).toBe(bad.lastError);
+    expect(await db.select().from(items)).toHaveLength(1);
+    expect(await db.select().from(collectRuns)).toHaveLength(1);
   });
 
   it("a source's second failure keeps its last_success_at", async () => {
@@ -338,6 +361,23 @@ describe("runCollect", () => {
 
     expect(peak).toBe(4);
     expect(report.sources).toHaveLength(9);
+  });
+});
+
+describe("buildRows", () => {
+  it("sorts the rows by url_hash so concurrent inserts take their locks in the same order", () => {
+    const pack = makePack("sf", [makeSource("a")]);
+    const context = { pack, config: pack.sources[0], sourceId: "sf/a", now: NOW, firstRun: false };
+    const paths = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const forward = buildRows(paths.map((p) => entry(p)), context).rows;
+    const backward = buildRows(paths.reverse().map((p) => entry(p)), context).rows;
+
+    const hashes = forward.map((row) => row.urlHash);
+    expect(hashes).toEqual([...hashes].sort());
+    expect(backward.map((row) => row.urlHash)).toEqual(hashes);
+    // The input order is not already sorted, so the assertion above is not trivially true.
+    const inputHashes = ["a", "b", "c", "d", "e", "f", "g", "h"].map((p) => urlHash(canonicalUrl(`https://ex.com/${p}`)!));
+    expect(inputHashes).not.toEqual([...inputHashes].sort());
   });
 });
 

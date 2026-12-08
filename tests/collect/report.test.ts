@@ -17,9 +17,9 @@ describe("renderReport", () => {
   it("renderReport prints one row per source and a totals line", () => {
     const lines = renderReport(report, "text").split("\n");
     expect(lines).toHaveLength(4);
-    expect(lines[0]).toMatch(/^source\s+status\s+fetched\s+new\s+filtered\s+duplicates\s+too old\s+error$/);
-    expect(lines[1]).toMatch(/^sf\/release-notes\s+ok\s+10\s+4\s+3\s+2\s+1$/);
-    expect(lines[2]).toMatch(/^sf\/blog\s+error\s+0\s+0\s+0\s+0\s+0\s+HTTP 503 \| try later$/);
+    expect(lines[0]).toBe("source            status  fetched  new  filtered  duplicates  too old  error");
+    expect(lines[1]).toBe("sf/release-notes  ok           10    4         3           2        1");
+    expect(lines[2]).toBe("sf/blog           error         0    0         0           0        0  HTTP 503 | try later");
     expect(lines[3]).toBe("2 sources: 1 ok, 1 failed; fetched 10, new 4, filtered 3, duplicates 2, too old 1");
   });
 

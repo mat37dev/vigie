@@ -41,10 +41,29 @@ describe("syncPacks", () => {
 
   it("refreshes the fields of an existing source and keeps its first_seen_at", async () => {
     await syncPacks(db, [makePack("sf", [makeSource("a")])], T1);
-    await syncPacks(db, [makePack("sf", [makeSource("a", { name: "Renamed", filter: "all" })])], T2);
+    const changed = makeSource("a", {
+      name: "Renamed",
+      url: "https://new.example.com/feed.xml",
+      lang: "fr",
+      category: "experts",
+      method: "push",
+      owner: "other-owner",
+      filter: "all",
+    });
+    await syncPacks(db, [makePack("sf", [changed])], T2);
 
     const row = await sourceRow("sf/a");
-    expect(row).toMatchObject({ name: "Renamed", filter: "all", firstSeenAt: T1 });
+    expect(row).toMatchObject({
+      name: "Renamed",
+      url: "https://new.example.com/feed.xml",
+      type: "rss",
+      lang: "fr",
+      category: "experts",
+      method: "push",
+      owner: "other-owner",
+      filter: "all",
+      firstSeenAt: T1,
+    });
     const [stored] = await db.select().from(packs);
     expect(stored.syncedAt).toEqual(T2);
   });

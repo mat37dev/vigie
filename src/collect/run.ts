@@ -9,7 +9,7 @@ import {
   type Source,
 } from "@/db/schema";
 import type { Pack, SourceConfig } from "@/packs/schema";
-import type { Connector } from "./connectors";
+import type { Connector, RawEntry } from "./connectors";
 import { matchItem } from "./filter";
 import { canonicalUrl, urlHash } from "./normalize";
 
@@ -41,9 +41,13 @@ export type CollectDeps = {
 
 type Job = { pack: Pack; config: SourceConfig; row: Source };
 
-/** One-line, bounded description of a failure. */
+/**
+ * One-line, bounded description of a failure. The root cause is preferred: a database driver wraps its
+ * error in a message that repeats the whole statement and its parameters, which must not reach the logs.
+ */
 function describeError(error: unknown): string {
-  const raw = error instanceof Error ? error.message || error.name : String(error);
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  const raw = cause instanceof Error ? cause.message || cause.name : String(cause);
   return raw.replace(/\s+/g, " ").trim().slice(0, ERROR_MAX) || "unknown error";
 }
 
@@ -64,31 +68,18 @@ async function mapWithLimit<T, R>(list: T[], limit: number, task: (item: T) => P
   return results;
 }
 
-async function recordFailure(db: Db, job: Job, now: Date, message: string): Promise<SourceReport> {
-  await db
-    .update(sourcesTable)
-    .set({ lastRunAt: now, lastStatus: "error", lastError: message })
-    .where(eq(sourcesTable.id, job.row.id));
-  return { id: job.row.id, status: "error", error: message, fetched: 0, inserted: 0, filtered: 0, duplicates: 0, tooOld: 0 };
-}
+type BuiltRows = { rows: NewItem[]; tooOld: number; duplicates: number };
 
-async function collectSource(db: Db, job: Job, deps: CollectDeps): Promise<SourceReport> {
-  const { pack, config, row } = job;
-  const now = deps.now();
-  const connector: Connector | undefined = deps.connectors[config.type];
-  if (!connector) return recordFailure(db, job, now, `no connector for type ${config.type}`);
-
-  // Decided before the fetch: a source that never succeeded only takes recent entries.
-  const firstRun = row.lastSuccessAt === null;
+/**
+ * Turn raw entries into item rows: canonical URL, age limit on a first run, de-duplication inside the
+ * batch, filter state. The rows are sorted by `url_hash`.
+ */
+export function buildRows(
+  entries: RawEntry[],
+  context: { pack: Pack; config: SourceConfig; sourceId: string; now: Date; firstRun: boolean },
+): BuiltRows {
+  const { pack, config, sourceId, now, firstRun } = context;
   const oldest = now.getTime() - FIRST_RUN_MAX_AGE_DAYS * DAY_MS;
-
-  let entries;
-  try {
-    entries = await connector(config, { fetch: deps.fetch, now: deps.now });
-  } catch (error) {
-    return recordFailure(db, job, now, describeError(error));
-  }
-
   let tooOld = 0;
   let duplicates = 0;
   const seen = new Set<string>();
@@ -109,7 +100,7 @@ async function collectSource(db: Db, job: Job, deps: CollectDeps): Promise<Sourc
     const { passes, axes } = matchItem(entry, pack.config, config.filter);
     rows.push({
       packId: pack.config.id,
-      sourceId: row.id,
+      sourceId,
       url,
       urlHash: hash,
       title: entry.title,
@@ -121,6 +112,23 @@ async function collectSource(db: Db, job: Job, deps: CollectDeps): Promise<Sourc
       axes,
     });
   }
+  // Same key order in every statement, so concurrent inserts that share URLs cannot deadlock on each other.
+  rows.sort((a, b) => (a.urlHash < b.urlHash ? -1 : a.urlHash > b.urlHash ? 1 : 0));
+  return { rows, tooOld, duplicates };
+}
+
+/** Fetch one source and store the result. Throws on any failure. */
+async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Promise<SourceReport> {
+  const { pack, config, row } = job;
+  const connector: Connector | undefined = deps.connectors[config.type];
+  if (!connector) throw new Error(`no connector for type ${config.type}`);
+
+  // Decided before the fetch: a source that never succeeded only takes recent entries.
+  const firstRun = row.lastSuccessAt === null;
+  const entries = await connector(config, { fetch: deps.fetch, now: deps.now });
+  const built = buildRows(entries, { pack, config, sourceId: row.id, now, firstRun });
+  const { rows, tooOld } = built;
+  let duplicates = built.duplicates;
 
   let inserted = 0;
   let filtered = 0;
@@ -159,6 +167,25 @@ async function collectSource(db: Db, job: Job, deps: CollectDeps): Promise<Sourc
     .where(eq(sourcesTable.id, row.id));
 
   return { id: row.id, status: "ok", fetched: entries.length, inserted, filtered, duplicates, tooOld };
+}
+
+/** Collect one source. A failure, from the connector or the database, becomes an error report. */
+async function collectSource(db: Db, job: Job, deps: CollectDeps): Promise<SourceReport> {
+  const now = deps.now();
+  try {
+    return await fetchAndStore(db, job, deps, now);
+  } catch (error) {
+    const message = describeError(error);
+    try {
+      await db
+        .update(sourcesTable)
+        .set({ lastRunAt: now, lastStatus: "error", lastError: message })
+        .where(eq(sourcesTable.id, job.row.id));
+    } catch {
+      // The report still carries the error; a failing bookkeeping write must not stop the other sources.
+    }
+    return { id: job.row.id, status: "error", error: message, fetched: 0, inserted: 0, filtered: 0, duplicates: 0, tooOld: 0 };
+  }
 }
 
 async function loadJobs(db: Db, packs: Pack[]): Promise<Job[]> {

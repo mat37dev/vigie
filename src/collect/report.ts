@@ -34,7 +34,10 @@ function renderText(rows: string[][]): string[] {
   const widths = HEADERS.map((_, column) => Math.max(...table.map((row) => row[column].length)));
   return table.map((row) =>
     row
-      .map((cell, column) => (column === row.length - 1 ? cell : cell.padEnd(widths[column])))
+      .map((cell, column) => {
+        if (NUMERIC_COLUMNS.has(column)) return cell.padStart(widths[column]);
+        return column === row.length - 1 ? cell : cell.padEnd(widths[column]);
+      })
       .join("  ")
       .trimEnd(),
   );
