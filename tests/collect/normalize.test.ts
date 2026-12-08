@@ -66,6 +66,31 @@ describe("cleanExcerpt", () => {
     expect(out).toBe("😀😀…");
   });
 
+  it("drops a high surrogate left dangling by the cut", () => {
+    const out = cleanExcerpt("😀".repeat(10), 4);
+    expect(out).toBe("😀…");
+    expect(out.isWellFormed()).toBe(true);
+  });
+
+  it("stays fast on hostile unclosed markup", () => {
+    for (const hostile of ["<a".repeat(100_000), "<script ".repeat(40_000), "<style ".repeat(40_000), "<!--".repeat(40_000)]) {
+      const started = performance.now();
+      cleanExcerpt(hostile);
+      expect(performance.now() - started).toBeLessThan(500);
+    }
+  });
+
+  it("decodes Latin-1 named entities common in French HTML", () => {
+    expect(cleanExcerpt("r&eacute;sultats &agrave; la hausse &ndash; 3&nbsp;%")).toBe("résultats à la hausse – 3 %");
+    expect(cleanExcerpt("&Eacute;t&eacute; &ccedil;a &oelig;uvre &euro; &copy; &reg; &deg; &ocirc; &uuml;")).toBe(
+      "Été ça œuvre € © ® ° ô ü",
+    );
+  });
+
+  it("leaves a space where a tag was removed", () => {
+    expect(cleanExcerpt("<p>a</p><p>b</p><ul><li>c</li><li>d</li></ul>e<br>f")).toBe("a b c d e f");
+  });
+
   it("does not re-interpret decoded entities as markup", () => {
     expect(cleanExcerpt("&lt;script&gt;alert(1)&lt;/script&gt; ok")).toBe("<script>alert(1)</script> ok");
   });

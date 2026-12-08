@@ -2,9 +2,9 @@ import type { PackConfig } from "@/packs/schema";
 
 export type FilterResult = { passes: boolean; axes: string[] };
 
-/** Lower-case and strip accents so comparisons ignore case and diacritics. */
+/** Lower-case, strip accents and collapse every whitespace run (no-break spaces included) to one space. */
 function fold(value: string): string {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ");
 }
 
 function escapeRegExp(value: string): string {

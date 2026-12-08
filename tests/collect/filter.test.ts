@@ -71,8 +71,19 @@ describe("matchItem", () => {
   it("matches multi-word terms as an exact phrase", () => {
     const p = makePack({ terms: ["Data Cloud"], axes: [] });
     expect(matchItem(item("the new Data Cloud release"), p, "terms").passes).toBe(true);
-    expect(matchItem(item("the new data  cloud release"), p, "terms").passes).toBe(false);
     expect(matchItem(item("datacloud"), p, "terms").passes).toBe(false);
+  });
+
+  it("tolerates whitespace variants inside multi-word terms", () => {
+    const p = makePack({ terms: ["Data Cloud"], axes: [] });
+    expect(matchItem(item("the new data  cloud release"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("Data Cloud"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("Data Cloud"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("Data\nCloud"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("Data\t Cloud"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("datacloud"), p, "terms").passes).toBe(false);
+    const spaced = makePack({ terms: ["Data   Cloud"], axes: [] });
+    expect(matchItem(item("Data Cloud"), spaced, "terms").passes).toBe(true);
   });
 
   it("escapes regex metacharacters in terms", () => {

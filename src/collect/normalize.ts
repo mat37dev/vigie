@@ -68,7 +68,7 @@ const NAMED_ENTITIES: Record<string, string> = {
   gt: ">",
   quot: '"',
   apos: "'",
-  nbsp: "\u00a0",
+  nbsp: " ",
   hellip: "…",
   mdash: "—",
   ndash: "–",
@@ -78,10 +78,32 @@ const NAMED_ENTITIES: Record<string, string> = {
   rdquo: "”",
   laquo: "«",
   raquo: "»",
+  euro: "€",
+  copy: "©",
+  reg: "®",
+  deg: "°",
+  oelig: "œ",
+  OElig: "Œ",
+  aelig: "æ",
+  AElig: "Æ",
+  ccedil: "ç",
+  Ccedil: "Ç",
 };
 
-const BLOCK_TAGS =
-  /^<\/?(?:p|br|div|li|ul|ol|tr|td|th|table|blockquote|section|article|hr|h[1-6])(?:[\s/>])/i;
+// Latin-1 letters common in French HTML: each base letter with its accented variants.
+const ACCENTED: Record<string, Record<string, string>> = {
+  a: { grave: "à", acute: "á", circ: "â", uml: "ä" },
+  e: { grave: "è", acute: "é", circ: "ê", uml: "ë" },
+  i: { grave: "ì", acute: "í", circ: "î", uml: "ï" },
+  o: { grave: "ò", acute: "ó", circ: "ô", uml: "ö" },
+  u: { grave: "ù", acute: "ú", circ: "û", uml: "ü" },
+};
+for (const [letter, variants] of Object.entries(ACCENTED)) {
+  for (const [accent, char] of Object.entries(variants)) {
+    NAMED_ENTITIES[`${letter}${accent}`] = char;
+    NAMED_ENTITIES[`${letter.toUpperCase()}${accent}`] = char.toUpperCase();
+  }
+}
 
 function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (whole, body: string) => {
@@ -90,17 +112,23 @@ function decodeEntities(text: string): string {
       const valid = code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
       return valid ? String.fromCodePoint(code) : "\ufffd";
     }
-    return NAMED_ENTITIES[body.toLowerCase()] ?? whole;
+    return NAMED_ENTITIES[body] ?? whole;
   });
 }
 
-/** Turn a feed excerpt (possibly HTML) into short plain text of at most `max` characters. */
+/**
+ * Turn a feed excerpt (possibly HTML) into short plain text of at most `max` characters.
+ * The result is plain text, not sanitized HTML: escape it when rendering.
+ */
 export function cleanExcerpt(html: string, max = 500): string {
+  // The excerpt never exceeds `max`, so a bounded prefix is enough; it also bounds the cost of the patterns.
+  // Each tag pattern excludes `<` from its body so that a failed attempt stops at the next `<`.
   const stripped = html
-    .replace(/<script\b[^>]*>[\s\S]*?(?:<\/script\s*>|$)/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?(?:<\/style\s*>|$)/gi, " ")
+    .slice(0, 20 * max)
+    .replace(/<script\b[^<>]*>[\s\S]*?(?:<\/script\s*>|$)/gi, " ")
+    .replace(/<style\b[^<>]*>[\s\S]*?(?:<\/style\s*>|$)/gi, " ")
     .replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
-    .replace(/<\/?[a-z!?][^>]*>/gi, (tag) => (BLOCK_TAGS.test(tag) ? " " : ""));
+    .replace(/<\/?[a-z!?][^<>]*>/gi, " ");
 
   const text = decodeEntities(stripped).replace(/\s+/g, " ").trim();
   if (text.length <= max) return text;
