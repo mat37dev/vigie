@@ -129,4 +129,14 @@ describe("matchItem", () => {
       axes: ["ia-agents", "marche", "plateforme"],
     });
   });
+
+  it("treats typographic apostrophes like the straight one, in terms and in text", () => {
+    const p = makePack({ terms: ["version d'api", "spring '2*", "l’api"], axes: [] });
+    expect(matchItem(item("Nouvelle version d’API disponible"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("What is new in Spring ’26"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("Spring '26 Release Notes"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("Spring ‘26 and `26"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("Tout sur l'API"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("spring cleaning 2026"), p, "terms").passes).toBe(false);
+  });
 });

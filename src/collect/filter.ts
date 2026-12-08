@@ -2,9 +2,17 @@ import type { PackConfig } from "@/packs/schema";
 
 export type FilterResult = { passes: boolean; axes: string[] };
 
-/** Lower-case, strip accents and collapse every whitespace run (no-break spaces included) to one space. */
+/**
+ * Lower-case, strip accents, turn typographic apostrophes and backticks into a straight apostrophe, and
+ * collapse every whitespace run (no-break spaces included) to one space.
+ */
 function fold(value: string): string {
-  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ");
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u02bc`]/g, "'")
+    .replace(/\s+/g, " ");
 }
 
 function escapeRegExp(value: string): string {

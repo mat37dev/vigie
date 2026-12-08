@@ -1,0 +1,185 @@
+id: salesforce
+name:
+  fr: Salesforce
+  en: Salesforce
+description:
+  fr: Évolutions de la plateforme Salesforce, IA et agents, et marché de l'écosystème, pour décider où investir son temps de formation et de développement.
+  en: Salesforce platform changes, AI and agents, and the ecosystem market, to decide where to invest learning and development time.
+terms:
+  - Salesforce
+  - Agentforce
+  - MuleSoft
+  - Trailhead
+  - Dreamforce
+  - Data 360
+  - Lightning Web Components
+axes:
+  - id: plateforme
+    name:
+      fr: Plateforme
+      en: Platform
+    keywords:
+      fr:
+        - notes de version
+        - spring '2*
+        - summer '2*
+        - winter '2*
+        - mise à jour saisonnière
+        - version d'api
+        - versions d'api
+        - fin de support
+        - fin de vie
+        - composants web lightning
+        - lwc
+        - classe apex
+        - classes apex
+        - code apex
+        - déclencheur apex
+        - déclencheurs apex
+        - flow builder
+        - screen flow*
+        - record-triggered flow*
+        - flow orchestration
+        - flux déclench*
+        - salesforce cli
+        - data cloud
+        - data 360
+      en:
+        - release notes
+        - spring '2*
+        - summer '2*
+        - winter '2*
+        - seasonal release*
+        - api version*
+        - api deprecation*
+        - end of support
+        - end of life
+        - feature retirement*
+        - lightning web component*
+        - lwc
+        - apex class*
+        - apex trigger*
+        - apex test*
+        - apex code
+        - flow builder
+        - screen flow*
+        - record-triggered flow*
+        - flow orchestration
+        - salesforce flow*
+        - salesforce cli
+        - sf cli
+        - scratch org*
+        - metadata api
+        - data cloud
+        - data 360
+    queries:
+      - '("Salesforce" OR "Apex" OR "Lightning Web Components") AND ("release notes" OR "API version" OR "feature retirement" OR "end of support")'
+      - '("Salesforce" OR "Apex" OR "LWC") AND ("notes de version" OR "fin de support" OR "mise à jour saisonnière" OR "version d''API")'
+  - id: ia-agents
+    name:
+      fr: IA et agents
+      en: AI and agents
+    keywords:
+      fr:
+        - agentforce
+        - einstein gpt
+        - einstein copilot
+        - einstein trust layer
+        - agent ia
+        - agents ia
+        - ia agentique
+        - agentique
+        - ia générative
+        - moteur de raisonnement
+        - modèle de langage
+        - modèles de langage
+        - prompt builder
+      en:
+        - agentforce
+        - einstein gpt
+        - einstein copilot
+        - einstein trust layer
+        - ai agent*
+        - agentic
+        - generative ai
+        - prompt builder
+        - reasoning engine
+        - atlas reasoning
+        - trust layer
+        - large language model*
+        - llm*
+        - model context protocol
+        - agent script
+    queries:
+      - '("Agentforce" OR "Einstein Copilot" OR "Prompt Builder") AND ("AI agents" OR "reasoning engine" OR "LLM")'
+      - '("Agentforce" OR "Einstein") AND ("agents IA" OR "IA agentique" OR "moteur de raisonnement" OR "modèle de langage")'
+  - id: marche
+    name:
+      fr: Marché et carrières
+      en: Market and careers
+    keywords:
+      fr:
+        - résultats trimestriels
+        - résultats financiers
+        - rachat*
+        - rachet*
+        - acquiert
+        - a acquis
+        - va acquérir
+        - s'offre
+        - met la main sur
+        - parts de marché
+        - servicenow
+        - hubspot
+        - microsoft dynamics
+        - dynamics 365
+        - certification salesforce
+        - certifications salesforce
+        - administrateur certifié
+        - offre d'emploi
+        - offres d'emploi
+        - emploi salesforce
+        - emplois salesforce
+        - recrute*
+        - dreamforce
+        - trailblazerdx
+        - tdx
+      en:
+        - quarterly earnings
+        - earnings call
+        - quarterly results
+        - salesforce acquisition*
+        - acquires
+        - salesforce to acquire
+        - agreement to acquire
+        - acquired by salesforce
+        - market share
+        - servicenow
+        - hubspot
+        - microsoft dynamics
+        - dynamics 365
+        - salesforce certification*
+        - certified administrator
+        - certified platform developer
+        - job market
+        - salesforce salary
+        - salesforce salaries
+        - salesforce hiring
+        - salesforce layoff*
+        - salesforce job cuts
+        - dreamforce
+        - trailblazerdx
+        - tdx
+        - world tour
+    queries:
+      - 'Salesforce AND ("quarterly earnings" OR acquisition OR "market share" OR layoffs) AND (ServiceNow OR HubSpot OR "Microsoft Dynamics")'
+      - '(site:lemagit.fr OR site:lemondeinformatique.fr OR site:silicon.fr) AND Salesforce AND (résultats OR rachat OR "parts de marché" OR concurrent)'
+tags:
+  - release
+  - agentforce
+  - data-cloud
+  - devtools
+  - certification
+  - earnings
+  - acquisition
+  - event
