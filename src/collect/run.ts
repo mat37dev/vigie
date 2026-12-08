@@ -52,7 +52,7 @@ function describeError(error: unknown): string {
 }
 
 /** Run `task` over `list` with at most `limit` tasks in flight; results keep the order of `list`. */
-async function mapWithLimit<T, R>(list: T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
+export async function mapWithLimit<T, R>(list: T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(list.length);
   let next = 0;
   const worker = async (): Promise<void> => {

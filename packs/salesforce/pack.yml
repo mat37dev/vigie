@@ -1,0 +1,141 @@
+id: salesforce
+name:
+  fr: Salesforce
+  en: Salesforce
+description:
+  fr: Évolutions de la plateforme Salesforce, IA et agents, et marché de l'écosystème, pour décider où investir son temps de formation et de développement.
+  en: Salesforce platform changes, AI and agents, and the ecosystem market, to decide where to invest learning and development time.
+terms:
+  - Salesforce
+  - Agentforce
+  - MuleSoft
+  - Trailhead
+  - Dreamforce
+  - Data Cloud
+  - Lightning Web Components
+axes:
+  - id: plateforme
+    name:
+      fr: Plateforme
+      en: Platform
+    keywords:
+      fr:
+        - notes de version
+        - version d'api
+        - versions d'api
+        - fin de support
+        - fin de vie
+        - mise à jour saisonnière
+        - composants web lightning
+        - apex
+        - lwc
+        - salesforce cli
+        - flux déclenché
+      en:
+        - release notes
+        - spring release*
+        - summer release*
+        - winter release*
+        - api version*
+        - end of support
+        - retirement*
+        - deprecat*
+        - apex
+        - lwc
+        - lightning web component*
+        - salesforce flow*
+        - record-triggered flow*
+        - salesforce cli
+        - sf cli
+        - scratch org*
+        - metadata api
+    queries:
+      - '("Salesforce" OR "Apex" OR "Lightning Web Components") AND ("release notes" OR "API version" OR "retirement" OR "end of support") after:2026-01-01'
+      - '("Salesforce" OR "Apex" OR "LWC") AND ("notes de version" OR "fin de support" OR "mise à jour saisonnière" OR "version d''API") after:2026-01-01'
+  - id: ia-agents
+    name:
+      fr: IA et agents
+      en: AI and agents
+    keywords:
+      fr:
+        - agentforce
+        - einstein
+        - agent ia
+        - agents ia
+        - ia agentique
+        - agentique
+        - ia générative
+        - moteur de raisonnement
+        - modèle* de langage
+        - prompt builder
+      en:
+        - agentforce
+        - einstein
+        - ai agent*
+        - agentic
+        - generative ai
+        - prompt builder
+        - reasoning engine
+        - atlas reasoning
+        - trust layer
+        - large language model*
+        - llm*
+        - model context protocol
+        - agent script
+    queries:
+      - 'site:salesforce.com/blog ("Agentforce" OR "Einstein" OR "Prompt Builder") AND ("AI agents" OR "reasoning engine" OR "LLM") after:2026-01-01'
+      - '("Agentforce" OR "Einstein") AND ("agents IA" OR "IA agentique" OR "moteur de raisonnement" OR "modèle de langage") after:2026-01-01'
+  - id: marche
+    name:
+      fr: Marché et carrières
+      en: Market and careers
+    keywords:
+      fr:
+        - résultats trimestriels
+        - résultats financiers
+        - rachat*
+        - racheter
+        - acquisition*
+        - concurrent*
+        - servicenow
+        - hubspot
+        - dynamics 365
+        - certification*
+        - recrutement*
+        - salaire*
+        - dreamforce
+        - trailblazerdx
+        - parts de marché
+      en:
+        - earnings
+        - quarterly results
+        - fiscal year
+        - acquisition*
+        - acquire*
+        - market share
+        - competitor*
+        - servicenow
+        - hubspot
+        - microsoft dynamics
+        - dynamics 365
+        - certification*
+        - job market
+        - salary
+        - salaries
+        - layoffs
+        - dreamforce
+        - trailblazerdx
+        - tdx
+    queries:
+      - 'Salesforce AND (earnings OR acquisition OR "market share" OR layoffs) AND (ServiceNow OR HubSpot OR "Microsoft Dynamics") after:2026-01-01'
+      - '(site:lemagit.fr OR site:lemondeinformatique.fr OR site:silicon.fr) AND Salesforce AND (résultats OR rachat OR "parts de marché" OR concurrent) after:2026-01-01'
+tags:
+  - release
+  - security
+  - agentforce
+  - data-cloud
+  - devtools
+  - certification
+  - earnings
+  - acquisition
+  - event

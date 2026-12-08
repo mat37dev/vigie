@@ -1,0 +1,262 @@
+sources:
+  - id: sf-developers-blog
+    name: Salesforce Developers Blog
+    url: https://developer.salesforce.com/blogs/feed
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: sf-admins-blog
+    name: Salesforce Admins Blog
+    url: https://admin.salesforce.com/feed
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: sf-engineering-blog
+    name: Salesforce Engineering Blog
+    url: https://engineering.salesforce.com/feed/
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: sf-blog
+    name: Salesforce Blog
+    url: https://www.salesforce.com/blog/feed/
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: sf-newsroom
+    name: Salesforce Newsroom
+    url: https://www.salesforce.com/news/feed/
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: sf-blog-fr
+    name: Salesforce Blog (France)
+    url: https://www.salesforce.com/fr/blog/feed/
+    type: rss
+    lang: fr
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: sf-newsroom-fr
+    name: Salesforce Newsroom (France)
+    url: https://www.salesforce.com/fr/news/feed/
+    type: rss
+    lang: fr
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: sf-investor-news
+    name: Salesforce Investor Relations press releases
+    url: https://investor.salesforce.com/rss/pressrelease.aspx
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: gh-salesforce-cli
+    name: Salesforce CLI releases
+    url: https://github.com/salesforcecli/cli/releases.atom
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: gh-salesforcedx-vscode
+    name: Salesforce Extensions for VS Code releases
+    url: https://github.com/forcedotcom/salesforcedx-vscode/releases.atom
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: gh-lwc
+    name: Lightning Web Components releases
+    url: https://github.com/salesforce/lwc/releases.atom
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: unofficialsf
+    name: UnofficialSF
+    url: https://www.unofficialsf.com/feed/
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: salesforce-diaries
+    name: Salesforce Diaries
+    url: https://salesforcediaries.com/feed/
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: andy-in-the-cloud
+    name: Andy in the Cloud
+    url: https://andyinthecloud.com/feed/
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: jitendra-zaa
+    name: Jitendra Zaa
+    url: https://www.jitendrazaa.com/blog/feed/
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: bob-buzzard
+    name: Bob Buzzard Blog
+    url: https://bobbuzzard.blogspot.com/feeds/posts/default
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: salesforcedevops-net
+    name: SalesforceDevops.net
+    url: https://salesforcedevops.net/index.php/feed/
+    type: rss
+    lang: en
+    category: press
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: yt-salesforce-developers
+    name: Salesforce Developers (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCKORm8sxh3cheBpqs0akkhg
+    type: rss
+    lang: en
+    category: video-podcast
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: yt-salesforce
+    name: Salesforce (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCUpquzY878NEaZm5bc7m2sQ
+    type: rss
+    lang: en
+    category: video-podcast
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: yt-salesforce-admins
+    name: Salesforce Admins (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCJZ40ShB_oLStzaYT4m9WWQ
+    type: rss
+    lang: en
+    category: video-podcast
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: yt-apex-hours
+    name: Apex Hours (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UChTdRj6YfwqhR_WEFepkcJw
+    type: rss
+    lang: en
+    category: video-podcast
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: podcast-salesforce-admins
+    name: Salesforce Admins Podcast
+    url: https://admin.salesforce.com/feed/podcast
+    type: rss
+    lang: en
+    category: video-podcast
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: sf-dreamforce-blog
+    name: Salesforce Blog, Dreamforce category
+    url: https://www.salesforce.com/blog/category/dreamforce/feed/
+    type: rss
+    lang: en
+    category: events
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: stackexchange-salesforce
+    name: Salesforce Stack Exchange
+    url: https://salesforce.stackexchange.com/feeds
+    type: rss
+    lang: en
+    category: communities
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: lemagit
+    name: LeMagIT
+    url: https://www.lemagit.fr/rss/ContentSyndication.xml
+    type: rss
+    lang: fr
+    category: press
+    method: push
+    owner: mat37dev
+    filter: terms
+  - id: lmi
+    name: Le Monde Informatique
+    url: https://www.lemondeinformatique.fr/flux-rss/thematique/toutes-les-actualites/rss.xml
+    type: rss
+    lang: fr
+    category: press
+    method: push
+    owner: mat37dev
+    filter: terms
+  - id: silicon-fr
+    name: Silicon.fr
+    url: https://www.silicon.fr/feed
+    type: rss
+    lang: fr
+    category: press
+    method: push
+    owner: mat37dev
+    filter: terms
+  - id: zdnet-fr
+    name: ZDNet France
+    url: https://www.zdnet.fr/feeds/rss/actualites/
+    type: rss
+    lang: fr
+    category: press
+    method: push
+    owner: mat37dev
+    filter: terms
+  - id: journaldunet
+    name: Journal du Net
+    url: https://www.journaldunet.com/rss/
+    type: rss
+    lang: fr
+    category: press
+    method: push
+    owner: mat37dev
+    filter: terms
