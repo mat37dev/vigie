@@ -1,0 +1,117 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  serial,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
+import type { PackConfig, SourceConfig } from "@/packs/schema";
+
+export const ITEM_STATES = ["new", "filtered", "discarded", "retained"] as const;
+export type ItemState = (typeof ITEM_STATES)[number];
+
+export const SOURCE_STATUSES = ["ok", "error"] as const;
+export type SourceStatus = (typeof SOURCE_STATUSES)[number];
+
+const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
+
+export const packs = pgTable("packs", {
+  id: text("id").primaryKey(),
+  config: jsonb("config").$type<PackConfig>().notNull(),
+  syncedAt: timestamptz("synced_at").notNull().defaultNow(),
+});
+
+export const sources = pgTable("sources", {
+  /** `<pack>/<source>` */
+  id: text("id").primaryKey(),
+  packId: text("pack_id")
+    .notNull()
+    .references(() => packs.id),
+  key: text("key").notNull(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  type: text("type").$type<SourceConfig["type"]>().notNull(),
+  lang: text("lang").$type<SourceConfig["lang"]>().notNull(),
+  category: text("category").$type<SourceConfig["category"]>().notNull(),
+  method: text("method").$type<SourceConfig["method"]>().notNull(),
+  owner: text("owner").notNull(),
+  filter: text("filter").$type<SourceConfig["filter"]>().notNull(),
+  firstSeenAt: timestamptz("first_seen_at").notNull().defaultNow(),
+  removedAt: timestamptz("removed_at"),
+  lastRunAt: timestamptz("last_run_at"),
+  lastSuccessAt: timestamptz("last_success_at"),
+  lastStatus: text("last_status", { enum: SOURCE_STATUSES }),
+  lastError: text("last_error"),
+});
+
+export const items = pgTable(
+  "items",
+  {
+    id: serial("id").primaryKey(),
+    packId: text("pack_id")
+      .notNull()
+      .references(() => packs.id),
+    sourceId: text("source_id")
+      .notNull()
+      .references(() => sources.id),
+    url: text("url").notNull(),
+    urlHash: text("url_hash").notNull(),
+    title: text("title").notNull(),
+    /** Short excerpt from the feed (max 500 characters). Private: never rendered publicly. */
+    excerpt: text("excerpt").notNull(),
+    lang: text("lang").$type<SourceConfig["lang"]>().notNull(),
+    publishedAt: timestamptz("published_at"),
+    collectedAt: timestamptz("collected_at").notNull().defaultNow(),
+    state: text("state", { enum: ITEM_STATES }).notNull().default("new"),
+    axes: text("axes").array().notNull().default(sql`'{}'::text[]`),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamptz("decided_at"),
+  },
+  (table) => [
+    unique("items_pack_id_url_hash_unique").on(table.packId, table.urlHash),
+    index("items_pack_id_state_idx").on(table.packId, table.state),
+    check("items_state_check", sql`${table.state} in ('new', 'filtered', 'discarded', 'retained')`),
+  ],
+);
+
+export const sourceStats = pgTable(
+  "source_stats",
+  {
+    sourceId: text("source_id")
+      .notNull()
+      .references(() => sources.id),
+    day: date("day").notNull(),
+    newCount: integer("new_count").notNull().default(0),
+    filteredCount: integer("filtered_count").notNull().default(0),
+    duplicateCount: integer("duplicate_count").notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.sourceId, table.day] })],
+);
+
+export const collectRuns = pgTable("collect_runs", {
+  id: serial("id").primaryKey(),
+  startedAt: timestamptz("started_at").notNull().defaultNow(),
+  finishedAt: timestamptz("finished_at"),
+  sourcesOk: integer("sources_ok").notNull().default(0),
+  sourcesFailed: integer("sources_failed").notNull().default(0),
+  itemsNew: integer("items_new").notNull().default(0),
+  itemsFiltered: integer("items_filtered").notNull().default(0),
+});
+
+export type Pack = typeof packs.$inferSelect;
+export type NewPack = typeof packs.$inferInsert;
+export type Source = typeof sources.$inferSelect;
+export type NewSource = typeof sources.$inferInsert;
+export type Item = typeof items.$inferSelect;
+export type NewItem = typeof items.$inferInsert;
+export type SourceStat = typeof sourceStats.$inferSelect;
+export type NewSourceStat = typeof sourceStats.$inferInsert;
+export type CollectRun = typeof collectRuns.$inferSelect;
+export type NewCollectRun = typeof collectRuns.$inferInsert;
