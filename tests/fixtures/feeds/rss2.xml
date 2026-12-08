@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Example Platform Blog</title>
+    <link>https://blog.example.test/</link>
+    <description>News about the example platform</description>
+    <language>en</language>
+    <item>
+      <title>Spring release: what changes for admins</title>
+      <link>https://blog.example.test/posts/spring-release</link>
+      <guid isPermaLink="true">https://blog.example.test/posts/spring-release</guid>
+      <pubDate>Mon, 30 Nov 2026 09:30:00 GMT</pubDate>
+      <dc:creator>Jane Doe</dc:creator>
+      <description><![CDATA[<p>The <strong>spring release</strong> is here &amp; it brings new tooling.</p><script>alert('x')</script><p>Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. Detailed paragraph about the release and what it changes for admins and developers. </p>]]></description>
+    </item>
+    <item>
+      <title>Sandbox refresh tips</title>
+      <link>https://blog.example.test/posts/sandbox-refresh?utm_source=rss</link>
+      <pubDate>Fri, 20 Nov 2026 14:00:00 +0100</pubDate>
+      <description>Short note on refreshing sandboxes.</description>
+    </item>
+    <item>
+      <title>Entry without a link</title>
+      <pubDate>Thu, 19 Nov 2026 10:00:00 GMT</pubDate>
+      <description>This entry has no link and must be skipped.</description>
+    </item>
+    <item>
+      <link>https://blog.example.test/posts/no-title</link>
+      <pubDate>Wed, 18 Nov 2026 10:00:00 GMT</pubDate>
+      <description>This entry has no title and must be skipped.</description>
+    </item>
+    <item>
+      <title>Older post with full content only</title>
+      <link>https://blog.example.test/posts/older</link>
+      <pubDate>Sun, 01 Nov 2026 08:00:00 GMT</pubDate>
+      <content:encoded><![CDATA[<div><h2>Heading</h2><p>Body from content:encoded.</p></div>]]></content:encoded>
+    </item>
+  </channel>
+</rss>
