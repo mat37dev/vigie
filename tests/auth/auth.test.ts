@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAuth } from "@/auth/auth";
+import { type CreateAuthOptions, createAuth as createLoggedAuth } from "@/auth/auth";
 import { getSessionUser, loginPath } from "@/auth/session";
 import type { Db } from "@/db/client";
 import { session, user } from "@/db/auth-schema";
@@ -15,9 +15,21 @@ const MEMBER = {
 };
 
 let db: Db;
+/** What the library reported during the current test, as "level: message". */
+let logs: string[];
+
+/** An auth instance whose log output is collected in `logs` instead of the console. */
+function createAuth(options: CreateAuthOptions = {}) {
+  return createLoggedAuth({
+    ...options,
+    logger: { log: (level, message) => void logs.push(`${level}: ${message}`) },
+  });
+}
 
 beforeEach(async () => {
+  logs = [];
   vi.stubEnv("BETTER_AUTH_SECRET", TEST_SECRET);
+  vi.stubEnv("BETTER_AUTH_URL", ORIGIN);
   db = await createTestDb();
 });
 
@@ -120,6 +132,7 @@ describe("auth", () => {
     ).rejects.toThrow();
 
     expect(await db.select().from(user)).toHaveLength(1);
+    expect(logs).toContainEqual(expect.stringMatching(/^error: Failed to create user/));
   });
 
   it("creating a user leaves no session behind", async () => {
@@ -136,6 +149,7 @@ describe("auth", () => {
 
     expect(response.status).toBe(401);
     expect(response.headers.getSetCookie()).toEqual([]);
+    expect(logs).toEqual(["warn: Invalid password"]);
   });
 
   it("sign-in is limited to 5 attempts per 300 seconds", async () => {
@@ -148,6 +162,7 @@ describe("auth", () => {
     }
 
     expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
+    expect(logs).toEqual(Array(5).fill("warn: Invalid password"));
   });
 
   it("createAuth throws when the secret is shorter than 32 characters", () => {

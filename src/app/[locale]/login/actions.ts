@@ -49,8 +49,9 @@ export async function signIn(formData: FormData): Promise<void> {
       }),
     );
   } catch (error) {
-    // Whatever went wrong, the visitor sees the same message; the cause stays in the server log.
-    console.error("Sign-in failed", error);
+    // The visitor sees the same message whatever went wrong. Only the error type is logged:
+    // its message could echo the submitted e-mail address.
+    console.error("Sign-in failed:", error instanceof Error ? error.name : "unknown error");
     redirect(`/${locale}/login?error=1`);
   }
 

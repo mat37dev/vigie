@@ -1,4 +1,4 @@
-import { betterAuth } from "better-auth";
+import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { type Db, getDb } from "@/db/client";
@@ -20,6 +20,8 @@ export type CreateAuthOptions = {
   allowSignUp?: boolean;
   /** Database to use instead of the shared one, for tests. */
   db?: Db;
+  /** Replaces the library's console logger, so tests can capture what it reports. */
+  logger?: BetterAuthOptions["logger"];
 };
 
 function readSecret(): string {
@@ -57,6 +59,7 @@ function buildAuth(options: CreateAuthOptions) {
       },
     },
     advanced: { useSecureCookies: process.env.NODE_ENV === "production" },
+    logger: options.logger,
     telemetry: { enabled: false },
     plugins: [nextCookies()],
   });

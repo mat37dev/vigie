@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { createAuth, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../src/auth/auth";
 import { user } from "../src/db/auth-schema";
 import { closeDb, getDb } from "../src/db/client";
@@ -64,14 +64,14 @@ async function main(): Promise<void> {
     const sameHandle = await db
       .select({ id: user.id })
       .from(user)
-      .where(eq(user.handle, input.USER_HANDLE));
+      .where(sql`lower(${user.handle}) = ${input.USER_HANDLE}`);
     if (sameHandle.length > 0) {
       throw new UsageError(`A user with the handle ${input.USER_HANDLE} already exists`);
     }
 
     // Sign-up is open on this instance only, which never serves requests.
     const auth = createAuth({ allowSignUp: true });
-    await auth.api.signUpEmail({
+    const result = await auth.api.signUpEmail({
       body: {
         email: input.USER_EMAIL,
         name: input.USER_NAME,
@@ -80,10 +80,11 @@ async function main(): Promise<void> {
       },
     });
     const [created] = await db
-      .select({ handle: user.handle })
+      .select({ id: user.id })
       .from(user)
       .where(eq(user.email, input.USER_EMAIL));
-    if (created?.handle !== input.USER_HANDLE) {
+    // A duplicate e-mail that slipped past the pre-check is answered with a made-up user.
+    if (created?.id !== result.user.id) {
       throw new UsageError("The user was not created");
     }
     console.log(`User created: ${input.USER_EMAIL} (${input.USER_HANDLE})`);
