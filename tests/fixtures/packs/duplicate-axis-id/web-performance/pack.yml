@@ -1,0 +1,11 @@
+id: web-performance
+name: { fr: Performance web, en: Web performance }
+description: { fr: Veille., en: Watch. }
+terms: [web performance]
+axes:
+  - id: metrics
+    name: { fr: Métriques, en: Metrics }
+    keywords: { fr: [], en: [] }
+  - id: metrics
+    name: { fr: Outils, en: Tooling }
+    keywords: { fr: [], en: [] }
