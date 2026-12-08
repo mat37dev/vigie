@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { matchItem } from "@/collect/filter";
+import type { PackConfig } from "@/packs/schema";
+
+function makePack(overrides: Partial<PackConfig> = {}): PackConfig {
+  return {
+    id: "test",
+    name: { fr: "Test", en: "Test" },
+    description: { fr: "Test", en: "Test" },
+    terms: ["Salesforce", "Agentforce"],
+    axes: [
+      {
+        id: "ia-agents",
+        name: { fr: "IA", en: "AI" },
+        keywords: { fr: ["agents IA"], en: ["Agentforce", "AI agent*"] },
+        queries: [],
+      },
+      {
+        id: "marche",
+        name: { fr: "Marché", en: "Market" },
+        keywords: { fr: ["résultats"], en: ["earnings"] },
+        queries: [],
+      },
+      {
+        id: "plateforme",
+        name: { fr: "Plateforme", en: "Platform" },
+        keywords: { fr: [], en: ["Flow"] },
+        queries: [],
+      },
+    ],
+    tags: [],
+    ...overrides,
+  };
+}
+
+const pack = makePack();
+const item = (title: string, excerpt = "") => ({ title, excerpt });
+
+describe("matchItem", () => {
+  it("matches an axis keyword", () => {
+    expect(matchItem(item("Agentforce 3 is here"), pack, "terms")).toEqual({ passes: true, axes: ["ia-agents"] });
+  });
+
+  it("ignores case and accents", () => {
+    expect(matchItem(item("RESULTATS trimestriels de salesforce"), pack, "terms")).toEqual({
+      passes: true,
+      axes: ["marche"],
+    });
+  });
+
+  it("looks at the excerpt and supports prefix terms", () => {
+    expect(matchItem(item("New AI agents for sales teams", "by Salesforce"), pack, "terms")).toEqual({
+      passes: true,
+      axes: ["ia-agents"],
+    });
+  });
+
+  it("rejects non-matching items in terms mode", () => {
+    expect(matchItem(item("Stack overflow tips"), pack, "terms")).toEqual({ passes: false, axes: [] });
+  });
+
+  it("always passes in all mode", () => {
+    expect(matchItem(item("Stack overflow tips"), pack, "all")).toEqual({ passes: true, axes: [] });
+  });
+
+  it("matches whole words only", () => {
+    expect(matchItem(item("Flow is great"), pack, "terms").axes).toEqual(["plateforme"]);
+    expect(matchItem(item("overflow"), pack, "terms").axes).toEqual([]);
+  });
+
+  it("matches multi-word terms as an exact phrase", () => {
+    const p = makePack({ terms: ["Data Cloud"], axes: [] });
+    expect(matchItem(item("the new Data Cloud release"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("the new data  cloud release"), p, "terms").passes).toBe(false);
+    expect(matchItem(item("datacloud"), p, "terms").passes).toBe(false);
+  });
+
+  it("escapes regex metacharacters in terms", () => {
+    const p = makePack({ terms: ["C++"], axes: [] });
+    expect(matchItem(item("learning C++ today"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("learning C today"), p, "terms").passes).toBe(false);
+  });
+
+  it("handles apostrophes in terms", () => {
+    const p = makePack({ terms: ["Spring '27"], axes: [] });
+    expect(matchItem(item("Spring '27 release notes"), p, "terms").passes).toBe(true);
+  });
+
+  it("requires a word start for prefix terms", () => {
+    expect(matchItem(item("chai agents"), pack, "terms").passes).toBe(false);
+    expect(matchItem(item("AI agentic workflows"), pack, "terms").axes).toEqual(["ia-agents"]);
+  });
+
+  it("treats a star that is not trailing as a literal", () => {
+    const p = makePack({ terms: ["a*b"], axes: [] });
+    expect(matchItem(item("a*b rocks"), p, "terms").passes).toBe(true);
+    expect(matchItem(item("aXb rocks"), p, "terms").passes).toBe(false);
+  });
+
+  it("matches accented keywords against accented and unaccented text", () => {
+    expect(matchItem(item("Resultats"), pack, "terms").axes).toEqual(["marche"]);
+    expect(matchItem(item("RÉSULTATS"), pack, "terms").axes).toEqual(["marche"]);
+  });
+
+  it("respects word boundaries around accented letters", () => {
+    const p = makePack({ terms: ["tion"], axes: [] });
+    expect(matchItem(item("opération"), p, "terms").passes).toBe(false);
+  });
+
+  it("never matches empty or blank terms", () => {
+    const p = makePack({ terms: ["", "   ", "*"], axes: [] });
+    expect(matchItem(item("anything at all"), p, "terms").passes).toBe(false);
+  });
+
+  it("returns axes in pack order, once each", () => {
+    expect(matchItem(item("Flow and earnings and Agentforce and AI agents"), pack, "terms")).toEqual({
+      passes: true,
+      axes: ["ia-agents", "marche", "plateforme"],
+    });
+  });
+});
