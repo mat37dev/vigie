@@ -1,0 +1,10 @@
+{
+  "Home": {
+    "title": "Vigie",
+    "description": "Un moteur de veille technologique open source : il collecte, qualifie, publie et réajuste une veille.",
+    "repository": "Code source sur GitHub"
+  },
+  "Footer": {
+    "disclaimer": "Vigie est un projet indépendant, non affilié à Salesforce."
+  }
+}

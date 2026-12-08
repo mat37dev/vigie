@@ -1,0 +1,18 @@
+name: Feature request
+description: Propose a change or a new capability
+labels: ["feature"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be possible once this is done.
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: How we will know it works, ideally as checks or tests.
+    validations:
+      required: true

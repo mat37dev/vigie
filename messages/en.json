@@ -1,0 +1,10 @@
+{
+  "Home": {
+    "title": "Vigie",
+    "description": "An open-source tech watch engine: it collects, qualifies, publishes and readjusts a watch.",
+    "repository": "Source code on GitHub"
+  },
+  "Footer": {
+    "disclaimer": "Vigie is an independent project, not affiliated with Salesforce."
+  }
+}
