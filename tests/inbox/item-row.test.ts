@@ -48,6 +48,15 @@ describe("ItemRow", () => {
     }
   });
 
+  it("an unlinked title is escaped too", () => {
+    const markup = render({ url: "javascript:alert(1)", title: "<script>alert(1)</script><b onmouseover=x>" });
+
+    expect(markup).toContain("&lt;script&gt;alert(1)&lt;/script&gt;&lt;b onmouseover=x&gt;");
+    expect(markup).not.toContain("<script");
+    expect(markup).not.toContain("<b ");
+    expect(markup).not.toContain("<a ");
+  });
+
   it("shows the source, the date, the excerpt and the axes", () => {
     const markup = render({ axes: ["Components", "Flows"] });
 

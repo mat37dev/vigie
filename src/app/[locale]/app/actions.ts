@@ -3,16 +3,20 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/auth";
-import { loginPath } from "@/auth/session";
+import { signOutTarget } from "@/auth/gate";
 
-/** Ends the session through the auth library, which also clears its cookie, then goes to the login page. */
+/**
+ * Ends the session through the auth library, which also clears its cookie, then goes to the login page.
+ * When the session could not be ended the member stays in the app and is told so.
+ */
 export async function signOut(formData: FormData): Promise<void> {
-  const locale = String(formData.get("locale") ?? "");
+  const locale = formData.get("locale");
+  let signedOut = false;
   try {
-    await getAuth().api.signOut({ headers: await headers() });
+    signedOut = (await getAuth().api.signOut({ headers: await headers() })).success === true;
   } catch (error) {
-    // Only the error type is logged. The member still lands on the login page.
+    // Only the error type is logged.
     console.error("Sign-out failed:", error instanceof Error ? error.name : "unknown error");
   }
-  redirect(loginPath(locale));
+  redirect(signOutTarget(locale, signedOut));
 }

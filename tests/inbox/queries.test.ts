@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { items } from "@/db/schema";
-import { discardItem, listInbox, listSourceHealth, restoreItem } from "@/inbox/queries";
+import { discardItem, lastDiscard, listInbox, listSourceHealth, restoreItem } from "@/inbox/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack } from "../helpers/inbox";
 
@@ -277,5 +277,38 @@ describe("listSourceHealth", () => {
         removed: true,
       },
     ]);
+  });
+});
+
+describe("lastDiscard", () => {
+  it("returns the most recent discard of that user in that pack", async () => {
+    const earlier = await addItem(db, PACK, { title: "Earlier" });
+    const later = await addItem(db, PACK, { title: "Later" });
+    await discardItem(db, earlier, "user-1");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await discardItem(db, later, "user-1");
+
+    expect(await lastDiscard(db, { packId: PACK, userId: "user-1", since: daysAgo(1) })).toEqual({
+      id: later,
+      title: "Later",
+    });
+  });
+
+  it("ignores another user's discard, another pack, a restored item and one older than the window", async () => {
+    await addPack(db, "other");
+    const theirs = await addItem(db, PACK);
+    const elsewhere = await addItem(db, "other");
+    const restored = await addItem(db, PACK);
+    const stale = await addItem(db, PACK);
+    await discardItem(db, theirs, "user-2");
+    await discardItem(db, elsewhere, "user-1");
+    await discardItem(db, restored, "user-1");
+    await restoreItem(db, restored);
+    await discardItem(db, stale, "user-1");
+    await db.update(items).set({ decidedAt: new Date(Date.now() - 11 * 60 * 1000) }).where(eq(items.id, stale));
+
+    const since = new Date(Date.now() - 10 * 60 * 1000);
+
+    expect(await lastDiscard(db, { packId: PACK, userId: "user-1", since })).toBeNull();
   });
 });

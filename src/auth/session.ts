@@ -1,6 +1,7 @@
 import { hasLocale } from "next-intl";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { routing } from "@/i18n/routing";
 import { type Auth, getAuth } from "./auth";
 
@@ -24,9 +25,12 @@ export function loginPath(locale: string): string {
   return `/${hasLocale(routing.locales, locale) ? locale : routing.defaultLocale}/login`;
 }
 
+// One lookup per request, however many layouts and pages ask for the user.
+const currentUser = cache(async () => getSessionUser(await headers()));
+
 /** The signed-in user of the current request; redirects to the login page otherwise. */
 export async function requireUser(locale: string): Promise<SessionUser> {
-  const user = await getSessionUser(await headers());
+  const user = await currentUser();
   if (!user) {
     redirect(loginPath(locale));
   }

@@ -29,13 +29,15 @@
     "count": "{count, plural, =0 {Aucune info à trier} one {# info à trier} other {# infos à trier}}",
     "noPacks": "Aucun pack n'est encore synchronisé.",
     "discard": "Écarter",
-    "discarded": "Info écartée.",
+    "discarded": "Écartée : {title}",
     "undo": "Annuler",
     "lastPage": "Aller à la dernière page",
     "pagination": "Pagination",
     "previous": "Page précédente",
     "next": "Page suivante",
-    "pageOf": "Page {page} sur {total}"
+    "pageOf": "Page {page} sur {total}",
+    "discardItem": "Écarter : {title}",
+    "signOutFailed": "La déconnexion a échoué. Réessayez."
   },
   "Sources": {
     "title": "État des sources",
@@ -50,6 +52,7 @@
     "never": "Jamais",
     "statusOk": "OK",
     "statusError": "Erreur",
-    "yes": "Oui"
+    "yes": "Oui",
+    "showFullError": "Afficher l'erreur complète"
   }
 }

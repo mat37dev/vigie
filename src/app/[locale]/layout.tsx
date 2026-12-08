@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -9,6 +9,9 @@ import "../globals.css";
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
+
+// Lets the fixed bottom bar of the inbox clear the home indicator on phones.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 type Props = {
   children: React.ReactNode;

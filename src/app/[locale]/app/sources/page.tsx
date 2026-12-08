@@ -1,10 +1,17 @@
+import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { requireUser } from "@/auth/session";
 import { getDb } from "@/db/client";
-import { formatDateTime, localized } from "@/inbox/format";
+import { errorPreview, formatDateTime, localized } from "@/inbox/format";
 import { listPacks, listSourceHealth } from "@/inbox/queries";
 
 type Props = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "Sources" });
+  return { title: t("title") };
+}
 
 export default async function SourcesPage({ params }: Props) {
   const { locale } = await params;
@@ -55,7 +62,9 @@ export default async function SourcesPage({ params }: Props) {
                         "–"
                       )}
                     </td>
-                    <td className="error-cell">{source.lastError ?? "–"}</td>
+                    <td className="error-cell">
+                      <ErrorText error={source.lastError} showAll={t("showFullError")} />
+                    </td>
                     <td className="num">{source.newCount}</td>
                     <td>{source.removed ? t("yes") : "–"}</td>
                   </tr>
@@ -66,5 +75,22 @@ export default async function SourcesPage({ params }: Props) {
         </section>
       ))}
     </main>
+  );
+}
+
+/** A short first line; a longer error keeps its full text behind a disclosure. Both are plain text. */
+function ErrorText({ error, showAll }: { error: string | null; showAll: string }) {
+  if (!error) {
+    return "–";
+  }
+  const { preview, truncated } = errorPreview(error);
+  if (!truncated) {
+    return preview;
+  }
+  return (
+    <details className="error-details">
+      <summary title={showAll}>{preview}</summary>
+      <p>{error}</p>
+    </details>
   );
 }

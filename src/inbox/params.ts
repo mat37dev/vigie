@@ -36,7 +36,7 @@ export function parseLocale(value: unknown): string {
   return typeof value === "string" && hasLocale(routing.locales, value) ? value : routing.defaultLocale;
 }
 
-export type InboxView = { pack?: string; page?: number; mine?: boolean; undo?: number };
+export type InboxView = { pack?: string; page?: number; mine?: boolean };
 
 /** Path of the inbox for a locale and a view; the query string only carries what differs from the default. */
 export function inboxPath(locale: string, view: InboxView = {}): string {
@@ -49,9 +49,6 @@ export function inboxPath(locale: string, view: InboxView = {}): string {
   }
   if (view.mine) {
     query.set("mine", "1");
-  }
-  if (view.undo) {
-    query.set("undo", String(view.undo));
   }
   const suffix = query.size > 0 ? `?${query}` : "";
   return `/${locale}/app/inbox${suffix}`;

@@ -1,17 +1,24 @@
+import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { requireUser } from "@/auth/session";
 import { ItemRow } from "@/components/item-row";
 import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
-import { firstValue, inboxPath, parseItemId, parseMine, parsePage } from "@/inbox/params";
-import { INBOX_PAGE_SIZE, listInbox, listPacks } from "@/inbox/queries";
+import { firstValue, inboxPath, parseMine, parsePage } from "@/inbox/params";
+import { INBOX_PAGE_SIZE, lastDiscard, listInbox, listPacks, undoWindowStart } from "@/inbox/queries";
 import { discard, restore } from "./actions";
 
 type Props = {
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+export async function generateMetadata({ params }: Pick<Props, "params">): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "Inbox" });
+  return { title: t("title") };
+}
 
 export default async function InboxPage({ params, searchParams }: Props) {
   const { locale } = await params;
@@ -27,29 +34,30 @@ export default async function InboxPage({ params, searchParams }: Props) {
   const pack = packs.find((candidate) => candidate.id === requested) ?? packs[0];
   const page = parsePage(firstValue(query.page));
   const mine = parseMine(firstValue(query.mine));
-  const undo = parseItemId(firstValue(query.undo));
+  const signOutFailed = firstValue(query.signout) === "failed";
 
   if (!pack) {
     return (
       <main className="main main-app">
         <h1>{t("title")}</h1>
+        {signOutFailed ? <SignOutFailed message={t("signOutFailed")} /> : null}
         <p>{t("noPacks")}</p>
       </main>
     );
   }
 
-  const { items, total } = await listInbox(db, {
-    packId: pack.id,
-    ownerHandle: mine ? user.handle : undefined,
-    page,
-  });
+  const [{ items, total }, undoable] = await Promise.all([
+    listInbox(db, { packId: pack.id, ownerHandle: mine ? user.handle : undefined, page }),
+    lastDiscard(db, { packId: pack.id, userId: user.id, since: undoWindowStart() }),
+  ]);
   const lastPage = Math.max(1, Math.ceil(total / INBOX_PAGE_SIZE));
   const axisNames = new Map(pack.config.axes.map((axis) => [axis.id, localized(axis.name, locale)]));
   const view = { pack: pack.id, mine };
 
   return (
-    <main className="main main-app">
+    <main className={undoable ? "main main-app has-undo" : "main main-app"}>
       <h1>{t("title")}</h1>
+      {signOutFailed ? <SignOutFailed message={t("signOutFailed")} /> : null}
 
       <nav className="tabs" aria-label={t("packs")}>
         {packs.map((candidate) => (
@@ -72,18 +80,6 @@ export default async function InboxPage({ params, searchParams }: Props) {
         </Link>
       </nav>
 
-      {undo ? (
-        <form action={restore} className="notice" role="status">
-          <input type="hidden" name="locale" value={locale} />
-          <input type="hidden" name="item" value={undo} />
-          <input type="hidden" name="pack" value={pack.id} />
-          <input type="hidden" name="page" value={page} />
-          <input type="hidden" name="mine" value={mine ? "1" : "0"} />
-          <span>{t("discarded")}</span>
-          <button type="submit">{t("undo")}</button>
-        </form>
-      ) : null}
-
       <p className="count">{t("count", { count: total })}</p>
 
       {items.length > 0 ? (
@@ -101,10 +97,9 @@ export default async function InboxPage({ params, searchParams }: Props) {
               <form action={discard} className="item-actions">
                 <input type="hidden" name="locale" value={locale} />
                 <input type="hidden" name="item" value={item.id} />
-                <input type="hidden" name="pack" value={pack.id} />
-                <input type="hidden" name="page" value={page} />
-                <input type="hidden" name="mine" value={mine ? "1" : "0"} />
-                <button type="submit">{t("discard")}</button>
+                <button type="submit" aria-label={t("discardItem", { title: item.title })}>
+                  {t("discard")}
+                </button>
               </form>
             </ItemRow>
           ))}
@@ -134,6 +129,25 @@ export default async function InboxPage({ params, searchParams }: Props) {
           )}
         </nav>
       ) : null}
+
+      {undoable ? (
+        <form action={restore} className="undo-bar">
+          <input type="hidden" name="locale" value={locale} />
+          <input type="hidden" name="item" value={undoable.id} />
+          <p role="status" className="undo-text">
+            {t("discarded", { title: undoable.title })}
+          </p>
+          <button type="submit">{t("undo")}</button>
+        </form>
+      ) : null}
     </main>
+  );
+}
+
+function SignOutFailed({ message }: { message: string }) {
+  return (
+    <p role="alert" className="form-error">
+      {message}
+    </p>
   );
 }

@@ -50,8 +50,8 @@ describe("inboxPath", () => {
   it("only carries what differs from the default view", () => {
     expect(inboxPath("fr")).toBe("/fr/app/inbox");
     expect(inboxPath("en", { pack: "salesforce", page: 1, mine: false })).toBe("/en/app/inbox?pack=salesforce");
-    expect(inboxPath("en", { pack: "salesforce", page: 3, mine: true, undo: 12 })).toBe(
-      "/en/app/inbox?pack=salesforce&page=3&mine=1&undo=12",
+    expect(inboxPath("en", { pack: "salesforce", page: 3, mine: true })).toBe(
+      "/en/app/inbox?pack=salesforce&page=3&mine=1",
     );
   });
 });
