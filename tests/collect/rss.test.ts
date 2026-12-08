@@ -152,8 +152,8 @@ describe("rssConnector", () => {
   it("treats a date more than 24 hours in the future as unreadable", async () => {
     const xml = rssWithItems(
       [
-        "<item><title>Soon</title><link>https://x.test/soon</link><pubDate>Tue, 09 Dec 2026 11:00:00 GMT</pubDate></item>",
-        "<item><title>Far</title><link>https://x.test/far</link><pubDate>Tue, 09 Dec 2026 13:00:00 GMT</pubDate></item>",
+        "<item><title>Soon</title><link>https://x.test/soon</link><pubDate>Wed, 09 Dec 2026 11:00:00 GMT</pubDate></item>",
+        "<item><title>Far</title><link>https://x.test/far</link><pubDate>Wed, 09 Dec 2026 13:00:00 GMT</pubDate></item>",
       ].join(""),
     );
     const entries = await rssConnector(source, serving(xml));
@@ -161,17 +161,30 @@ describe("rssConnector", () => {
     expect(entries.find((e) => e.title === "Far")?.publishedAt).toBeNull();
   });
 
-  it("returns at most 50 entries", async () => {
-    const items = Array.from({ length: 60 }, (_, i) => {
-      const day = new Date(Date.UTC(2026, 9, 1 + (i % 28), 10, i));
-      return `<item><title>Item ${i}</title><link>https://x.test/${i}</link><pubDate>${day.toUTCString()}</pubDate></item>`;
-    }).join("");
+  it("returns the 50 newest entries, newest first", async () => {
+    // 60 items with unique dates, listed in a scrambled order: item i is dated i days after 1 Oct 2026.
+    const order = Array.from({ length: 60 }, (_, k) => (k * 37) % 60);
+    const items = order
+      .map((i) => {
+        const date = new Date(Date.UTC(2026, 9, 1 + i, 10));
+        return `<item><title>Item ${i}</title><link>https://x.test/${i}</link><pubDate>${date.toUTCString()}</pubDate></item>`;
+      })
+      .join("");
     const entries = await rssConnector(source, serving(rssWithItems(items)));
+    const newest = Array.from({ length: 50 }, (_, k) => `Item ${59 - k}`);
+    expect(entries.map((e) => e.title)).toEqual(newest);
+  });
+
+  it("fills the 50 entries past candidates whose title cleans to nothing", async () => {
+    const markupOnly = "<item><title>&lt;br/&gt;</title><link>https://x.test/empty</link><pubDate>Wed, 04 Nov 2026 10:00:00 GMT</pubDate></item>";
+    const items = Array.from({ length: 50 }, (_, i) => {
+      const date = new Date(Date.UTC(2026, 9, 1 + i, 10));
+      return `<item><title>Item ${i}</title><link>https://x.test/${i}</link><pubDate>${date.toUTCString()}</pubDate></item>`;
+    }).join("");
+    const entries = await rssConnector(source, serving(rssWithItems(markupOnly + items)));
     expect(entries).toHaveLength(50);
-    const times = entries.map((e) => e.publishedAt?.getTime() ?? 0);
-    expect(times).toEqual([...times].sort((a, b) => b - a));
-    // The 10 oldest of the 60 items are the ones dropped.
-    expect(times.at(-1)).toBeGreaterThanOrEqual(Date.UTC(2026, 9, 1, 10, 0));
+    expect(entries.map((e) => e.url)).not.toContain("https://x.test/empty");
+    expect(entries[0]?.title).toBe("Item 49");
   });
 
   it("throws ConnectorError on HTTP 404", async () => {
@@ -205,6 +218,33 @@ describe("rssConnector", () => {
     const error = await pending;
     expect(error).toBeInstanceOf(ConnectorError);
     expect((error as ConnectorError).sourceId).toBe("example-blog");
+    expect((error as ConnectorError).message).toBe("timeout after 15000 ms");
+  });
+
+  it("times out when fetch ignores its signal and never settles", async () => {
+    vi.useFakeTimers();
+    const deps = depsFor(() => new Promise<Response>(() => undefined));
+    const pending = rssConnector(source, deps).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const error = await pending;
+    expect(error).toBeInstanceOf(ConnectorError);
+    expect((error as ConnectorError).sourceId).toBe("example-blog");
+    expect((error as ConnectorError).message).toBe("timeout after 15000 ms");
+  });
+
+  it("times out while the body is still streaming", async () => {
+    vi.useFakeTimers();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("<?xml version=\"1.0\"?><rss"));
+      },
+    });
+    const deps = depsFor(async () => new Response(stream, { status: 200 }));
+    const pending = rssConnector(source, deps).catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(14_999);
+    await vi.advanceTimersByTimeAsync(1);
+    const error = await pending;
+    expect(error).toBeInstanceOf(ConnectorError);
     expect((error as ConnectorError).message).toBe("timeout after 15000 ms");
   });
 

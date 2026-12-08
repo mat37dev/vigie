@@ -57,19 +57,12 @@ async function readBody(response: Response): Promise<string> {
   return new TextDecoder("utf-8").decode(Buffer.concat(chunks));
 }
 
-async function download(source: SourceConfig, deps: ConnectorDeps): Promise<string> {
-  const controller = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, FETCH_TIMEOUT_MS);
-
+async function fetchAndRead(source: SourceConfig, deps: ConnectorDeps, signal: AbortSignal): Promise<string> {
   try {
     const response = await deps.fetch(source.url, {
       headers: { "User-Agent": USER_AGENT, Accept: ACCEPT },
       redirect: "follow",
-      signal: controller.signal,
+      signal,
     });
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
@@ -78,9 +71,28 @@ async function download(source: SourceConfig, deps: ConnectorDeps): Promise<stri
     return await readBody(response);
   } catch (error) {
     if (error instanceof ConnectorError) throw error;
-    if (timedOut) throw new ConnectorError(source.id, `timeout after ${FETCH_TIMEOUT_MS} ms`);
     if (error instanceof BodyTooLargeError) throw new ConnectorError(source.id, "body larger than 5 MB");
     throw new ConnectorError(source.id, `network error: ${describeFailure(error)}`);
+  }
+}
+
+/** Fetch and read the body, rejecting after the timeout even when `fetch` ignores its abort signal. */
+async function download(source: SourceConfig, deps: ConnectorDeps): Promise<string> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new ConnectorError(source.id, `timeout after ${FETCH_TIMEOUT_MS} ms`));
+    }, FETCH_TIMEOUT_MS);
+  });
+
+  const work = fetchAndRead(source, deps, controller.signal);
+  // After a timeout the read may still fail on its own; that failure is no longer of interest.
+  work.catch(() => undefined);
+
+  try {
+    return await Promise.race([work, timeout]);
   } finally {
     clearTimeout(timer);
   }
@@ -151,20 +163,9 @@ function readDate(raw: string | undefined, now: Date): Date | null {
   return date;
 }
 
-function toEntry(candidate: Candidate, now: Date): RawEntry | null {
-  const url = candidate.link?.trim();
-  if (!url) return null;
-  const title = cleanExcerpt(candidate.title ?? "", TITLE_MAX);
-  if (!title) return null;
-  return {
-    url,
-    title,
-    excerpt: cleanExcerpt(candidate.excerpt ?? ""),
-    publishedAt: readDate(candidate.date, now),
-  };
-}
+type Dated = { candidate: Candidate; url: string; publishedAt: Date | null };
 
-function newestFirst(a: RawEntry, b: RawEntry): number {
+function newestFirst(a: Dated, b: Dated): number {
   if (a.publishedAt === null) return b.publishedAt === null ? 0 : 1;
   if (b.publishedAt === null) return -1;
   return b.publishedAt.getTime() - a.publishedAt.getTime();
@@ -181,9 +182,22 @@ export const rssConnector: Connector = async (source, deps) => {
   }
 
   const now = deps.now();
-  return candidates(parsed)
-    .map((candidate) => toEntry(candidate, now))
-    .filter((entry): entry is RawEntry => entry !== null)
-    .sort(newestFirst)
-    .slice(0, MAX_ENTRIES);
+  // Cheap checks and the sort come first, so the text cleaning only runs for the entries that are kept.
+  const dated = candidates(parsed)
+    .flatMap((candidate): Dated[] => {
+      const url = candidate.link?.trim();
+      if (!url || !candidate.title?.trim()) return [];
+      return [{ candidate, url, publishedAt: readDate(candidate.date, now) }];
+    })
+    .sort(newestFirst);
+
+  const entries: RawEntry[] = [];
+  for (const { candidate, url, publishedAt } of dated) {
+    if (entries.length >= MAX_ENTRIES) break;
+    // A title that is only markup cleans to nothing: skip it and take the next candidate.
+    const title = cleanExcerpt(candidate.title ?? "", TITLE_MAX);
+    if (!title) continue;
+    entries.push({ url, title, excerpt: cleanExcerpt(candidate.excerpt ?? ""), publishedAt });
+  }
+  return entries;
 };
