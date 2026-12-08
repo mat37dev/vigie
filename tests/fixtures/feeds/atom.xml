@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Community Notes</title>
+  <link rel="self" href="https://community.example.test/feed.atom"/>
+  <link rel="alternate" href="https://community.example.test/"/>
+  <updated>2026-12-01T10:00:00Z</updated>
+  <id>tag:community.example.test,2026:feed</id>
+  <entry>
+    <title>Flow patterns worth knowing</title>
+    <link rel="replies" href="https://community.example.test/posts/flow-patterns/comments"/>
+    <link rel="alternate" type="text/html" href="https://community.example.test/posts/flow-patterns"/>
+    <id>tag:community.example.test,2026:flow-patterns</id>
+    <published>2026-12-01T08:00:00Z</published>
+    <updated>2026-12-01T10:00:00Z</updated>
+    <summary type="html">&lt;p&gt;Three patterns for &lt;em&gt;record-triggered&lt;/em&gt; automation.&lt;/p&gt;</summary>
+  </entry>
+  <entry>
+    <title>Release readiness checklist</title>
+    <link rel="alternate" href="https://community.example.test/posts/readiness"/>
+    <id>tag:community.example.test,2026:readiness</id>
+    <updated>2026-11-25T16:45:00+01:00</updated>
+    <content type="html">&lt;p&gt;Everything to check before the release window.&lt;/p&gt;</content>
+  </entry>
+  <entry>
+    <title>Entry with an unreadable date</title>
+    <link rel="alternate" href="https://community.example.test/posts/odd-date"/>
+    <id>tag:community.example.test,2026:odd-date</id>
+    <updated>sometime last week</updated>
+    <summary>The date of this entry cannot be read.</summary>
+  </entry>
+</feed>
