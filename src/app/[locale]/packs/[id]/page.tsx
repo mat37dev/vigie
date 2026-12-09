@@ -6,7 +6,16 @@ import { cache, Suspense } from "react";
 import { LastPageLink, Pagination } from "@/components/pagination";
 import { PublicHeader } from "@/components/public-header";
 import { PublicItemRow } from "@/components/public-item-row";
-import { button, pageFrame, pageTitle, textInput, toggleDivider, toggleGroup, toggleLink } from "@/components/ui";
+import {
+  button,
+  pageFrame,
+  pageTitle,
+  sectionLabel,
+  textInput,
+  toggleDivider,
+  toggleGroup,
+  toggleLink,
+} from "@/components/ui";
 import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
@@ -19,6 +28,7 @@ import {
   parsePackId,
   parsePublicFilters,
   publicItemPath,
+  publicMethodPath,
   publicPackPath,
   type PublicFilters,
   type PublicPackView,
@@ -128,10 +138,13 @@ async function PackContent({ params, searchParams }: Props) {
       <div className="mb-6">
         <h1 className={pageTitle}>{localized(pack.config.name, locale)}</h1>
         <p className="mt-2 mb-0 max-w-lede text-[1.0625rem] leading-normal">{localized(pack.config.description, locale)}</p>
+        <p className="mt-2 mb-0 text-[0.9375rem]">
+          <Link href={publicMethodPath(locale, pack.id)}>{t("methodLink")}</Link>
+        </p>
       </div>
 
       <nav aria-labelledby="pack-axes" className="mb-6">
-        <h2 id="pack-axes" className="mt-0 mb-2 font-sans text-sm font-bold tracking-normal">
+        <h2 id="pack-axes" className={sectionLabel}>
           {t("axes")}
         </h2>
         <ul className="m-0 flex list-none flex-wrap gap-2 p-0">

@@ -13,6 +13,9 @@ export const navLink =
 /** Title of an app page. */
 export const pageTitle = "m-0 text-[2.75rem] max-sm:text-[2.25rem]";
 
+/** A small heading over a part of a page, such as "Summary" or "Axes": in the title face, muted, never in capitals. */
+export const sectionLabel = "mt-0 mb-2 text-xl text-muted";
+
 const buttonShape =
   "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border-[1.5px] px-[1.125rem] py-1 font-bold leading-[1.2] no-underline motion-safe:transition-colors motion-safe:duration-100";
 

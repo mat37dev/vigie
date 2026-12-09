@@ -70,3 +70,8 @@ export function publicPackPath(locale: string, packId: string, view: PublicPackV
 export function publicItemPath(locale: string, itemId: number): string {
   return `/${locale}/items/${itemId}`;
 }
+
+/** Path of the public method page of a pack (its question, axes and sources), for a locale. */
+export function publicMethodPath(locale: string, packId: string): string {
+  return `/${locale}/packs/${encodeURIComponent(packId)}/method`;
+}

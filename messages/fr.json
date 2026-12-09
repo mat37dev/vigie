@@ -87,7 +87,8 @@
     "removeFilter": "Retirer le filtre {name} : {value}",
     "clearFilters": "Effacer les filtres",
     "emptyPack": "Aucune info de cette thématique n'est encore publiée.",
-    "emptyFilters": "Aucune info ne correspond à ces filtres."
+    "emptyFilters": "Aucune info ne correspond à ces filtres.",
+    "methodLink": "Comment cette veille est construite : méthode et sources"
   },
   "PublicItem": {
     "back": "Retour à {pack}",
@@ -103,6 +104,45 @@
     "impact": "Impact",
     "tags": "Tags",
     "links": "Liens de recoupement"
+  },
+  "PublicMethod": {
+    "metaTitle": "{name} : méthode et sources · Vigie",
+    "metaDescription": "La question, les axes et les sources de la veille {name}, avec la part des articles de chaque source qui a été gardée.",
+    "back": "Retour à {pack}",
+    "title": "Méthode et sources",
+    "intro": "Comment la veille {name} est construite : la question à laquelle elle répond, les axes qui la classent et les sources qu'elle lit.",
+    "question": "La question",
+    "axes": "Axes",
+    "axesIntro": "Chaque article reçoit les axes dont les mots-clés apparaissent dans son titre ou son extrait.",
+    "keywords": "{count, plural, =0 {Aucun mot-clé} one {# mot-clé} other {# mots-clés}}",
+    "keywordsSeparator": ", par exemple ",
+    "keywordsMore": " et {count} autres",
+    "sources": "Sources",
+    "sourceCount": "{sources, plural, =0 {Aucune source} one {# source} other {# sources}} dans {categories, plural, =0 {aucune catégorie} one {# catégorie} other {# catégories}}",
+    "rateHelp": "Le taux d'une source est la part de ses articles triés que les membres ont gardés : les articles gardés divisés par les gardés et les écartés, depuis le début. Les articles pas encore triés, et ceux que les mots-clés ont mis de côté, ne comptent pas.",
+    "methodHelp": "Push : la source annonce elle-même ses nouvelles, comme un blog officiel. Pull : la veille va les chercher, comme une recherche.",
+    "noSources": "Cette thématique n'a pas encore de source.",
+    "categoryCount": "{count, plural, one {# source} other {# sources}}",
+    "categories": {
+      "press": "Presse",
+      "experts": "Experts",
+      "video-podcast": "Vidéo et podcasts",
+      "events": "Événements",
+      "communities": "Communautés",
+      "official": "Sources officielles",
+      "search": "Recherches"
+    },
+    "methods": {
+      "push": "Push",
+      "pull": "Pull"
+    },
+    "manual": "Ajoutés à la main",
+    "manualDetail": "Liens trouvés ailleurs par les membres",
+    "counts": "{retained, plural, one {# gardé} other {# gardés}} sur {sorted, plural, one {# trié} other {# triés}}",
+    "nothingSorted": "Rien de trié pour l'instant",
+    "removed": "Sources retirées",
+    "removedIntro": "Elles ne sont plus lues. Ce qui en a été gardé reste publié.",
+    "removedOn": "Retirée le {date}"
   },
   "App": {
     "navigation": "Navigation principale",

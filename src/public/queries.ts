@@ -1,11 +1,12 @@
-import { and, arrayContains, desc, eq, gte, sql, type SQL } from "drizzle-orm";
+import { and, arrayContains, asc, desc, eq, gte, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items, itemSheets, packs, sources, type Impact, type SheetLang } from "@/db/schema";
 import { sourceName } from "@/inbox/queries";
-import type { PackConfig } from "@/packs/schema";
+import type { PackConfig, SourceConfig } from "@/packs/schema";
 import type { SourceLang } from "@/retained/params";
 import { sourceLang } from "@/retained/queries";
 import { sheetScore, type Criterion } from "@/sheets/fields";
+import { countDecisionsBySource } from "@/sources/decisions";
 
 /*
  * What the public pages read. Only retained items are public, and only what their sheet says about them: the
@@ -191,4 +192,49 @@ export async function getPublicItem(db: Db, itemId: number): Promise<PublicItemD
   const { packId, packConfig, authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...rest } = row;
   const criteria = { authorIdentity, intention, freshness, evidence, crossChecked, relevance };
   return { ...rest, pack: { id: packId, config: packConfig }, criteria, score: sheetScore(criteria) };
+}
+
+/**
+ * A source of a pack as its public method page shows it: what it is and how much of it was kept. Its owner,
+ * its errors and its runs stay private.
+ */
+export type PublicSource = {
+  id: string;
+  name: string;
+  /** The source of the items added by hand, shown under a name of the interface. */
+  manual: boolean;
+  lang: SourceConfig["lang"];
+  category: SourceConfig["category"];
+  method: SourceConfig["method"];
+  /** When the source left the pack files; null while it is in them. */
+  removedAt: Date | null;
+  /** Items kept, all time. */
+  retained: number;
+  /** Items kept or discarded, all time: the items a member judged. */
+  sorted: number;
+};
+
+/** Every source of a pack, removed ones included, by name, with the decisions made on its items. */
+export async function listPublicSources(db: Db, packId: string): Promise<PublicSource[]> {
+  const [rows, counts] = await Promise.all([
+    db
+      .select({
+        id: sources.id,
+        name: sources.name,
+        type: sources.type,
+        lang: sources.lang,
+        category: sources.category,
+        method: sources.method,
+        removedAt: sources.removedAt,
+      })
+      .from(sources)
+      .where(eq(sources.packId, packId))
+      .orderBy(asc(sources.name), asc(sources.id)),
+    countDecisionsBySource(db, packId),
+  ]);
+
+  return rows.map(({ type, ...row }) => {
+    const { retained = 0, discarded = 0 } = counts.get(row.id) ?? {};
+    return { ...row, manual: type === "manual", retained, sorted: retained + discarded };
+  });
 }

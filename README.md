@@ -124,6 +124,8 @@ For a second opinion, ask for a review at the bottom of a kept item's sheet, wit
 
 What the members keep is readable without an account. The home page links to the page of each pack (`/<locale>/packs/<pack>`), which lists its retained items, the last kept first, 20 per page: title, source, publication date, summary, score out of 6, impact, axis and tags. It filters by axis, tag, source language and period (last 7 or 30 days), and the filters stay in the address, so a filtered view can be shared. Each title opens the page of the item (`/<locale>/items/<id>`), to share or cite it: the link to the original, the pack and the axis, the summary, the six criteria met or not with the score, the impact and why, the tags, the cross-check links and the date it was kept. Only kept items have a page; any other address answers "not found". A summary written in the other language than the page carries a small language badge. The excerpt of the feed and the names of the members never appear on these pages.
 
+Each pack page links to its method page (`/<locale>/packs/<pack>/method`): the question of the pack, its axes with their keywords, and its sources grouped by category, with their language, push or pull, and their retention rate, the share of their sorted items that was kept (kept divided by kept and discarded, all time; items not sorted yet or filtered out do not count). The items added by hand appear as one source among the searches. Sources removed from the pack are listed apart with the date. Owners, errors and runs stay on the private sources page.
+
 Each page has a title, a description and Open Graph tags, so a shared link shows a preview. Their absolute addresses use `SITE_URL`, or `BETTER_AUTH_URL` when it is not set.
 
 ## Deploying
