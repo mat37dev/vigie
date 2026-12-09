@@ -76,6 +76,8 @@ gh secret set DATABASE_URL
 
 Any Postgres reachable from GitHub works; the free tier of a hosted Postgres is enough. Use a separate database or branch for local development, so that tests of new sources never reach the data of the live site.
 
+On your own server, `npm run collect:schedule` does the same without GitHub: it collects once at start, then at the times of `COLLECT_TIMES` (UTC, the same three by default), and keeps running. The `scheduler` service of [Docker Compose](#self-hosting-with-docker-compose) uses it.
+
 ## Sign in
 
 Sign-up is closed: accounts are created from the command line by someone with access to the database. Set `DATABASE_URL` and `BETTER_AUTH_SECRET` (at least 32 characters) in `.env` or in the environment, then apply the migrations:
@@ -163,6 +165,74 @@ On Vercel nothing needs to be set. On your own server:
 - **Without a proxy**, the app trusts the `X-Forwarded-For` header the browser sends (Next.js fills it with the connection's address only when it is missing), so a client can change its address to get past the sign-in limit. Keep such an instance on a network you trust, or put a proxy in front of it.
 - **Plain HTTP**: session cookies are marked `Secure` only when `BETTER_AUTH_URL` starts with `https://`, so sign-in also works at `http://localhost:3000` or at a local network address such as `http://192.168.1.20:3000` (set `BETTER_AUTH_URL` to that address). Over plain HTTP, passwords and session cookies cross the network unencrypted: use it only on a network you trust, and serve the site over HTTPS anywhere else.
 - **Security headers**: every response carries a content security policy (scripts, styles, images, fonts and requests from the site only; inline scripts and styles are allowed because the prerendered pages hold inline scripts of Next.js that cannot get a per-request nonce; no plugins; no framing), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` that turns off the camera, microphone, geolocation, payment and USB. When `BETTER_AUTH_URL` starts with `https://`, pages also send `Strict-Transport-Security` for one year. A proxy in front can add headers but should not replace these.
+
+## Self-hosting with Docker Compose
+
+`compose.yaml` runs your own watch on any machine with Docker and Compose v2. It has three services, built from this repository:
+
+- `db`: Postgres 17. Its data lives in the `db-data` volume, and it is not published on the host.
+- `app`: applies pending migrations, then serves the site on port 3000 of the container.
+- `scheduler`: runs the collector once when it starts, then at 05:17, 11:17 and 17:17 UTC (`COLLECT_TIMES`). It reads the packs in `packs/` of your clone, so an edited pack is picked up at the next collection without a rebuild.
+
+All three run as an unprivileged user and log to the standard output (`docker compose logs`).
+
+### First start
+
+```
+git clone https://github.com/mat37dev/vigie.git
+cd vigie
+cp compose.env.example .env
+```
+
+Fill in `.env` (the comments say how): `POSTGRES_PASSWORD` (`openssl rand -hex 24`), `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), and `BETTER_AUTH_URL`, the address you open the site at. `APP_PORT` sets the port of your machine, 3000 by default; keep it in line with `BETTER_AUTH_URL`. `.env` is ignored by git and never enters the image. Then:
+
+```
+docker compose up -d --build
+docker compose logs -f scheduler
+```
+
+The first collection takes about a minute. The site is then at http://localhost:3000. To collect again right away: `docker compose exec scheduler npm run collect`.
+
+### Creating accounts
+
+Write the password to a file on your machine, never on the command line, and pass it to the script through the standard input:
+
+```
+docker compose exec -T -e USER_EMAIL=you@example.com -e USER_NAME="Your Name" \
+  -e USER_HANDLE=your-github-handle -e PASSWORD_FILE=/dev/stdin \
+  app npm run user:create < ~/vigie-password.txt
+```
+
+Keep `-T`: it connects the file to the script instead of a terminal. The rules of [Sign in](#sign-in) apply (12 to 128 characters, a unique handle). Delete the file afterwards.
+
+### Updating
+
+```
+git pull
+docker compose up -d --build
+```
+
+The image is rebuilt and the app applies the new migrations when it starts. The data stays in the `db-data` volume.
+
+### Backups
+
+```
+docker compose exec -T db pg_dump -U vigie -d vigie --format=custom > vigie-$(date +%F).dump
+```
+
+To restore a dump, stop the services that use the database first:
+
+```
+docker compose stop app scheduler
+docker compose exec -T db pg_restore -U vigie -d vigie --clean --if-exists < vigie-2026-12-09.dump
+docker compose start app scheduler
+```
+
+`docker compose down` keeps the data; `docker compose down -v` deletes it.
+
+### Behind a proxy or on a local network
+
+To serve the site over HTTPS behind a reverse proxy on the same machine, set `APP_PORT=127.0.0.1:3000` so that only the proxy reaches the app, set `BETTER_AUTH_URL` to the public `https://` address, and set `TRUSTED_PROXIES` to the address the app sees for the proxy. For a proxy on the same machine, that is the gateway of the Compose network, such as `172.18.0.1` (`docker network inspect vigie_default` shows it). On a local network without a proxy, set `BETTER_AUTH_URL` to the machine's address, such as `http://192.168.1.20:3000`. [Self-hosting settings](#self-hosting-settings) explains these settings and their risks.
 
 ## Not affiliated
 

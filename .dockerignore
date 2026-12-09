@@ -1,0 +1,17 @@
+# Secrets and local settings never enter the image: compose.yaml passes the settings at run time.
+.env*
+!.env.example
+*.pem
+
+# Rebuilt inside the image.
+node_modules
+.next
+*.tsbuildinfo
+next-env.d.ts
+
+.git
+.github
+.vercel
+coverage
+npm-debug.log*
+.DS_Store

@@ -13,6 +13,7 @@
     "packs:validate": "tsx scripts/packs-validate.ts",
     "packs:check": "tsx scripts/packs-check.ts",
     "collect": "tsx scripts/collect.ts",
+    "collect:schedule": "tsx scripts/scheduler.ts",
     "user:create": "tsx scripts/create-user.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts"
