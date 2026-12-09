@@ -173,6 +173,12 @@ describe("markdownToText", () => {
     ).toBe("Heading Bold and em a link quote raw *not em* snake_case em one");
   });
 
+  it("drops an HTML block whole and a link address holding parentheses", () => {
+    expect(markdownToText("Before\n\n<script>alert('x')</script>\n\nA [trap](javascript:alert(1)) and [b](https://e.example/a_(b)) after.")).toBe(
+      "Before A trap and b after.",
+    );
+  });
+
   it("cuts at the end of a word with an ellipsis", () => {
     expect(shorten("short", 10)).toBe("short");
     expect(shorten("one two three four five", 14)).toBe("one two three…");

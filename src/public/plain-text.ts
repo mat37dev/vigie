@@ -7,6 +7,9 @@
 /** Marks a backslash can escape in Markdown: the ASCII punctuation. */
 const ESCAPE = /\\([!-/:-@[-`{-~])/g;
 const PLACEHOLDER = /\u0000(\d+)\u0000/g;
+/** A line opening a block of raw HTML, up to the next blank line: the common block tags of CommonMark. */
+const HTML_BLOCK =
+  /^ {0,3}<(?:!--|\/?(?:script|style|pre|textarea|address|article|aside|blockquote|details|div|dl|fieldset|figure|footer|form|h[1-6]|header|hr|iframe|li|main|nav|ol|p|section|table|ul)\b)[^\n]*(?:\n(?![ \t]*\n)[^\n]*)*/gim;
 
 /** The words of a Markdown text on one line, without its marks, raw HTML or link addresses. */
 export function markdownToText(markdown: string): string {
@@ -17,8 +20,12 @@ export function markdownToText(markdown: string): string {
     .replace(ESCAPE, (_match, character: string) => `\u0000${escaped.push(character) - 1}\u0000`)
     // Fenced code is left out whole, like raw HTML tags: neither reads well as a sentence.
     .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(\n {0,3}\1[^\n]*|$)/gm, " ")
+    // An HTML block (a script, a div… opening a line) is dropped whole, as the renderer does; inline tags lose
+    // their marks and keep their words.
+    .replace(HTML_BLOCK, " ")
     .replace(/<[^>\n]*>/g, " ")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    // A link address may hold one level of parentheses, such as `javascript:alert(1)`.
+    .replace(/!?\[([^\]]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/g, "$1")
     .replace(/^ {0,3}([-*_])( *\1){2,} *$/gm, " ")
     .replace(/^ {0,3}(#{1,6}|>+|[-*+]|\d{1,9}[.)])[ \t]+/gm, "")
     .replace(/\*\*|~~|`+|\*/g, "")
