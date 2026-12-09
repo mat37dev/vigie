@@ -201,7 +201,11 @@
     "keepItem": "Garder : {title}",
     "addLink": "Ajouter un lien",
     "added": "Le lien a été ajouté à la boîte à trier.",
-    "addedPromoted": "Le lien a été ajouté à la boîte à trier. Il avait été mis de côté à la collecte, car il ne contient aucun terme du pack."
+    "addedPromoted": "Le lien a été ajouté à la boîte à trier. Il avait été mis de côté à la collecte, car il ne contient aucun terme du pack.",
+    "search": "Chercher dans les titres et les extraits",
+    "searchSubmit": "Chercher",
+    "results": "{count, plural, =0 {Aucun résultat} one {# résultat} other {# résultats}} pour « {q} »",
+    "clearSearch": "Effacer la recherche"
   },
   "Retained": {
     "title": "Infos retenues",
@@ -249,7 +253,11 @@
     "reviewRequestedBy": "Relecture demandée par {name}",
     "reviewRequestedByYou": "Relecture demandée par vous",
     "reviewRequestedUnknown": "Relecture demandée par un compte supprimé",
-    "emptyToReview": "Aucune fiche de cette thématique n'attend votre relecture."
+    "emptyToReview": "Aucune fiche de cette thématique n'attend votre relecture.",
+    "search": "Chercher dans les titres, les extraits et les résumés",
+    "searchSubmit": "Chercher",
+    "results": "{count, plural, =0 {Aucun résultat} one {# résultat} other {# résultats}} pour « {q} »",
+    "clearSearch": "Effacer la recherche"
   },
   "Pagination": {
     "label": "Pagination",

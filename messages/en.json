@@ -201,7 +201,11 @@
     "keepItem": "Keep: {title}",
     "addLink": "Add a link",
     "added": "The link was added to the inbox.",
-    "addedPromoted": "The link was added to the inbox. It had been set aside at collection because it contains none of the pack's terms."
+    "addedPromoted": "The link was added to the inbox. It had been set aside at collection because it contains none of the pack's terms.",
+    "search": "Search titles and excerpts",
+    "searchSubmit": "Search",
+    "results": "{count, plural, =0 {No result} one {# result} other {# results}} for “{q}”",
+    "clearSearch": "Clear the search"
   },
   "Retained": {
     "title": "Retained items",
@@ -249,7 +253,11 @@
     "reviewRequestedBy": "Review requested by {name}",
     "reviewRequestedByYou": "Review requested by you",
     "reviewRequestedUnknown": "Review requested by a deleted account",
-    "emptyToReview": "No sheet of this topic is waiting for your review."
+    "emptyToReview": "No sheet of this topic is waiting for your review.",
+    "search": "Search titles, excerpts and summaries",
+    "searchSubmit": "Search",
+    "results": "{count, plural, =0 {No result} one {# result} other {# results}} for “{q}”",
+    "clearSearch": "Clear the search"
   },
   "Pagination": {
     "label": "Pagination",

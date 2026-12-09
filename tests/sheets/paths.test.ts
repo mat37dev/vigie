@@ -59,7 +59,7 @@ describe("safeReturnTo", () => {
       "/fr/app/\tinbox",
       "/fr/app/inbox\u0000",
       " /fr/app/inbox",
-      `/fr/app/inbox?pack=${"a".repeat(600)}`,
+      `/fr/app/inbox?pack=${"a".repeat(1100)}`,
     ];
     for (const value of bad) {
       expect(safeReturnTo(value, "fr"), JSON.stringify(String(value))).toBe("/fr/app/inbox");
