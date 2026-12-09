@@ -1,0 +1,144 @@
+import { and, arrayContains, asc, desc, eq, gte, sql, type SQL } from "drizzle-orm";
+import { user } from "@/db/auth-schema";
+import type { Db } from "@/db/client";
+import { items, itemSheets, sources, type Impact } from "@/db/schema";
+import { sheetScore } from "@/sheets/fields";
+import type { SourceLang } from "./params";
+
+export const RETAINED_PAGE_SIZE = 50;
+
+/** A retained item as the Retained page lists it, with what its sheet says. */
+export type RetainedItem = {
+  id: number;
+  title: string;
+  url: string;
+  sourceName: string;
+  sourceLang: SourceLang;
+  publishedAt: Date | null;
+  collectedAt: Date;
+  /** When the item was kept. */
+  decidedAt: Date | null;
+  summary: string;
+  /** Number of criteria met, out of 6. */
+  score: number;
+  impact: Impact;
+  axis: string;
+  tags: string[];
+  /** Name of the member who wrote the sheet; null when their account was deleted. */
+  authorName: string | null;
+};
+
+export type RetainedQuery = {
+  packId: string;
+  page: number;
+  axis?: string;
+  tag?: string;
+  lang?: SourceLang;
+  /** Handle of the sheet's author, compared ignoring case. */
+  authorHandle?: string;
+  /** Keeps the items kept at or after this date. */
+  since?: Date;
+};
+
+/** A member, as the author filter offers them. */
+export type Member = { handle: string; name: string };
+
+function normalizePage(page: number): number {
+  return Number.isSafeInteger(page) && page >= 1 ? page : 1;
+}
+
+/**
+ * The retained items of a pack with their sheet, the decision most recently made first, 50 per page. The
+ * filters combine: the sheet's axis, one of its tags, the language of the item's source, the author of the
+ * sheet and the earliest decision date.
+ *
+ * `total` counts the items that match the filters, before pagination; `packTotal` counts every retained item
+ * of the pack, so the page can tell an empty pack from filters that match nothing.
+ */
+export async function listRetained(
+  db: Db,
+  opts: RetainedQuery,
+): Promise<{ items: RetainedItem[]; total: number; packTotal: number }> {
+  const page = normalizePage(opts.page);
+  const retained = and(eq(items.packId, opts.packId), eq(items.state, "retained"));
+  const matching = and(
+    retained,
+    opts.axis === undefined ? undefined : eq(itemSheets.axis, opts.axis),
+    opts.tag === undefined ? undefined : arrayContains(itemSheets.tags, [opts.tag]),
+    opts.lang === undefined ? undefined : eq(sources.lang, opts.lang),
+    opts.authorHandle === undefined ? undefined : sql`lower(${user.handle}) = lower(${opts.authorHandle})`,
+    opts.since === undefined ? undefined : gte(items.decidedAt, opts.since),
+  );
+
+  const count = (where: SQL | undefined) =>
+    db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(items)
+      .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
+      .innerJoin(sources, eq(items.sourceId, sources.id))
+      .leftJoin(user, eq(itemSheets.authorId, user.id))
+      .where(where)
+      .then(([row]) => row?.total ?? 0);
+
+  const [rows, total, packTotal] = await Promise.all([
+    db
+      .select({
+        id: items.id,
+        title: items.title,
+        url: items.url,
+        sourceName: sources.name,
+        sourceLang: sources.lang,
+        publishedAt: items.publishedAt,
+        collectedAt: items.collectedAt,
+        decidedAt: items.decidedAt,
+        summary: itemSheets.summary,
+        authorIdentity: itemSheets.authorIdentity,
+        intention: itemSheets.intention,
+        freshness: itemSheets.freshness,
+        evidence: itemSheets.evidence,
+        crossChecked: itemSheets.crossChecked,
+        relevance: itemSheets.relevance,
+        impact: itemSheets.impact,
+        axis: itemSheets.axis,
+        tags: itemSheets.tags,
+        authorName: user.name,
+      })
+      .from(items)
+      .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
+      .innerJoin(sources, eq(items.sourceId, sources.id))
+      .leftJoin(user, eq(itemSheets.authorId, user.id))
+      .where(matching)
+      .orderBy(sql`${items.decidedAt} desc nulls last`, desc(items.id))
+      .limit(RETAINED_PAGE_SIZE)
+      .offset((page - 1) * RETAINED_PAGE_SIZE),
+    count(matching),
+    count(retained),
+  ]);
+
+  const listed = rows.map(
+    ({ authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...row }): RetainedItem => ({
+      ...row,
+      score: sheetScore({ authorIdentity, intention, freshness, evidence, crossChecked, relevance }),
+    }),
+  );
+  return { items: listed, total, packTotal };
+}
+
+/** The tags used by the sheets of the pack's retained items, in alphabetical order, each once. */
+export async function listRetainedTags(db: Db, packId: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ tag: sql<string>`unnest(${itemSheets.tags})`.as("tag") })
+    .from(itemSheets)
+    .innerJoin(items, eq(itemSheets.itemId, items.id))
+    .where(and(eq(items.packId, packId), eq(items.state, "retained")))
+    .orderBy(sql`tag`);
+  return rows.map((row) => row.tag);
+}
+
+/** Every member, by name, for the author filter. */
+export async function listMembers(db: Db): Promise<Member[]> {
+  return db
+    .select({ handle: user.handle, name: user.name })
+    .from(user)
+    .orderBy(sql`lower(${user.name})`, asc(user.handle));
+}

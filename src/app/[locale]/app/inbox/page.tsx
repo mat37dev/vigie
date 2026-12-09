@@ -3,7 +3,18 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { requireUser } from "@/auth/session";
 import { ItemRow } from "@/components/item-row";
-import { button, buttonPrimary, pageFrame, pageTitle } from "@/components/ui";
+import { LastPageLink, Pagination } from "@/components/pagination";
+import {
+  button,
+  buttonPrimary,
+  pageFrame,
+  pageTitle,
+  tab,
+  textButton,
+  toggleDivider,
+  toggleGroup,
+  toggleLink,
+} from "@/components/ui";
 import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, inboxPath, parseMine, parsePage, parseUnread, pickPack } from "@/inbox/params";
@@ -17,21 +28,6 @@ import {
 } from "@/inbox/queries";
 import { sheetPath } from "@/sheets/paths";
 import { discard, markRead, markUnread, restore } from "./actions";
-
-/** A pack tab; the current one is marked in yellow like the header. */
-const packTab =
-  "relative inline-flex min-h-11 items-center text-lg text-muted no-underline hover:text-ink aria-[current=page]:font-bold aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:-bottom-px aria-[current=page]:after:h-1 aria-[current=page]:after:bg-signal";
-
-/** One of the two scope choices. */
-const scopeLink =
-  "inline-flex min-h-10 items-center px-3.5 text-[0.9375rem] text-ink no-underline hover:bg-hover aria-[current=true]:bg-ink aria-[current=true]:font-bold aria-[current=true]:text-paper focus-visible:-outline-offset-3";
-
-/** A pair of choices side by side. */
-const toggleGroup = "inline-flex overflow-hidden rounded-lg border-[1.5px] border-line-strong";
-
-/** The read button: quieter than the discard button, as it changes nothing for the other member. */
-const readToggle =
-  "inline-flex min-h-10 cursor-pointer items-center border-0 bg-transparent p-0 text-sm text-muted underline underline-offset-[0.15em] hover:text-ink";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -107,7 +103,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
             key={candidate.id}
             href={inboxPath(locale, { pack: candidate.id, mine, unread: unreadOnly })}
             aria-current={candidate.id === pack.id ? "page" : undefined}
-            className={packTab}
+            className={tab}
           >
             {localized(candidate.config.name, locale)}
           </Link>
@@ -119,14 +115,14 @@ export default async function InboxPage({ params, searchParams }: Props) {
           <Link
             href={inboxPath(locale, { pack: pack.id, unread: unreadOnly })}
             aria-current={mine ? undefined : "true"}
-            className={scopeLink}
+            className={toggleLink}
           >
             {t("allSources")}
           </Link>
           <Link
             href={inboxPath(locale, { pack: pack.id, mine: true, unread: unreadOnly })}
             aria-current={mine ? "true" : undefined}
-            className={`${scopeLink} border-l-[1.5px] border-line-strong`}
+            className={`${toggleLink} ${toggleDivider}`}
           >
             {t("mySources")}
           </Link>
@@ -135,14 +131,14 @@ export default async function InboxPage({ params, searchParams }: Props) {
           <Link
             href={inboxPath(locale, { pack: pack.id, mine })}
             aria-current={unreadOnly ? undefined : "true"}
-            className={scopeLink}
+            className={toggleLink}
           >
             {t("allItems")}
           </Link>
           <Link
             href={inboxPath(locale, { pack: pack.id, mine, unread: true })}
             aria-current={unreadOnly ? "true" : undefined}
-            className={`${scopeLink} border-l-[1.5px] border-line-strong`}
+            className={`${toggleLink} ${toggleDivider}`}
           >
             {t("unreadOnly")}
           </Link>
@@ -186,7 +182,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
                   <input type="hidden" name="item" value={item.id} />
                   <button
                     type="submit"
-                    className={readToggle}
+                    className={textButton}
                     aria-label={t(item.read ? "markUnreadItem" : "markReadItem", { title: item.title })}
                   >
                     {t(item.read ? "markUnread" : "markRead")}
@@ -197,34 +193,19 @@ export default async function InboxPage({ params, searchParams }: Props) {
           ))}
         </ul>
       ) : shown > 0 ? (
-        <p>
-          <Link href={inboxPath(locale, { ...view, page: lastPage })}>{t("lastPage")}</Link>
-        </p>
+        <LastPageLink locale={locale} href={inboxPath(locale, { ...view, page: lastPage })} />
       ) : unreadOnly && total > 0 ? (
         <p>
           {t("allRead")} <Link href={inboxPath(locale, { pack: pack.id, mine })}>{t("showAll")}</Link>
         </p>
       ) : null}
 
-      {lastPage > 1 ? (
-        <nav className="mt-6 flex items-center justify-between gap-4 text-muted tabular-nums" aria-label={t("pagination")}>
-          {page > 1 ? (
-            <Link href={inboxPath(locale, { ...view, page: Math.min(page - 1, lastPage) })} rel="prev" className={button}>
-              {t("previous")}
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span>{t("pageOf", { page: Math.min(page, lastPage), total: lastPage })}</span>
-          {page < lastPage ? (
-            <Link href={inboxPath(locale, { ...view, page: page + 1 })} rel="next" className={button}>
-              {t("next")}
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
-      ) : null}
+      <Pagination
+        locale={locale}
+        page={page}
+        lastPage={lastPage}
+        pathFor={(target) => inboxPath(locale, { ...view, page: target })}
+      />
 
       {undoable ? (
         <form

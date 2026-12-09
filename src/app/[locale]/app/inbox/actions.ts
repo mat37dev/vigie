@@ -39,6 +39,7 @@ function settle(result: { status: string }, locale: string): void {
     redirect(loginPath(locale));
   }
   revalidatePath(`/${locale}/app/inbox`);
+  revalidatePath(`/${locale}/app/retained`);
   revalidatePath(`/${locale}/app/sources`);
 }
 

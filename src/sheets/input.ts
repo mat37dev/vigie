@@ -12,6 +12,7 @@ import {
   SUMMARY_MAX_LENGTH,
   SUMMARY_MAX_LINES,
   TAG_MAX_LENGTH,
+  TAG_PATTERN,
 } from "./fields";
 
 // The fields and their limits live in a module the browser can load; they stay importable from here.
@@ -27,6 +28,7 @@ export {
   SUMMARY_MAX_LENGTH,
   SUMMARY_MAX_LINES,
   TAG_MAX_LENGTH,
+  TAG_PATTERN,
 } from "./fields";
 
 /** A validated sheet, as stored: the author and the dates are added by the command. */
@@ -52,8 +54,6 @@ export type RawSheetInput = Partial<Record<SheetField, unknown>>;
 export type SheetErrors = Partial<Record<SheetField, SheetErrorCode>>;
 
 export type SheetParseResult = { ok: true; sheet: SheetInput } | { ok: false; errors: SheetErrors };
-
-const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** A single text value: a repeated field keeps its first value, anything that is not a string is empty. */
 function single(value: unknown): string {
@@ -101,7 +101,7 @@ const impactNote = z.string().trim().min(1, "required").max(IMPACT_NOTE_MAX_LENG
 const tag = z
   .string("invalid")
   .transform((value) => value.toLowerCase())
-  .pipe(z.string().max(TAG_MAX_LENGTH, "too_long").regex(slug, "invalid"));
+  .pipe(z.string().max(TAG_MAX_LENGTH, "too_long").regex(TAG_PATTERN, "invalid"));
 
 /** Only http and https: a link is rendered as an anchor, where `javascript:` and the like would run. */
 const link = z

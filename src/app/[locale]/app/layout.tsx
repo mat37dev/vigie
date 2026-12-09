@@ -22,6 +22,7 @@ async function Shell({ locale, children }: { locale: string; children: React.Rea
       <SiteHeader locale={locale} homeLabel={header("home")}>
         <nav className="flex flex-wrap gap-x-6" aria-label={t("navigation")}>
           <NavLink href={`/${locale}/app/inbox`}>{t("inbox")}</NavLink>
+          <NavLink href={`/${locale}/app/retained`}>{t("retained")}</NavLink>
           <NavLink href={`/${locale}/app/sources`}>{t("sources")}</NavLink>
         </nav>
         <form action={signOut} className="ml-auto flex items-center">

@@ -9,6 +9,8 @@ describe("safeReturnTo", () => {
       "/fr/app/inbox?pack=design-web&page=3&mine=1&unread=1",
       "/fr/app/sources",
       "/fr/app/inbox?pack=a%3Ab",
+      "/fr/app/retained",
+      "/fr/app/retained?pack=salesforce&axis=security&tag=lwc&lang=en&author=d-seonay&period=7d&page=2",
     ]) {
       expect(safeReturnTo(path, "fr"), path).toBe(path);
     }
@@ -46,6 +48,8 @@ describe("safeReturnTo", () => {
       "/fr/app/../login",
       "/fr/app/./../../login",
       "/fr/app/..",
+      "/fr/app/retained/../../login",
+      "/fr/app/retained?tag=javascript:alert(1)",
       "/fr/app/%2e%2e/login",
       "/fr/app/%2E%2E/%2e%2E/login",
       "/fr/app/.%2e/login",
