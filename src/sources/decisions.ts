@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, gte, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items } from "@/db/schema";
 
@@ -20,14 +20,23 @@ export type SourceDecisionCounts = {
 
 /**
  * The counts of every source of a pack that has at least one item, by source id. A source with no item is
- * absent: read it as zero everywhere. Shared by the public method page and the readjustment of a pack.
+ * absent: read it as zero everywhere. Shared by the public method page (all time) and the readjustment table of
+ * a pack (over a window), so both read the decisions the same way.
+ *
+ * With `since`, the kept and discarded counts only take the decisions made at or after that moment (by
+ * `decided_at`); the inbox and set-aside counts stay the current state, since those items carry no decision.
  */
-export async function countDecisionsBySource(db: Db, packId: string): Promise<Map<string, SourceDecisionCounts>> {
+export async function countDecisionsBySource(
+  db: Db,
+  packId: string,
+  opts: { since?: Date } = {},
+): Promise<Map<string, SourceDecisionCounts>> {
+  const decided: SQL = opts.since === undefined ? sql`true` : gte(items.decidedAt, opts.since);
   const rows = await db
     .select({
       sourceId: items.sourceId,
-      retained: sql<number>`count(*) filter (where ${items.state} = 'retained')::int`,
-      discarded: sql<number>`count(*) filter (where ${items.state} = 'discarded')::int`,
+      retained: sql<number>`count(*) filter (where ${items.state} = 'retained' and ${decided})::int`,
+      discarded: sql<number>`count(*) filter (where ${items.state} = 'discarded' and ${decided})::int`,
       new: sql<number>`count(*) filter (where ${items.state} = 'new')::int`,
       filtered: sql<number>`count(*) filter (where ${items.state} = 'filtered')::int`,
     })
