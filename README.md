@@ -25,6 +25,10 @@ define -> sources -> collect -> qualify -> publish -> readjust
 
 Early development. Phase 1: collection.
 
+## Packs
+
+A watch is described by a pack: a folder of two YAML files under `packs/`. [packs/README.md](packs/README.md) explains every field, how terms match, what the collector reads and how to check a pack before opening a pull request, with a small example.
+
 ## Run it locally
 
 You need Node.js 22 or later.
@@ -35,6 +39,8 @@ cp .env.example .env
 npm run dev
 ```
 
+Fill in `.env` first (see the comments in `.env.example`). Next.js reads it, and so do the command-line scripts (`db:migrate`, `collect`, `user:create`): they load `.env` from the current directory when it exists. A variable already set in the environment takes precedence over the file. In CI and on a host there is no `.env` and the variables come from the environment.
+
 The site is then available at http://localhost:3000, which redirects to `/fr`. The English version is at `/en`.
 
 Checks:
@@ -43,12 +49,13 @@ Checks:
 npm run lint
 npm run typecheck
 npm test
+npm run packs:validate
 npm run build
 ```
 
 ## Running the collector
 
-The collector reads the packs in `packs/`, fetches every source and stores what is new. It needs `DATABASE_URL` in the environment and a migrated database:
+The collector reads the packs in `packs/`, fetches every source and stores what is new. It needs `DATABASE_URL`, in the environment or in `.env`, and a migrated database. For a hosted Postgres that supports it, put `sslmode=verify-full` in the connection string: the `pg` driver warns that `sslmode=require` will change meaning.
 
 ```
 npm run db:migrate
@@ -71,7 +78,7 @@ Any Postgres reachable from GitHub works; the free tier of a hosted Postgres is 
 
 ## Sign in
 
-Sign-up is closed: accounts are created from the command line by someone with access to the database. Set `DATABASE_URL` and `BETTER_AUTH_SECRET` (at least 32 characters), then apply the migrations:
+Sign-up is closed: accounts are created from the command line by someone with access to the database. Set `DATABASE_URL` and `BETTER_AUTH_SECRET` (at least 32 characters) in `.env` or in the environment, then apply the migrations:
 
 ```
 npm run db:migrate
@@ -87,7 +94,7 @@ export PASSWORD_FILE=~/vigie-password.txt
 npm run user:create
 ```
 
-In PowerShell:
+These variables can also go in `.env`, with the full path of the password file (`~` is not expanded there). In PowerShell:
 
 ```
 $env:USER_EMAIL = "you@example.com"

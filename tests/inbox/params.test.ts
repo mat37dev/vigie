@@ -6,6 +6,7 @@ import {
   parseLocale,
   parseMine,
   parsePage,
+  pickPack,
   safeHttpUrl,
 } from "@/inbox/params";
 
@@ -63,5 +64,31 @@ describe("safeHttpUrl", () => {
     for (const bad of ["javascript:alert(1)", "data:text/html,x", "ftp://example.com", "//example.com", "x", ""]) {
       expect(safeHttpUrl(bad), bad).toBeNull();
     }
+  });
+});
+
+describe("pickPack", () => {
+  const packs = [{ id: "alpha" }, { id: "beta" }, { id: "gamma" }];
+  const owned = (...ids: string[]) => new Set(ids);
+
+  it("opens the requested pack when it exists", () => {
+    expect(pickPack(packs, "gamma", owned("beta"))).toBe(packs[2]);
+  });
+
+  it("without a request, opens the first pack the member owns a source in", () => {
+    expect(pickPack(packs, undefined, owned("gamma", "beta"))).toBe(packs[1]);
+  });
+
+  it("an unknown request is treated as no request", () => {
+    expect(pickPack(packs, "nope", owned("gamma"))).toBe(packs[2]);
+  });
+
+  it("falls back to the first pack when the member owns no source", () => {
+    expect(pickPack(packs, undefined, owned())).toBe(packs[0]);
+    expect(pickPack(packs, undefined, owned("elsewhere"))).toBe(packs[0]);
+  });
+
+  it("is undefined when there is no pack", () => {
+    expect(pickPack([], undefined, owned("alpha"))).toBeUndefined();
   });
 });

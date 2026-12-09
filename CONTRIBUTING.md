@@ -7,7 +7,7 @@ Everything in this repository is written in English, except `README.fr.md` and `
 One issue, one branch, one pull request.
 
 1. Open or pick an issue. Say what you take on.
-2. Create a branch named `feat/<n>-<slug>`, where `<n>` is the issue number and `<slug>` a few words describing it, for example `feat/12-feed-collector`.
+2. Create a branch named `feat/<n>-<slug>` for a feature or `fix/<n>-<slug>` for a bug fix, where `<n>` is the issue number and `<slug>` a few words describing it, for example `feat/12-feed-collector` or `fix/23-phase-1-hardening`.
 3. Commit with [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `test:`, `chore:`, `ci:`.
 4. Open a pull request whose description contains `Closes #<n>`.
 5. The `CI` check must be green before the pull request is merged.
@@ -21,10 +21,13 @@ npm ci
 npm run lint
 npm run typecheck
 npm test
+npm run packs:validate
 npm run build
 ```
 
-CI runs the same commands. Run them before pushing.
+CI runs the same commands. Run them before opening a pull request.
+
+When the database schema changes, generate the migration with `npm run db:generate -- --name <short-name>` and commit the files it creates in `drizzle/`. Migrations are additive: never edit one that has been merged.
 
 ## What the project keeps
 

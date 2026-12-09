@@ -36,6 +36,20 @@ export function parseLocale(value: unknown): string {
   return typeof value === "string" && hasLocale(routing.locales, value) ? value : routing.defaultLocale;
 }
 
+/**
+ * The pack to open: the requested one when it exists, else the first pack (in the order given) where the
+ * member owns a source, else the first pack.
+ */
+export function pickPack<T extends { id: string }>(
+  packs: readonly T[],
+  requested: string | undefined,
+  ownedPackIds: ReadonlySet<string>,
+): T | undefined {
+  return (
+    packs.find((pack) => pack.id === requested) ?? packs.find((pack) => ownedPackIds.has(pack.id)) ?? packs[0]
+  );
+}
+
 export type InboxView = { pack?: string; page?: number; mine?: boolean };
 
 /** Path of the inbox for a locale and a view; the query string only carries what differs from the default. */

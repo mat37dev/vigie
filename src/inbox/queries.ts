@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items, packs, sources, type SourceStatus } from "@/db/schema";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
@@ -33,6 +33,15 @@ export type PackSummary = { id: string; config: PackConfig };
 /** The packs known to the database, in a stable order. */
 export async function listPacks(db: Db): Promise<PackSummary[]> {
   return db.select({ id: packs.id, config: packs.config }).from(packs).orderBy(asc(packs.id));
+}
+
+/** The ids of the packs where the member owns a source that is not removed; owners are compared ignoring case. */
+export async function listOwnedPackIds(db: Db, handle: string): Promise<Set<string>> {
+  const rows = await db
+    .selectDistinct({ packId: sources.packId })
+    .from(sources)
+    .where(and(isNull(sources.removedAt), sql`lower(${sources.owner}) = lower(${handle})`));
+  return new Set(rows.map((row) => row.packId));
 }
 
 function normalizePage(page: number): number {

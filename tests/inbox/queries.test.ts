@@ -2,7 +2,14 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { items } from "@/db/schema";
-import { discardItem, lastDiscard, listInbox, listSourceHealth, restoreItem } from "@/inbox/queries";
+import {
+  discardItem,
+  lastDiscard,
+  listInbox,
+  listOwnedPackIds,
+  listSourceHealth,
+  restoreItem,
+} from "@/inbox/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack } from "../helpers/inbox";
 
@@ -277,6 +284,23 @@ describe("listSourceHealth", () => {
         removed: true,
       },
     ]);
+  });
+});
+
+describe("listOwnedPackIds", () => {
+  it("lists the packs where the member owns a source that is not removed, ignoring case", async () => {
+    await addPack(db, "mine-upper", [{ key: "feed", owner: "Mat37Dev" }]);
+    await addPack(db, "mine-lower", [{ key: "a", owner: "someone" }, { key: "b", owner: "mat37dev" }]);
+    await addPack(db, "removed-only", [{ key: "feed", owner: "mat37dev", removedAt: daysAgo(2) }]);
+    await addPack(db, "theirs", [{ key: "feed", owner: "someone" }]);
+
+    const owned = await listOwnedPackIds(db, "mat37dev");
+
+    expect([...owned].sort()).toEqual(["mine-lower", "mine-upper"]);
+  });
+
+  it("is empty for a member who owns nothing", async () => {
+    expect((await listOwnedPackIds(db, "nobody")).size).toBe(0);
   });
 });
 

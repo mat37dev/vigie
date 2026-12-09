@@ -1,125 +1,262 @@
 # Packs
 
-A pack describes one watch: the terms it follows, the axes it is organised around, and the feeds it reads. Packs are plain YAML files; the collector and the site read them, nothing else defines a watch.
+A pack describes one watch: the terms it follows, the axes it is organised around, and the feeds it reads. Packs are plain YAML files; the collector and the inbox read them, nothing else defines a watch. This page is enough to write a pack without reading the code.
 
 Each pack is a folder `packs/<id>/` with two files:
 
 ```
 packs/
-  web-performance/
-    pack.yml       the watch itself
+  home-gardening/
+    pack.yml       the watch itself: terms and axes
     sources.yml    the feeds it reads
 ```
 
-Files directly under `packs/` (such as this README) are ignored. A folder without a `pack.yml` is an error.
+Files directly under `packs/` (such as this README) are ignored. Every folder under `packs/` is read as a pack: a folder without `pack.yml` or `sources.yml` is an error, and an invalid file in any pack stops the whole collection, so check before you merge (see [Checking a pack](#checking-a-pack)).
+
+## How a pack works
+
+1. The collector reads each source of the pack and takes its most recent entries (see [What the collector reads](#what-the-collector-reads)).
+2. For each entry it tests the title and excerpt against the pack `terms`. This is the gate: an entry that fails is stored as `filtered` and stays out of the inbox, unless the source has `filter: all`.
+3. Independently of the gate, it labels the entry with every axis one of whose keywords appears in the text. Axes never hide anything.
+4. Entries that pass are stored as `new` and appear in the inbox, where members discard them or keep them.
+
+An item has one of four states: `new` (in the inbox), `filtered` (kept for 90 days so you can tune the terms), `discarded` and `retained`.
 
 ## Conventions
 
 - Every `id` (pack, axis, source) is a lowercase slug: letters and digits separated by single hyphens, matching `^[a-z0-9]+(-[a-z0-9]+)*$`.
 - Fields shown as `{ fr, en }` are localized and both languages are required.
-- Unknown fields are rejected, so a typo in a field name is reported instead of silently ignored.
+- Unknown fields are rejected, so a typo in a field name is reported (`colour: unknown field`) instead of silently ignored.
+- The **Effect** column below says what a field is used for: *behaviour* changes what is collected or how it is sorted, *display* is shown in the interface, *descriptive* is only stored with the pack and is not read by the collector or the interface today.
 
 ## `pack.yml`
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `id` | slug | yes | Must equal the folder name. |
-| `name` | `{ fr, en }` | yes | Display name. |
-| `description` | `{ fr, en }` | yes | One or two sentences on what the pack watches. |
-| `terms` | list of strings | yes, at least one | Terms an item must mention to be kept by sources whose `filter` is `terms`. |
-| `axes` | list | yes (may be empty) | Themes the pack is split into. Axis ids are unique within the pack. |
-| `tags` | list of strings | no, default `[]` | Free-form labels for the pack. |
+| Field | Type | Required | Effect | Description |
+|---|---|---|---|---|
+| `id` | slug | yes | behaviour | Must equal the folder name. Items are stored per pack, so renaming it starts a new pack. |
+| `name` | `{ fr, en }` | yes | display | Name of the pack, shown on the inbox tabs and the sources page. |
+| `description` | `{ fr, en }` | yes | descriptive | One or two sentences on what the pack watches. |
+| `terms` | list of strings | yes, at least one | behaviour | The gate: for a source with `filter: terms`, an entry must contain one of them. See [How terms match](#how-terms-match). |
+| `axes` | list | yes (may be empty) | behaviour | Themes the pack is split into. Axis ids are unique within the pack. |
+| `tags` | list of strings | no, default `[]` | descriptive | Free-form labels for the pack. |
 
 Each entry of `axes`:
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `id` | slug | yes | Unique within the pack. |
-| `name` | `{ fr, en }` | yes | Display name. |
-| `keywords` | `{ fr: [...], en: [...] }` | yes | Words that place an item on this axis, per language. Either list may be empty. |
-| `queries` | list of strings | no, default `[]` | Search queries associated with the axis. |
+| Field | Type | Required | Effect | Description |
+|---|---|---|---|---|
+| `id` | slug | yes | behaviour | Unique within the pack. It is the value stored on the items. |
+| `name` | `{ fr, en }` | yes | display | Label shown on the items of the inbox. |
+| `keywords` | `{ fr: [...], en: [...] }` | yes | behaviour | Words that place an item on this axis. Both keys are required, either list may be empty. Both lists apply to every item, whatever its language. |
+| `queries` | list of strings | no, default `[]` | descriptive | Search queries associated with the axis, for people who look for sources by hand. |
+
+Every term and keyword must be a non-empty string.
 
 ## `sources.yml`
 
 The file has a single key, `sources`, holding a list (which may be empty). Source ids are unique within the pack.
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `id` | slug | yes | Unique within the pack. |
-| `name` | string | yes | Display name of the source. |
-| `url` | string | yes | Feed URL, `http` or `https`. |
-| `type` | `rss` | yes | Feed kind. Only `rss` is supported. |
-| `lang` | `fr` or `en` | yes | Language of the feed. |
-| `category` | see below | yes | Kind of source. |
-| `method` | `push` or `pull` | yes | How the feed is collected. |
-| `owner` | string | yes | GitHub login of the member responsible for the source: alphanumeric characters and single hyphens, 1 to 39 characters. |
-| `filter` | `terms` or `all` | no, default `terms` | `terms` keeps only items that match the pack terms; `all` keeps every item. |
+| Field | Type | Required | Effect | Description |
+|---|---|---|---|---|
+| `id` | slug | yes | behaviour | Unique within the pack. The source is stored as `<pack>/<id>`. |
+| `name` | string | yes | display | Name of the source, shown on the items and on the sources page. |
+| `url` | string | yes | behaviour | Feed URL, `http` or `https`. Redirects are followed. |
+| `type` | `rss` | yes | behaviour | The only value. It covers RSS, Atom, RDF and JSON Feed: the format is detected from the content, and YouTube channel feeds (Atom) work. |
+| `lang` | `fr` or `en` | yes | descriptive | Language of the source. It is stored on its items and `packs:check` counts the French sources that answered; it does not change how entries are filtered. |
+| `category` | see below | yes | descriptive | Kind of source. `packs:check` counts the distinct categories among the sources that answered. |
+| `method` | `push` or `pull` | yes | descriptive | How the source reaches you. It does not change how the feed is fetched. |
+| `owner` | string | yes | behaviour | GitHub login of the member who looks after the source: letters, digits and single hyphens, 1 to 39 characters. See [Owners](#owners). |
+| `filter` | `terms` or `all` | no, default `terms` | behaviour | `terms` stores an entry as `new` only if it matches the pack `terms`; `all` stores every entry as `new`. |
 
 Categories: `press`, `experts`, `video-podcast`, `events`, `communities`, `official`, `search`.
 
-## Full example
+## How terms match
 
-`packs/web-performance/pack.yml`
+The same matching is used for `terms` and for axis `keywords`. The text tested is the title followed by the excerpt (both cleaned of HTML tags, entities decoded). The excerpt is the feed's short description, cut to 500 characters, and the title is cut to 300: what comes after is not seen.
 
-```yaml
-id: web-performance
-name:
-  fr: Performance web
-  en: Web performance
-description:
-  fr: Mesures, outils et pratiques pour des sites web rapides.
-  en: Measurements, tools and practices for fast websites.
-terms:
-  - web performance
-  - core web vitals
-  - largest contentful paint
-axes:
-  - id: metrics
-    name:
-      fr: Métriques
-      en: Metrics
-    keywords:
-      fr: [métrique, mesure]
-      en: [metric, lcp, inp, cls]
-    queries:
-      - core web vitals
-  - id: tooling
-    name:
-      fr: Outils
-      en: Tooling
-    keywords:
-      fr: [outil, audit]
-      en: [tool, audit, lighthouse]
-tags:
-  - frontend
+| Rule | Behaviour |
+|---|---|
+| Case | Ignored: `LWC` matches `lwc`. |
+| Accents | Ignored: `résultats` matches `RESULTATS`, and the reverse. Ligatures such as `œ` are not expanded: `œuvre` does not match `oeuvre`. |
+| Apostrophes | The typographic apostrophes `’` `‘` `ʼ` and the backtick are read as `'`: `l'agent` matches `l’agent`. |
+| Whole words | A match must start and end at a word boundary, meaning the start or end of the text or a character that is not a letter or a digit. `flow` matches `Flow`, `e-flow` and `flow_x`, not `workflow` or `flows`. Digits count as letters: `lwc` does not match `lwc2`. |
+| Prefix | A single `*` at the very end of a term lifts the end boundary: `agent*` matches `agent`, `agents`, `Agentforce`, but not `reagent`. A `*` anywhere else is an ordinary character, and a term that is only `*` never matches. |
+| Several words | `core web vitals` matches when the words appear in this order, separated only by whitespace of any length (spaces, line breaks). Punctuation between them breaks the match: `core web-vitals` does not match. The title and the excerpt are joined by a space, so a phrase can span the end of the title and the start of the excerpt. |
+| Languages | `terms` is one list, and the French and English keywords of an axis are tested together on every item. A French article is tested against English terms and the reverse; list the terms of both languages if you want both. |
+| Symbols | Terms may contain symbols (`c#`, `node.js`); they are matched literally. |
+
+### The gate and the axes
+
+- `terms` decide whether an entry enters the inbox, only for sources with `filter: terms`. A source with `filter: all` skips the gate: use it for a feed that is wholly on topic.
+- Axis `keywords` only label. They are tested on every entry, whatever the filter, and the matching axis ids are stored in the pack's order. An entry that matches no axis is still kept, with no label, and an entry that matches an axis but no term is still filtered out when the source uses `filter: terms`. So a keyword that you want to open the gate must also be a term.
+
+## What the collector reads
+
+| Feed content | Link | Excerpt | Date |
+|---|---|---|---|
+| RSS | `link` | `description`, else `content:encoded`, else the media description | `pubDate`, else `dc:date` |
+| Atom | the `alternate` link, else the first link | `summary`, else `content`, else the media description | `published`, else `updated` |
+| RDF | `link` | `description`, else `content:encoded`, else the media description | `dc:date` |
+| JSON Feed | `url`, else `external_url` | `summary`, else `content_text`, else `content_html` | `date_published`, else `date_modified` |
+
+An entry without a title or without a link is skipped. A date that cannot be read, or that is more than 24 hours in the future, is treated as no date.
+
+Of an item the collector keeps the title, the link, the date, the source and this short excerpt. The excerpt is private.
+
+### Limits
+
+| Limit | Value |
+|---|---|
+| Entries taken per source and per run | the 50 most recent; entries without a date come after the dated ones |
+| Time allowed for one feed | 15 seconds, for the request and the download together |
+| Size of a feed | 5 MiB; a larger one is an error (`body larger than 5 MB`) |
+| Age | An entry is ignored when it was published more than 14 days before the previous successful run of its source, or before now on the source's first run. Exactly 14 days is kept. Entries with no date are never too old. Ignored entries are not stored. |
+| Duplicates | An entry whose canonical URL is already stored in the pack is a duplicate and is not stored again, whichever source it comes from (see below). |
+| Filtered items | Deleted 90 days after they were collected. The daily counts of each source stay. |
+| Schedule | The scheduled workflow runs three times a day (05:17, 11:17 and 17:17 UTC), so a new source or term takes effect at the next run. |
+
+The canonical URL drops the fragment (`#...`), the parameters `utm_*`, `fbclid`, `gclid`, `mc_cid`, `mc_eid` and `igshid`, and trailing slashes, and unwraps Google redirect links (`google.com/url?...`, as in Google Alerts feeds). The host is compared in lower case. `http` and `https` are different addresses, and so are a host with and without `www.`. The same address in two packs is stored once in each.
+
+A source that fails (HTTP error, timeout, not a feed, ...) is reported and retried at the next run; the other sources are not affected.
+
+### An item seen again
+
+The first source to store an address keeps it. The one exception is a `filtered` item: when a later fetch returns the same address as passing, from another source of the pack with `filter: all` or from the same source after the pack terms changed, the item is promoted to `new` and takes the axes, source, title, excerpt, language and dates of the passing copy. Items that are `new`, `discarded` or `retained` are never changed by the collector.
+
+## Owners
+
+`owner` is the GitHub login of a member of the team, for example `octocat`. It is matched ignoring case with the handle given to that member when the account was created (`npm run user:create`). It drives:
+
+- the "My sources" filter of the inbox, which lists only the items of the sources you own;
+- the pack the inbox opens when no pack is chosen: the first one, in alphabetical order, where you own at least one source that is not removed, else the first pack;
+- the Owner column of the sources page.
+
+Nothing checks that a member with that login exists.
+
+## Checking a pack
+
+```
+npm run packs:validate
+npm run packs:check -- home-gardening
 ```
 
-`packs/web-performance/sources.yml`
+`packs:validate` reads every pack, needs neither network nor database, and prints `<n> packs, <m> sources` on success. On failure it prints the file and the problem and exits with code 1. It stops at the first invalid file, so fix and run again. Two examples:
+
+```
+home-gardening/sources.yml: sources[1].category: Invalid option: expected one of "press"|"experts"|...
+```
+
+```
+home-gardening/pack.yml: colour: unknown field
+```
+
+The path of a field is written `axes[0].keywords.fr` or `sources[1].owner`, counting from zero. It also checks that the `id` equals the folder name and that ids are unique. CI runs it on every pull request.
+
+`packs:check -- <id>` (without an id, every pack) fetches every source of the pack live and shows what the filter would keep. It writes nothing and does not apply the age limit:
+
+```
+source       status  entries  newest      passing
+green-thumb  ok           50  2026-12-07  50/50
+garden-news  ok           20  2026-12-08  3/20
+2 sources: 2 ok, 0 French ok; categories among ok sources: 2 (experts, press)
+```
+
+- `entries` is how many usable entries the feed gave, 50 at most; `newest` is the date of the most recent one, or `-` when no entry has a date.
+- `passing` is `passing/entries`: how many of them would be stored as `new` with the source's own `filter`. A `terms` source with `0/50` means the terms do not fit that feed: fix the terms, or use `filter: all` if the feed is wholly on topic. A source with `all` always shows `n/n`.
+- A failed source shows `error: <reason>` instead of `ok`, for example `HTTP 503`, `timeout after 15000 ms`, `not a feed` or `network error: ...`. The command still exits with code 0; it exits with code 1 only when a pack file is invalid or the pack id is unknown.
+- The last line counts the sources that answered, how many of them are French, and which categories they cover.
+
+## Changing packs over time
+
+The collector copies the pack files into the database before every run, so the files are the source of truth.
+
+| Change | What happens |
+|---|---|
+| Edit the `name`, `url`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with. |
+| Rename a source `id` | The new id is a new source with no history; the old one is marked removed. Items stay attached to the old source. As both feeds return the same addresses, nothing is stored twice. |
+| Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page. Its items stay in the inbox. |
+| Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |
+| Change `terms`, keywords or axes | Applies to the entries collected from then on. Stored items are not re-evaluated: a `new` item stays in the inbox with its axes, an axis that no longer exists is shown on old items under its id. A `filtered` item is promoted only if a feed returns it again and it now passes. |
+| Remove a pack folder | Collection for the pack stops. Nothing is deleted or marked removed: the pack, its sources and its items stay in the database and keep appearing in the inbox and on the sources page. Removing them takes a manual change in the database. |
+| Rename a pack `id` | This is a new pack. The old one stays as described above. |
+
+## A small example
+
+A pack on an invented topic. The addresses use `example.org`; replace them with real feeds.
+
+`packs/home-gardening/pack.yml`
+
+```yaml
+id: home-gardening
+name:
+  fr: Jardinage à la maison
+  en: Home gardening
+description:
+  fr: Techniques, outils et calendrier du potager familial.
+  en: Techniques, tools and seasonal calendar for a family vegetable garden.
+terms:
+  - vegetable garden
+  - potager
+  - compost*
+  - raised bed*
+  - seed*
+axes:
+  - id: soil
+    name:
+      fr: Sol et compost
+      en: Soil and compost
+    keywords:
+      fr: [sol, compost*, terreau]
+      en: [soil, compost*, mulch]
+    queries:
+      - how to improve clay soil
+  - id: sowing
+    name:
+      fr: Semis
+      en: Sowing
+    keywords:
+      fr: [semis, graine*]
+      en: [sowing, seed*, seedling*]
+tags:
+  - hobby
+```
+
+`packs/home-gardening/sources.yml`
 
 ```yaml
 sources:
-  - id: web-dev
-    name: web.dev blog
-    url: https://web.dev/blog/feed.xml
-    type: rss
-    lang: en
-    category: official
-    method: pull
-    owner: octocat
-  - id: perf-weekly
-    name: Perf Weekly
-    url: https://example.org/perf-weekly/feed.xml
+  - id: green-thumb
+    name: Green Thumb Weekly
+    url: https://greenthumb.example.org/feed.xml
     type: rss
     lang: en
     category: experts
     method: pull
     owner: octocat
-    filter: all
+    filter: all        # a blog that only talks about gardening
+  - id: garden-news
+    name: Garden News
+    url: https://garden-news.example.org/rss
+    type: rss
+    lang: en
+    category: press
+    method: pull
+    owner: octocat     # filter defaults to terms: a general feed, the terms sort it
 ```
+
+What the collector does with four entries:
+
+| Entry | `green-thumb` (`all`) | `garden-news` (`terms`) |
+|---|---|---|
+| "Seedlings for a raised bed" | `new`, axis `sowing` | `new` (matches `raised bed*` and `seed*`), axis `sowing` |
+| "Quel terreau pour vos semis ?" | `new`, axes `soil` and `sowing` | `filtered`: no term matches, although two axes do |
+| "Mulch your beds this winter" | `new`, axis `soil` | `filtered`: `mulch` labels the axis but is not a term |
+| "Weekend market roundup" | `new`, no axis | `filtered` |
+
+The filtered entries are not lost. If `semis` were added to `terms`, the French article would pass the next time a feed returns it.
 
 ## Adding a pack
 
 1. Create the folder `packs/<id>/`, with an id that follows the slug rule.
-2. Write `pack.yml` and `sources.yml` as described above. Set `id` in `pack.yml` to the folder name.
-3. Check the pack: `npm run packs:validate` prints `<n> packs, <m> sources` on success. On failure it prints the offending file and field and exits with code 1.
-4. Open a pull request. CI runs the same validation.
+2. Write `pack.yml` and `sources.yml` as described above. Set `id` in `pack.yml` to the folder name, and give every source an `owner`.
+3. Run `npm run packs:validate`, then `npm run packs:check -- <id>`, and adjust the terms until the `passing` column looks right.
+4. Open a pull request. CI runs the validation.

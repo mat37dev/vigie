@@ -1,3 +1,4 @@
+import "./load-env";
 import { readFile } from "node:fs/promises";
 import { eq, sql } from "drizzle-orm";
 import { createAuth, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../src/auth/auth";

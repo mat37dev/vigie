@@ -5,8 +5,15 @@ import { requireUser } from "@/auth/session";
 import { ItemRow } from "@/components/item-row";
 import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
-import { firstValue, inboxPath, parseMine, parsePage } from "@/inbox/params";
-import { INBOX_PAGE_SIZE, lastDiscard, listInbox, listPacks, undoWindowStart } from "@/inbox/queries";
+import { firstValue, inboxPath, parseMine, parsePage, pickPack } from "@/inbox/params";
+import {
+  INBOX_PAGE_SIZE,
+  lastDiscard,
+  listInbox,
+  listOwnedPackIds,
+  listPacks,
+  undoWindowStart,
+} from "@/inbox/queries";
 import { discard, restore } from "./actions";
 
 type Props = {
@@ -29,9 +36,11 @@ export default async function InboxPage({ params, searchParams }: Props) {
   const db = getDb();
 
   const packs = await listPacks(db);
-  // An unknown or missing `pack` value falls back to the first pack.
+  // An unknown or missing `pack` value opens the first pack where the member owns a source, else the first.
   const requested = firstValue(query.pack);
-  const pack = packs.find((candidate) => candidate.id === requested) ?? packs[0];
+  const requestedKnown = packs.some((candidate) => candidate.id === requested);
+  const owned = requestedKnown ? new Set<string>() : await listOwnedPackIds(db, user.handle);
+  const pack = pickPack(packs, requested, owned);
   const page = parsePage(firstValue(query.page));
   const mine = parseMine(firstValue(query.mine));
   const signOutFailed = firstValue(query.signout) === "failed";

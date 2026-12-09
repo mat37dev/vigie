@@ -17,6 +17,8 @@ concurrency:
 jobs:
   collect:
     name: collect
+    # A manual run from another branch would apply that branch's migrations to the production database.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
