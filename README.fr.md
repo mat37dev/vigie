@@ -68,6 +68,8 @@ Deux commandes voisines se passent de base : `npm run packs:validate` vérifie l
 
 Outre les flux, une source peut lire les dépôts d'une société auprès de l'autorité boursière américaine, la SEC (`type: sec-filings`, voir [packs/README.md](packs/README.md#sec-filings)). La SEC demande aux clients automatisés de donner un contact : ces sources ont besoin de `SEC_CONTACT`, une adresse e-mail ou web où joindre les personnes qui font tourner la collecte ; sans elle, elles échouent avec `SEC_CONTACT is not set` et les autres sources sont collectées comme d'habitude.
 
+Une source peut aussi suivre la clôture quotidienne d'une action cotée aux États-Unis (`type: stock-move`, voir [packs/README.md](packs/README.md#stock-move)) : un jour où la clôture a bougé d'au moins un seuil, 5 % par défaut, devient un élément à trier, avec la variation et la date. Les cours viennent de Yahoo Finance, gratuit et sans clé ; il n'y a pas d'affichage des cours en direct.
+
 ### Collecte planifiée
 
 `.github/workflows/collect.yml` lance la collecte trois fois par jour (05 h 17, 11 h 17 et 17 h 17 UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. Pour l'utiliser dans votre copie du dépôt, ajoutez l'adresse de connexion comme secret du dépôt :
