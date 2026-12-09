@@ -207,6 +207,26 @@
     "results": "{count, plural, =0 {No result} one {# result} other {# results}} for “{q}”",
     "clearSearch": "Clear the search"
   },
+  "Shortcuts": {
+    "button": "Keyboard shortcuts",
+    "title": "Keyboard shortcuts",
+    "intro": "On a computer, sort the inbox from the keyboard. The shortcuts do nothing while you type in a field.",
+    "or": "or",
+    "enter": "Enter",
+    "actions": {
+      "next": "Next item",
+      "previous": "Previous item",
+      "open": "Open the item (it becomes read)",
+      "keep": "Keep: open its sheet",
+      "discard": "Discard",
+      "toggleRead": "Mark as read or unread",
+      "undo": "Undo, when the bar offers it",
+      "help": "Show this help"
+    },
+    "enable": "Use keyboard shortcuts",
+    "enableHint": "Remembered on this browser.",
+    "close": "Close"
+  },
   "Retained": {
     "title": "Retained items",
     "noPacks": "No pack has been synced yet.",

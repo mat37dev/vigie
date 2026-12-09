@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { requireUser } from "@/auth/session";
+import { InboxShortcuts } from "@/components/inbox-shortcuts";
 import { ItemRow } from "@/components/item-row";
 import { LastPageLink, Pagination } from "@/components/pagination";
 import { SearchForm } from "@/components/search-form";
@@ -176,9 +177,11 @@ export default async function InboxPage({ params, searchParams }: Props) {
             {t("unreadOnly")}
           </Link>
         </nav>
-        {anyUnreadShown ? (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:ml-auto">
+          <InboxShortcuts />
+          {anyUnreadShown ? (
           // Sends the ids of the items on this page: the action never reaches past what the member sees.
-          <form action={markShownRead} className="m-0 sm:ml-auto">
+          <form action={markShownRead} className="m-0">
             <input type="hidden" name="locale" value={locale} />
             <input type="hidden" name="pack" value={pack.id} />
             {mine ? <input type="hidden" name="mine" value="1" /> : null}
@@ -189,7 +192,8 @@ export default async function InboxPage({ params, searchParams }: Props) {
               {t("markShownRead")}
             </button>
           </form>
-        ) : null}
+          ) : null}
+        </div>
       </div>
 
       {search ? (
@@ -213,11 +217,13 @@ export default async function InboxPage({ params, searchParams }: Props) {
               read={item.read}
               unreadLabel={t("unreadLabel")}
               onOpen={{ action: markRead, itemId: item.id, locale }}
+              itemId={item.id}
             >
               <div className="flex flex-col items-end gap-1 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:gap-x-4">
                 <div className="flex gap-2">
                   <Link
                     href={sheetPath(locale, item.id, here)}
+                    data-shortcut="keep"
                     className={buttonPrimary}
                     aria-label={t("keepItem", { title: item.title })}
                   >
@@ -226,7 +232,12 @@ export default async function InboxPage({ params, searchParams }: Props) {
                   <form action={discard} className="m-0">
                     <input type="hidden" name="locale" value={locale} />
                     <input type="hidden" name="item" value={item.id} />
-                    <button type="submit" className={button} aria-label={t("discardItem", { title: item.title })}>
+                    <button
+                      type="submit"
+                      data-shortcut="discard"
+                      className={button}
+                      aria-label={t("discardItem", { title: item.title })}
+                    >
                       {t("discard")}
                     </button>
                   </form>
@@ -236,6 +247,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
                   <input type="hidden" name="item" value={item.id} />
                   <button
                     type="submit"
+                    data-shortcut="read"
                     className={textButton}
                     aria-label={t(item.read ? "markUnreadItem" : "markReadItem", { title: item.title })}
                   >
