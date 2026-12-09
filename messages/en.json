@@ -52,7 +52,8 @@
     "inbox": "Inbox",
     "retained": "Retained",
     "sources": "Source health",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "toReviewCount": "{count, plural, one {# sheet to review} other {# sheets to review}}"
   },
   "Inbox": {
     "title": "Inbox",
@@ -123,7 +124,14 @@
     "edit": "Edit the sheet",
     "editItem": "Edit the sheet: {title}",
     "returnToInbox": "Put back in the inbox",
-    "returnToInboxItem": "Put back in the inbox: {title}"
+    "returnToInboxItem": "Put back in the inbox: {title}",
+    "review": "Review",
+    "anyReview": "All",
+    "toReview": "To review",
+    "reviewRequestedBy": "Review requested by {name}",
+    "reviewRequestedByYou": "Review requested by you",
+    "reviewRequestedUnknown": "Review requested by a deleted account",
+    "emptyToReview": "No sheet of this topic is waiting for your review."
   },
   "Pagination": {
     "label": "Pagination",
@@ -246,6 +254,42 @@
         "unsafe": "Use an address starting with http:// or https://."
       }
     }
+  },
+  "Review": {
+    "title": "Review",
+    "intro": "Want a second opinion? Ask the other members to review this sheet. It is optional.",
+    "optional": "(optional)",
+    "requestNote": "Note for the reviewer",
+    "answerNote": "Your answer",
+    "noteHint": "{max} characters at most.",
+    "submitRequest": "Ask for a review",
+    "submitAnswer": "Mark the review done",
+    "withdraw": "Withdraw the request",
+    "sending": "Sending…",
+    "requestedOn": "Review requested on {date}",
+    "requestedBy": "{name} asked for a review on {date}",
+    "requestedByUnknown": "A deleted account asked for a review on {date}",
+    "yourNote": "Your note",
+    "theirNote": "Their note",
+    "noNote": "No note.",
+    "waiting": "Another member will answer it. You can withdraw it until then.",
+    "history": "History",
+    "historyRequested": "Asked by {name} on {date}",
+    "historyRequestedUnknown": "Asked on {date}, by a deleted account",
+    "historyAnswered": "Reviewed by {name} on {date}",
+    "historyAnsweredUnknown": "Reviewed on {date}, by a deleted account",
+    "errorPrefix": "Error:",
+    "tooLong": "The note is too long: {max} characters at most.",
+    "unchanged": {
+      "request": "This sheet already has a review request, or the item is no longer kept. Reload the page.",
+      "answer": "This request is no longer open: it may have been answered or withdrawn in the meantime. Reload the page.",
+      "withdraw": "This request is no longer open: it may have been answered in the meantime. Reload the page."
+    },
+    "notAllowed": {
+      "answer": "You asked for this review, so another member has to answer it.",
+      "withdraw": "Only the member who asked for this review can withdraw it."
+    },
+    "failed": "The review could not be saved. Reload the page and try again."
   },
   "Sources": {
     "title": "Source health",

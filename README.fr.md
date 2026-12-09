@@ -118,6 +118,8 @@ Pour garder un élément, on choisit « Garder » : cela ouvre sa fiche de quali
 
 La page « Retenues » liste les éléments gardés d'un pack, le dernier gardé en premier, avec leur score, leur impact, leur axe, leurs tags, leur résumé et qui les a gardés. On peut la filtrer par axe, tag, langue de la source, auteur de la fiche et période (7 ou 30 derniers jours) ; les filtres restent dans l'adresse, ce qui permet de partager une vue. De là, on modifie une fiche ou on remet l'élément dans la boîte à trier, puis on revient à la même vue.
 
+Pour un second avis, on demande une relecture en bas de la fiche d'un élément gardé, avec une note facultative : les autres membres voient le nombre dans l'en-tête et la fiche sous « À relire » sur la page « Retenues », marquent la relecture faite avec une note facultative, et l'historique reste sur la fiche.
+
 ## Mettre en ligne
 
 Le site tourne chez tout hébergeur capable de faire fonctionner une application Next.js à côté d'une base Postgres. Sur Vercel :

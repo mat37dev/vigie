@@ -1,8 +1,10 @@
 import { and, arrayContains, asc, desc, eq, gte, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { user } from "@/db/auth-schema";
 import type { Db } from "@/db/client";
-import { items, itemSheets, sources, type Impact } from "@/db/schema";
+import { items, itemSheets, sheetReviews, sources, type Impact } from "@/db/schema";
 import { sourceName } from "@/inbox/queries";
+import { awaitingReviewBy, openReviewOf } from "@/reviews/queries";
 import { sheetScore } from "@/sheets/fields";
 import type { SourceLang } from "./params";
 
@@ -27,6 +29,8 @@ export type RetainedItem = {
   tags: string[];
   /** Name of the member who wrote the sheet; null when their account was deleted. */
   authorName: string | null;
+  /** The open review request of the sheet, if any; the ids and names are null for a deleted account. */
+  review: { requestedBy: string | null; requesterName: string | null } | null;
 };
 
 export type RetainedQuery = {
@@ -39,6 +43,8 @@ export type RetainedQuery = {
   authorHandle?: string;
   /** Keeps the items kept at or after this date. */
   since?: Date;
+  /** Keeps the items with an open review request made by anyone but this member (a user id). */
+  toReviewBy?: string;
 };
 
 /** A member, as the author filter offers them. */
@@ -52,6 +58,9 @@ function sourceLang(): SQL<SourceLang> {
   return sql<SourceLang>`case when ${sources.type} = 'manual' then ${items.lang} else ${sources.lang} end`;
 }
 
+/** The member who asked for the open review of a sheet, apart from the sheet's author. */
+const requester = alias(user, "review_requester");
+
 function normalizePage(page: number): number {
   return Number.isSafeInteger(page) && page >= 1 ? page : 1;
 }
@@ -59,7 +68,7 @@ function normalizePage(page: number): number {
 /**
  * The retained items of a pack with their sheet, the decision most recently made first, 50 per page. The
  * filters combine: the sheet's axis, one of its tags, the language of the item's source, the author of the
- * sheet and the earliest decision date.
+ * sheet, the earliest decision date and the open review requests made by others.
  *
  * `total` counts the items that match the filters, before pagination; `packTotal` counts every retained item
  * of the pack, so the page can tell an empty pack from filters that match nothing.
@@ -77,6 +86,7 @@ export async function listRetained(
     opts.lang === undefined ? undefined : eq(sourceLang(), opts.lang),
     opts.authorHandle === undefined ? undefined : sql`lower(${user.handle}) = lower(${opts.authorHandle})`,
     opts.since === undefined ? undefined : gte(items.decidedAt, opts.since),
+    opts.toReviewBy === undefined ? undefined : awaitingReviewBy(opts.toReviewBy),
   );
 
   const count = (where: SQL | undefined) =>
@@ -86,6 +96,7 @@ export async function listRetained(
       .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
       .innerJoin(sources, eq(items.sourceId, sources.id))
       .leftJoin(user, eq(itemSheets.authorId, user.id))
+      .leftJoin(sheetReviews, openReviewOf(items.id))
       .where(where)
       .then(([row]) => row?.total ?? 0);
 
@@ -111,11 +122,17 @@ export async function listRetained(
         axis: itemSheets.axis,
         tags: itemSheets.tags,
         authorName: user.name,
+        reviewId: sheetReviews.id,
+        reviewRequestedBy: sheetReviews.requestedBy,
+        reviewRequesterName: requester.name,
       })
       .from(items)
       .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
       .innerJoin(sources, eq(items.sourceId, sources.id))
       .leftJoin(user, eq(itemSheets.authorId, user.id))
+      // At most one open request per item, so this join never repeats an item.
+      .leftJoin(sheetReviews, openReviewOf(items.id))
+      .leftJoin(requester, eq(sheetReviews.requestedBy, requester.id))
       .where(matching)
       .orderBy(sql`${items.decidedAt} desc nulls last`, desc(items.id))
       .limit(RETAINED_PAGE_SIZE)
@@ -125,9 +142,21 @@ export async function listRetained(
   ]);
 
   const listed = rows.map(
-    ({ authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...row }): RetainedItem => ({
+    ({
+      authorIdentity,
+      intention,
+      freshness,
+      evidence,
+      crossChecked,
+      relevance,
+      reviewId,
+      reviewRequestedBy,
+      reviewRequesterName,
+      ...row
+    }): RetainedItem => ({
       ...row,
       score: sheetScore({ authorIdentity, intention, freshness, evidence, crossChecked, relevance }),
+      review: reviewId === null ? null : { requestedBy: reviewRequestedBy, requesterName: reviewRequesterName },
     }),
   );
   return { items: listed, total, packTotal };

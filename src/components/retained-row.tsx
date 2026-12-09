@@ -20,6 +20,8 @@ export type RetainedRowProps = {
   tagsLabel: string;
   /** Who kept the item and when, such as "Kept by Alice on 8 Dec 2026". */
   keptLabel?: string;
+  /** Set while the sheet has an open review request, such as "Review requested by Bruno". */
+  reviewLabel?: string;
   /** Read after the title link by screen readers, such as "(opens in a new tab)". */
   newTabLabel: string;
   /** The actions, beside the item (under it on phones). */
@@ -53,6 +55,7 @@ export function RetainedRow({
   tags,
   tagsLabel,
   keptLabel,
+  reviewLabel,
   newTabLabel,
   children,
 }: RetainedRowProps) {
@@ -90,6 +93,11 @@ export function RetainedRow({
           <span data-axis className="rounded bg-chip px-2 py-px">
             {axisLabel}
           </span>
+          {reviewLabel ? (
+            <span data-review className="rounded-full border border-dashed border-ink px-2 py-px">
+              {reviewLabel}
+            </span>
+          ) : null}
         </p>
         <p data-summary className="mt-0 mb-2 line-clamp-3 max-w-measure text-[0.9375rem] leading-normal whitespace-pre-line wrap-anywhere">
           {summary}

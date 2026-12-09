@@ -3,11 +3,13 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/auth/session";
+import { ReviewPanel } from "@/components/review-panel";
 import { SheetForm } from "@/components/sheet-form";
 import { pageFrame, pageTitle } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parseItemId, safeHttpUrl } from "@/inbox/params";
+import { getSheetReviews, type Review } from "@/reviews/queries";
 import { emptySheetForm, sheetFormFromSheet } from "@/sheets/form";
 import { safeReturnTo } from "@/sheets/paths";
 import { getSheet, getSheetItem } from "@/sheets/queries";
@@ -25,14 +27,14 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 
 /**
  * The qualification sheet of an item. A new item opens the form to keep it, a retained one opens the same
- * form with its sheet, to edit it or put the item back in the inbox. A discarded or filtered item only shows
- * its state. This is the private area, so the item's excerpt is shown.
+ * form with its sheet, to edit it or put the item back in the inbox, followed by its reviews. A discarded or
+ * filtered item only shows its state. This is the private area, so the item's excerpt is shown.
  */
 export default async function SheetPage({ params, searchParams }: Props) {
   const { locale, id } = await params;
   const query = await searchParams;
   // Read the session before touching the database: the page is rendered at request time only.
-  await requireUser(locale);
+  const user = await requireUser(locale);
   const itemId = parseItemId(id);
   if (itemId === null) {
     notFound();
@@ -49,6 +51,7 @@ export default async function SheetPage({ params, searchParams }: Props) {
   const open = item.state === "new" || item.state === "retained";
   // A new item may have a sheet left by an earlier keep: the form starts from it.
   const sheet = open ? await getSheet(db, item.id) : null;
+  const reviews = item.state === "retained" ? await getSheetReviews(db, item.id) : null;
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
@@ -104,6 +107,9 @@ export default async function SheetPage({ params, searchParams }: Props) {
               axes={item.packConfig.axes.map((axis) => ({ id: axis.id, name: localized(axis.name, locale) }))}
               initial={sheet ? sheetFormFromSheet(sheet) : emptySheetForm(locale)}
             />
+            {reviews ? (
+              <ReviewSection locale={locale} itemId={item.id} userId={user.id} open={reviews.open} past={reviews.past} />
+            ) : null}
           </>
         ) : (
           <p className="m-0 border-l-4 border-line-strong bg-surface px-3.5 py-2.5">
@@ -112,5 +118,71 @@ export default async function SheetPage({ params, searchParams }: Props) {
         )}
       </div>
     </main>
+  );
+}
+
+type ReviewSectionProps = { locale: string; itemId: number; userId: string; open: Review | null; past: Review[] };
+
+/**
+ * The reviews of a retained item's sheet, under its form: what can be done with the open request, if any, then
+ * the answered requests, newest first.
+ */
+async function ReviewSection({ locale, itemId, userId, open, past }: ReviewSectionProps) {
+  const t = await getTranslations({ locale, namespace: "Review" });
+  const date = (value: Date) => formatDate(value, locale);
+
+  return (
+    <section aria-labelledby="review-title" className="mt-12 border-t border-line pt-8">
+      <h2 id="review-title" className="mt-0 mb-2 text-[1.875rem]">
+        {t("title")}
+      </h2>
+      <p className="mt-0 mb-5 text-muted">{t("intro")}</p>
+      <ReviewPanel
+        locale={locale}
+        itemId={itemId}
+        open={
+          open === null
+            ? null
+            : {
+                id: open.id,
+                mine: open.requestedBy === userId,
+                requesterName: open.requesterName,
+                dateLabel: date(open.requestedAt),
+                note: open.requestNote,
+              }
+        }
+      />
+      {past.length > 0 ? (
+        <>
+          <h3 className="mt-8 mb-3 text-[1.375rem]">{t("history")}</h3>
+          <ol data-review-history className="m-0 list-none border-t border-line p-0">
+            {past.map((entry) => (
+              <li key={entry.id} className="border-b border-line py-4">
+                <p className="m-0 text-sm text-muted">
+                  {entry.requesterName === null
+                    ? t("historyRequestedUnknown", { date: date(entry.requestedAt) })
+                    : t("historyRequested", { name: entry.requesterName, date: date(entry.requestedAt) })}
+                </p>
+                {entry.requestNote ? (
+                  <p className="mt-1 mb-0 whitespace-pre-line wrap-anywhere">{entry.requestNote}</p>
+                ) : null}
+                {entry.answeredAt ? (
+                  <div className="mt-3 border-l-4 border-line-strong pl-3.5">
+                    <p className="m-0 text-sm font-bold">
+                      {entry.answererName === null
+                        ? t("historyAnsweredUnknown", { date: date(entry.answeredAt) })
+                        : t("historyAnswered", { name: entry.answererName, date: date(entry.answeredAt) })}
+                    </p>
+                    {entry.answerNote ? (
+                      <p className="mt-1 mb-0 whitespace-pre-line wrap-anywhere">{entry.answerNote}</p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+    </section>
   );
 }

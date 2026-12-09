@@ -6,6 +6,7 @@ import {
   parseLang,
   parsePeriod,
   parseRetainedFilters,
+  parseReviewFilter,
   parseTag,
   periodStart,
   receivedQuery,
@@ -70,13 +71,23 @@ describe("filter parsing", () => {
     expect(parseRetainedFilters({ axis: "", tag: "", lang: "", author: "", period: "" }, CHOICES)).toEqual({});
   });
 
+  it("parseReviewFilter keeps `todo` only", () => {
+    expect(parseReviewFilter("todo")).toBe("todo");
+    for (const bad of ["", "TODO", "done", undefined, ["todo"]]) {
+      expect(parseReviewFilter(bad), String(bad)).toBeUndefined();
+    }
+    expect(parseRetainedFilters({ review: "todo" }, CHOICES)).toEqual({ review: "todo" });
+    expect(parseRetainedFilters({ review: ["todo", "x"] }, CHOICES)).toEqual({ review: "todo" });
+    expect(parseRetainedFilters({ review: "mine" }, CHOICES)).toEqual({});
+  });
+
   it("parseRetainedFilters takes the first value of a repeated key", () => {
     expect(parseRetainedFilters({ tag: ["lwc", "apex"], lang: ["de", "fr"] }, CHOICES)).toEqual({ tag: "lwc" });
   });
 
   it("hasFilters is true as soon as one filter is set", () => {
     expect(hasFilters({})).toBe(false);
-    for (const filters of [{ axis: "security" }, { tag: "lwc" }, { lang: "fr" as const }, { author: "alice" }, { period: "7d" as const }]) {
+    for (const filters of [{ axis: "security" }, { tag: "lwc" }, { lang: "fr" as const }, { author: "alice" }, { period: "7d" as const }, { review: "todo" as const }]) {
       expect(hasFilters(filters), JSON.stringify(filters)).toBe(true);
     }
   });
@@ -109,6 +120,9 @@ describe("retainedPath", () => {
         pack: "design-web",
       }),
     ).toBe("/en/app/retained?pack=design-web&axis=security&tag=lwc&lang=fr&author=d-seonay&period=7d&page=2");
+    expect(retainedPath("fr", { review: "todo", page: 2, pack: "salesforce" })).toBe(
+      "/fr/app/retained?pack=salesforce&review=todo&page=2",
+    );
   });
 
   it("round-trips through the parser", () => {

@@ -118,6 +118,8 @@ To keep an item, choose "Keep": it opens the item's qualification sheet, with a 
 
 The "Retained" page lists the kept items of a pack, the last kept first, with their score, impact, axis, tags, summary and who kept them. It filters by axis, tag, source language, sheet author and period (last 7 or 30 days); the filters stay in the address, so a view can be shared. From there you can edit a sheet, or put the item back in the inbox, and come back to the same view.
 
+For a second opinion, ask for a review at the bottom of a kept item's sheet, with an optional note: the other members see the count in the header and the sheet under "To review" on the "Retained" page, mark the review done with an optional note, and the history stays on the sheet.
+
 ## Deploying
 
 The site runs on any host that can run a Next.js application next to a Postgres database. On Vercel:
