@@ -114,6 +114,27 @@ export const itemReads = pgTable(
 );
 
 /**
+ * The items a member last marked read at once with "Mark these as read", so the inbox can offer an undo for a
+ * while, as it does for a discard. Only the items that were unread then are listed, so the undo restores
+ * exactly the state before. A member keeps at most one batch per pack: a new one replaces the previous.
+ */
+export const readBatches = pgTable(
+  "read_batches",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    packId: text("pack_id")
+      .notNull()
+      .references(() => packs.id),
+    itemIds: integer("item_ids").array().notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [index("read_batches_user_id_pack_id_idx").on(table.userId, table.packId)],
+);
+
+/**
  * The qualification sheet of a kept item, one per item. It outlives a return to the inbox, so keeping the
  * item again starts from it. The score out of 6 is the number of criteria met: it is computed, not stored.
  */
@@ -339,6 +360,7 @@ export type NewSource = typeof sources.$inferInsert;
 export type Item = typeof items.$inferSelect;
 export type NewItem = typeof items.$inferInsert;
 export type ItemRead = typeof itemReads.$inferSelect;
+export type ReadBatch = typeof readBatches.$inferSelect;
 export type ItemSheet = typeof itemSheets.$inferSelect;
 export type NewItemSheet = typeof itemSheets.$inferInsert;
 export type SheetReview = typeof sheetReviews.$inferSelect;

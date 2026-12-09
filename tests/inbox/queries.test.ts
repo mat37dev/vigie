@@ -321,6 +321,7 @@ describe("lastDiscard", () => {
     expect(await lastDiscard(db, { packId: PACK, userId: "user-1", since: daysAgo(1) })).toEqual({
       id: later,
       title: "Later",
+      at: (await stateOf(later)).decidedAt,
     });
   });
 

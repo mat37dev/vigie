@@ -11,8 +11,10 @@ import {
   type CommandResult,
   discardCommand,
   markReadCommand,
+  markShownReadCommand,
   markUnreadCommand,
   restoreCommand,
+  undoReadBatchCommand,
 } from "@/inbox/commands";
 import { parseLocale } from "@/inbox/params";
 import {
@@ -101,6 +103,19 @@ export async function markRead(formData: FormData): Promise<void> {
 /** Marks an item unread for the signed-in member. */
 export async function markUnread(formData: FormData): Promise<void> {
   await finish(markUnreadCommand, formData);
+}
+
+/** Marks the items of the page shown read for the signed-in member, with an undo. */
+export async function markShownRead(formData: FormData): Promise<void> {
+  const locale = parseLocale(formData.get("locale"));
+  const input = { pack: formData.get("pack"), mine: formData.get("mine"), items: formData.getAll("item") };
+  settle(await markShownReadCommand(deps(), input), locale);
+}
+
+/** Undoes the last "Mark these as read" of the signed-in member. */
+export async function undoMarkShownRead(formData: FormData): Promise<void> {
+  const locale = parseLocale(formData.get("locale"));
+  settle(await undoReadBatchCommand(deps(), { batch: formData.get("batch") }), locale);
 }
 
 /** Keeps a new item with its qualification sheet. */
