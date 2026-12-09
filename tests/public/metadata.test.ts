@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { oneLine, publicMetadata, siteOrigin } from "@/public/metadata";
+import { publicPackPath } from "@/public/params";
+
+describe("siteOrigin", () => {
+  it("takes SITE_URL, else BETTER_AUTH_URL, else the local server, keeping the origin only", () => {
+    expect(siteOrigin({ SITE_URL: "https://vigie.example.org/some/path", BETTER_AUTH_URL: "https://auth.example.org" })).toBe(
+      "https://vigie.example.org",
+    );
+    expect(siteOrigin({ BETTER_AUTH_URL: "https://auth.example.org/" })).toBe("https://auth.example.org");
+    expect(siteOrigin({})).toBe("http://localhost:3000");
+  });
+
+  it("skips a value that is not an http(s) address", () => {
+    expect(siteOrigin({ SITE_URL: "not a url", BETTER_AUTH_URL: "https://auth.example.org" })).toBe("https://auth.example.org");
+    expect(siteOrigin({ SITE_URL: "javascript:alert(1)" })).toBe("http://localhost:3000");
+  });
+});
+
+describe("oneLine", () => {
+  it("turns line breaks and runs of spaces into single spaces", () => {
+    expect(oneLine("  Line one.\nLine   two.\r\n")).toBe("Line one. Line two.");
+  });
+});
+
+describe("publicMetadata", () => {
+  it("gives the title, the description, the canonical address, both locales, Open Graph and a summary card", () => {
+    const metadata = publicMetadata({
+      locale: "en",
+      pathFor: (locale) => publicPackPath(locale, "salesforce", { tag: "lwc" }),
+      title: "Salesforce · Vigie",
+      description: "What changed\nin the platform.",
+      type: "website",
+      origin: "https://vigie.example.org",
+    });
+
+    expect(metadata).toEqual({
+      title: "Salesforce · Vigie",
+      description: "What changed in the platform.",
+      alternates: {
+        canonical: "https://vigie.example.org/en/packs/salesforce?tag=lwc",
+        languages: {
+          fr: "https://vigie.example.org/fr/packs/salesforce?tag=lwc",
+          en: "https://vigie.example.org/en/packs/salesforce?tag=lwc",
+        },
+      },
+      openGraph: {
+        title: "Salesforce · Vigie",
+        description: "What changed in the platform.",
+        type: "website",
+        locale: "en_US",
+        alternateLocale: ["fr_FR"],
+        url: "https://vigie.example.org/en/packs/salesforce?tag=lwc",
+        siteName: "Vigie",
+      },
+      twitter: { card: "summary", title: "Salesforce · Vigie", description: "What changed in the platform." },
+    });
+  });
+});

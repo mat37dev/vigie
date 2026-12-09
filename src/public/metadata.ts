@@ -1,0 +1,78 @@
+import type { Metadata } from "next";
+import { LOCALES } from "@/i18n/config";
+
+const FALLBACK_ORIGIN = "http://localhost:3000";
+
+/** The Open Graph name of each locale. */
+const OG_LOCALES: Record<string, string> = { fr: "fr_FR", en: "en_US" };
+
+/**
+ * The origin the site is served from, for the absolute addresses of shared links: `SITE_URL` when set, else
+ * `BETTER_AUTH_URL`, which must already equal it, else the local development server.
+ */
+export function siteOrigin(env: Record<string, string | undefined> = process.env): string {
+  for (const value of [env.SITE_URL, env.BETTER_AUTH_URL]) {
+    if (!value) {
+      continue;
+    }
+    try {
+      const url = new URL(value);
+      if (url.protocol === "http:" || url.protocol === "https:") {
+        return url.origin;
+      }
+    } catch {
+      // Not an address: try the next one.
+    }
+  }
+  return FALLBACK_ORIGIN;
+}
+
+/** Spaces instead of line breaks and runs of spaces, for a description shown on one line. */
+export function oneLine(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+type PublicMetadataInput = {
+  locale: string;
+  /** The path of the page in a locale, with its query string if any. */
+  pathFor: (locale: string) => string;
+  title: string;
+  description: string;
+  type: "website" | "article";
+  origin?: string;
+};
+
+/**
+ * The metadata of a public page, so a shared link shows a preview: title, description, the canonical address
+ * and the same page in each locale, Open Graph and a summary card.
+ */
+export function publicMetadata({
+  locale,
+  pathFor,
+  title,
+  description,
+  type,
+  origin = siteOrigin(),
+}: PublicMetadataInput): Metadata {
+  const url = (target: string) => `${origin}${pathFor(target)}`;
+  const text = oneLine(description);
+
+  return {
+    title,
+    description: text,
+    alternates: {
+      canonical: url(locale),
+      languages: Object.fromEntries(LOCALES.map((candidate) => [candidate, url(candidate)])),
+    },
+    openGraph: {
+      title,
+      description: text,
+      type,
+      locale: OG_LOCALES[locale] ?? locale,
+      alternateLocale: LOCALES.filter((candidate) => candidate !== locale).map((candidate) => OG_LOCALES[candidate]),
+      url: url(locale),
+      siteName: "Vigie",
+    },
+    twitter: { card: "summary", title, description: text },
+  };
+}

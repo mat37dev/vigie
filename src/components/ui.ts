@@ -6,6 +6,10 @@
 /** The width and side padding of the page content, aligned with the header and the footer. */
 export const pageFrame = "mx-auto w-full max-w-page px-6 max-sm:px-4";
 
+/** A link of the header; the current page is marked in yellow under it. */
+export const navLink =
+  "relative inline-flex min-h-16 items-center text-ink no-underline hover:underline max-sm:min-h-12 aria-[current=page]:font-bold aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:-bottom-px aria-[current=page]:after:h-1 aria-[current=page]:after:bg-signal";
+
 /** Title of an app page. */
 export const pageTitle = "m-0 text-[2.75rem] max-sm:text-[2.25rem]";
 
