@@ -81,7 +81,124 @@
     "markReadItem": "Marquer comme lu : {title}",
     "markUnreadItem": "Marquer comme non lu : {title}",
     "allRead": "Vous avez tout lu dans cette vue.",
-    "showAll": "Afficher toutes les infos"
+    "showAll": "Afficher toutes les infos",
+    "keep": "Garder",
+    "keepItem": "Garder : {title}"
+  },
+  "Sheet": {
+    "metaTitle": "Fiche d'une info",
+    "titleKeep": "Garder cette info",
+    "titleEdit": "Fiche de l'info",
+    "back": "Retour",
+    "newTab": "(s'ouvre dans un nouvel onglet)",
+    "introKeep": "Remplissez la fiche pour garder cette info. Tous les champs sont obligatoires, sauf ceux marqués facultatifs.",
+    "introEdit": "Cette info est gardée. Vous pouvez modifier sa fiche, ou la remettre dans la boîte à trier.",
+    "stateDiscarded": "Cette info a été écartée : elle n'a pas de fiche.",
+    "stateFiltered": "Cette info a été mise de côté à la collecte, car elle ne contient aucun terme du pack : elle n'a pas de fiche.",
+    "optional": "(facultatif)",
+    "summary": "Résumé",
+    "summaryHint": "{lines} lignes au plus, {max} caractères au plus.",
+    "summaryCount": "{count} / {max} caractères",
+    "summaryLang": "Langue du résumé",
+    "summaryLangHint": "La langue dans laquelle vous avez écrit le résumé.",
+    "langs": {
+      "fr": "Français",
+      "en": "Anglais"
+    },
+    "reliability": "Fiabilité",
+    "reliabilityHint": "Cochez chaque critère que l'info remplit.",
+    "score": "Score",
+    "scoreValue": "{score} / {total}",
+    "criteria": {
+      "authorIdentity": {
+        "label": "Identité et légitimité de l'auteur",
+        "hint": "On sait qui écrit, et cette personne est bien placée pour en parler."
+      },
+      "intention": {
+        "label": "Intention (informer, vendre, convaincre…)",
+        "hint": "L'intention est claire et ne déforme pas le propos."
+      },
+      "freshness": {
+        "label": "Fraîcheur",
+        "hint": "L'info est récente, ou toujours valable."
+      },
+      "evidence": {
+        "label": "Preuves et faits",
+        "hint": "Elle s'appuie sur des faits, des chiffres ou des sources citées."
+      },
+      "crossChecked": {
+        "label": "Recoupée par deux autres sources",
+        "hint": "Deux autres sources disent la même chose ; ajoutez leurs liens plus bas."
+      },
+      "relevance": {
+        "label": "Pertinence pour les axes du pack",
+        "hint": "Elle répond à la question posée par la veille."
+      }
+    },
+    "impact": "Impact",
+    "impactHint": "À quel point cette info change les choses pour l'équipe.",
+    "impacts": {
+      "low": "Faible",
+      "medium": "Moyen",
+      "high": "Fort"
+    },
+    "impactNote": "Pourquoi cet impact",
+    "impactNoteHint": "Une phrase, {max} caractères au plus.",
+    "axis": "Axe",
+    "axisHint": "L'axe du pack que cette info alimente.",
+    "tags": "Tags",
+    "tagsHint": "Séparés par des virgules ou des espaces : lettres sans accent, chiffres et tirets, {max} tags au plus.",
+    "links": "Liens de recoupement",
+    "linksHint": "Les autres sources qui disent la même chose, un lien par ligne, {max} au plus.",
+    "submitKeep": "Garder",
+    "submitEdit": "Enregistrer",
+    "saving": "Enregistrement…",
+    "returnToInbox": "Remettre dans la boîte à trier",
+    "cancel": "Annuler",
+    "errorPrefix": "Erreur :",
+    "errorSummary": "{count, plural, one {La fiche contient une erreur} other {La fiche contient # erreurs}}",
+    "unchanged": "Cette info n'est plus dans l'état attendu : quelqu'un l'a peut-être triée entre-temps. Rechargez la page.",
+    "failed": "La fiche n'a pas pu être enregistrée. Rechargez la page et réessayez.",
+    "errors": {
+      "summary": {
+        "required": "Écrivez un résumé.",
+        "too_long": "Le résumé doit faire {max} caractères au plus.",
+        "too_many_lines": "Le résumé doit tenir en {max} lignes."
+      },
+      "summaryLang": {
+        "invalid": "Choisissez la langue du résumé."
+      },
+      "impact": {
+        "invalid": "Choisissez un impact."
+      },
+      "impactNote": {
+        "required": "Dites en une phrase pourquoi cet impact.",
+        "too_long": "Cette phrase doit faire {max} caractères au plus."
+      },
+      "axis": {
+        "required": "Choisissez un axe.",
+        "unknown_axis": "Choisissez un des axes du pack."
+      },
+      "tags": {
+        "invalid": "Les tags ne contiennent que des lettres sans accent, des chiffres et des tirets simples.",
+        "too_long": "Chaque tag doit faire {max} caractères au plus.",
+        "too_many": "{max} tags au plus."
+      },
+      "links": {
+        "unsafe": "Chaque lien doit être une adresse complète qui commence par http:// ou https://.",
+        "too_long": "Chaque lien doit faire {max} caractères au plus.",
+        "too_many": "{max} liens au plus."
+      },
+      "generic": {
+        "required": "Remplissez ce champ.",
+        "too_long": "Cette valeur est trop longue.",
+        "too_many_lines": "Ce texte a trop de lignes.",
+        "invalid": "Cette valeur n'est pas valide.",
+        "unknown_axis": "Choisissez un des axes du pack.",
+        "too_many": "Il y a trop d'entrées.",
+        "unsafe": "Utilisez une adresse qui commence par http:// ou https://."
+      }
+    }
   },
   "Sources": {
     "title": "État des sources",

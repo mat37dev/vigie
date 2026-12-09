@@ -1,18 +1,33 @@
 import { z } from "zod";
 import { IMPACTS, SHEET_LANGS, type Impact, type SheetLang } from "@/db/schema";
 import { safeHttpUrl } from "@/inbox/params";
+import {
+  CRITERIA,
+  type Criterion,
+  IMPACT_NOTE_MAX_LENGTH,
+  LINK_MAX_LENGTH,
+  MAX_LINKS,
+  MAX_TAGS,
+  type SheetErrorCode,
+  SUMMARY_MAX_LENGTH,
+  SUMMARY_MAX_LINES,
+  TAG_MAX_LENGTH,
+} from "./fields";
 
-export const SUMMARY_MAX_LENGTH = 500;
-export const SUMMARY_MAX_LINES = 3;
-export const IMPACT_NOTE_MAX_LENGTH = 200;
-export const MAX_TAGS = 10;
-export const TAG_MAX_LENGTH = 40;
-export const MAX_LINKS = 5;
-export const LINK_MAX_LENGTH = 2048;
-
-/** The six criteria of the reliability grid, in the order of the school's grid. */
-export const CRITERIA = ["authorIdentity", "intention", "freshness", "evidence", "crossChecked", "relevance"] as const;
-export type Criterion = (typeof CRITERIA)[number];
+// The fields and their limits live in a module the browser can load; they stay importable from here.
+export {
+  CRITERIA,
+  type Criterion,
+  IMPACT_NOTE_MAX_LENGTH,
+  LINK_MAX_LENGTH,
+  MAX_LINKS,
+  MAX_TAGS,
+  type SheetErrorCode,
+  sheetScore,
+  SUMMARY_MAX_LENGTH,
+  SUMMARY_MAX_LINES,
+  TAG_MAX_LENGTH,
+} from "./fields";
 
 /** A validated sheet, as stored: the author and the dates are added by the command. */
 export type SheetInput = {
@@ -34,24 +49,9 @@ export type SheetField = keyof SheetInput;
  */
 export type RawSheetInput = Partial<Record<SheetField, unknown>>;
 
-/** Why a field was refused, one code per field, so a form can show it next to the field. */
-export type SheetErrorCode =
-  | "required"
-  | "too_long"
-  | "too_many_lines"
-  | "invalid"
-  | "unknown_axis"
-  | "too_many"
-  | "unsafe";
-
 export type SheetErrors = Partial<Record<SheetField, SheetErrorCode>>;
 
 export type SheetParseResult = { ok: true; sheet: SheetInput } | { ok: false; errors: SheetErrors };
-
-/** Number of criteria met, from 0 to 6. */
-export function sheetScore(criteria: Record<Criterion, boolean>): number {
-  return CRITERIA.filter((criterion) => criteria[criterion] === true).length;
-}
 
 const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 

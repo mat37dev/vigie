@@ -1,7 +1,44 @@
 import { and, eq, exists, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { items, itemSheets, packs, type ItemSheet } from "@/db/schema";
+import { items, itemSheets, packs, sources, type ItemSheet, type ItemState } from "@/db/schema";
+import type { PackConfig } from "@/packs/schema";
 import type { SheetInput } from "./input";
+
+/** An item as the sheet page shows it, with its source and the configuration of its pack. */
+export type SheetItem = {
+  id: number;
+  title: string;
+  url: string;
+  excerpt: string;
+  publishedAt: Date | null;
+  collectedAt: Date;
+  state: ItemState;
+  axes: string[];
+  sourceName: string;
+  packConfig: PackConfig;
+};
+
+/** The item of a sheet page, whatever its state; null when it does not exist. */
+export async function getSheetItem(db: Db, itemId: number): Promise<SheetItem | null> {
+  const [row] = await db
+    .select({
+      id: items.id,
+      title: items.title,
+      url: items.url,
+      excerpt: items.excerpt,
+      publishedAt: items.publishedAt,
+      collectedAt: items.collectedAt,
+      state: items.state,
+      axes: items.axes,
+      sourceName: sources.name,
+      packConfig: packs.config,
+    })
+    .from(items)
+    .innerJoin(sources, eq(items.sourceId, sources.id))
+    .innerJoin(packs, eq(items.packId, packs.id))
+    .where(eq(items.id, itemId));
+  return row ?? null;
+}
 
 /** The sheet of an item, kept or not, to fill the form; null when the item has none. */
 export async function getSheet(db: Db, itemId: number): Promise<ItemSheet | null> {
