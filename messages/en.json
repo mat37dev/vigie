@@ -87,7 +87,8 @@
     "removeFilter": "Remove the filter {name}: {value}",
     "clearFilters": "Clear filters",
     "emptyPack": "No item of this topic has been published yet.",
-    "emptyFilters": "No item matches these filters."
+    "emptyFilters": "No item matches these filters.",
+    "methodLink": "How this watch is built: method and sources"
   },
   "PublicItem": {
     "back": "Back to {pack}",
@@ -103,6 +104,45 @@
     "impact": "Impact",
     "tags": "Tags",
     "links": "Cross-check links"
+  },
+  "PublicMethod": {
+    "metaTitle": "{name}: method and sources · Vigie",
+    "metaDescription": "The question, the axes and the sources of the {name} watch, with the share of each source's items that was kept.",
+    "back": "Back to {pack}",
+    "title": "Method and sources",
+    "intro": "How the {name} watch is built: the question it answers, the axes that sort it and the sources it reads.",
+    "question": "The question",
+    "axes": "Axes",
+    "axesIntro": "Each item is labelled with the axes whose keywords appear in its title or excerpt.",
+    "keywords": "{count, plural, =0 {No keyword} one {# keyword} other {# keywords}}",
+    "keywordsSeparator": ", such as ",
+    "keywordsMore": " and {count} more",
+    "sources": "Sources",
+    "sourceCount": "{sources, plural, =0 {No source} one {# source} other {# sources}} in {categories, plural, =0 {no category} one {# category} other {# categories}}",
+    "rateHelp": "The rate of a source is the share of its sorted items that members kept: kept items divided by kept and discarded ones, since the start. Items not sorted yet, and those the keywords set aside, do not count.",
+    "methodHelp": "Push: the source announces its news itself, like an official blog. Pull: the watch goes and looks for it, like a search.",
+    "noSources": "This topic has no source yet.",
+    "categoryCount": "{count, plural, one {# source} other {# sources}}",
+    "categories": {
+      "press": "Press",
+      "experts": "Experts",
+      "video-podcast": "Video and podcasts",
+      "events": "Events",
+      "communities": "Communities",
+      "official": "Official sources",
+      "search": "Searches"
+    },
+    "methods": {
+      "push": "Push",
+      "pull": "Pull"
+    },
+    "manual": "Added by hand",
+    "manualDetail": "Links members found elsewhere",
+    "counts": "{retained} kept out of {sorted} sorted",
+    "nothingSorted": "Nothing sorted yet",
+    "removed": "Removed sources",
+    "removedIntro": "No longer read. What was kept from them stays published.",
+    "removedOn": "Removed on {date}"
   },
   "App": {
     "navigation": "Main navigation",
