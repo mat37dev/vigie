@@ -41,7 +41,15 @@ export function ItemLink({ href, className, onOpen, children }: Props) {
   }
 
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={className} onClick={send} onAuxClick={onAuxClick}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-item-title-link
+      className={className}
+      onClick={send}
+      onAuxClick={onAuxClick}
+    >
       {children}
     </a>
   );

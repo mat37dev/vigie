@@ -207,6 +207,26 @@
     "results": "{count, plural, =0 {Aucun résultat} one {# résultat} other {# résultats}} pour « {q} »",
     "clearSearch": "Effacer la recherche"
   },
+  "Shortcuts": {
+    "button": "Raccourcis clavier",
+    "title": "Raccourcis clavier",
+    "intro": "Sur ordinateur, triez la boîte au clavier. Les raccourcis ne font rien pendant que vous écrivez dans un champ.",
+    "or": "ou",
+    "enter": "Entrée",
+    "actions": {
+      "next": "Info suivante",
+      "previous": "Info précédente",
+      "open": "Ouvrir l'info (elle devient lue)",
+      "keep": "Garder : ouvrir sa fiche",
+      "discard": "Écarter",
+      "toggleRead": "Marquer comme lu ou non lu",
+      "undo": "Annuler, quand la barre le propose",
+      "help": "Afficher cette aide"
+    },
+    "enable": "Utiliser les raccourcis clavier",
+    "enableHint": "Mémorisé sur ce navigateur.",
+    "close": "Fermer"
+  },
   "Retained": {
     "title": "Infos retenues",
     "noPacks": "Aucun pack n'est encore synchronisé.",

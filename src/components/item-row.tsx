@@ -16,6 +16,11 @@ export type ItemRowProps = {
   unreadLabel: string;
   /** Marks the item read when the member opens it from its title. */
   onOpen?: OpenAction;
+  /**
+   * The item id, for the keyboard shortcuts: the row can then take the focus (outlined, and named by its
+   * title for screen readers) and the shortcuts find its controls.
+   */
+  itemId?: number;
   /** Controls shown beside the item (under it on phones), such as the discard button. */
   children?: ReactNode;
 };
@@ -38,17 +43,23 @@ export function ItemRow({
   read,
   unreadLabel,
   onOpen,
+  itemId,
   children,
 }: ItemRowProps) {
   const href = safeHttpUrl(url);
+  const titleId = itemId === undefined ? undefined : `item-title-${itemId}`;
 
   return (
     <li
       data-read={read ? "true" : "false"}
-      className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 border-b border-line py-5 max-sm:grid-cols-1"
+      data-item-row={itemId === undefined ? undefined : itemId}
+      tabIndex={itemId === undefined ? undefined : -1}
+      aria-labelledby={titleId}
+      className="grid scroll-my-24 grid-cols-[minmax(0,1fr)_auto] gap-x-6 border-b border-line py-5 focus:outline-3 focus:outline-offset-4 focus:outline-focus max-sm:grid-cols-1"
     >
       <div className="min-w-0">
         <h2
+          id={titleId}
           className={`mt-0 mb-1 max-w-measure font-sans text-[1.1875rem] leading-[1.3] tracking-normal wrap-anywhere ${
             read ? "font-normal text-muted" : "font-bold text-ink"
           }`}
