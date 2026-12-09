@@ -17,6 +17,7 @@ import {
   toggleLink,
 } from "@/components/ui";
 import { getDb } from "@/db/client";
+import { publicDigestsPath } from "@/digests/paths";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
 import { periodStart, RETAINED_PERIODS, SOURCE_LANGS } from "@/retained/params";
@@ -145,6 +146,9 @@ async function PackContent({ params, searchParams }: Props) {
           </li>
           <li>
             <Link href={publicCalendarPath(locale, pack.id)}>{t("calendarLink")}</Link>
+          </li>
+          <li>
+            <Link href={publicDigestsPath(locale, pack.id)}>{t("digestsLink")}</Link>
           </li>
         </ul>
       </div>

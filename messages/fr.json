@@ -97,7 +97,8 @@
     "emptyPack": "Aucune info de cette thématique n'est encore publiée.",
     "emptyFilters": "Aucune info ne correspond à ces filtres.",
     "methodLink": "Comment cette veille est construite : méthode et sources",
-    "calendarLink": "Les dates à suivre : dates clés et agenda"
+    "calendarLink": "Les dates à suivre : dates clés et agenda",
+    "digestsLink": "Ce que la veille retient chaque semaine : les synthèses"
   },
   "PublicItem": {
     "back": "Retour à {pack}",
@@ -158,6 +159,7 @@
     "navigation": "Navigation principale",
     "inbox": "Boîte à trier",
     "retained": "Retenues",
+    "digests": "Synthèses",
     "sources": "État des sources",
     "signOut": "Se déconnecter",
     "toReviewCount": "{count, plural, one {# fiche à relire} other {# fiches à relire}}"
@@ -504,5 +506,112 @@
     "moreInfoLabel": "En savoir plus : {label}",
     "feedName": "{name} : dates clés · Vigie",
     "axisLabel": "Axe : {name}"
+  },
+  "Digests": {
+    "title": "Synthèses",
+    "intro": "Une synthèse résume la semaine d'une thématique pour ses lecteurs. Un brouillon reste entre membres jusqu'à sa publication.",
+    "noPacks": "Aucun pack n'est encore synchronisé.",
+    "packs": "Thématiques",
+    "startTitle": "Cette semaine",
+    "startHelp": "Le brouillon reprend les infos gardées depuis le lundi {date}, classées par axe, avec leur résumé. Si la semaine a déjà une synthèse dans cette langue, elle s'ouvre.",
+    "startLang": "Langue de la synthèse",
+    "start": "Commencer la synthèse de la semaine",
+    "listTitle": "Toutes les synthèses",
+    "empty": "Aucune synthèse pour cette thématique.",
+    "weekOf": "Semaine du {date}",
+    "states": {
+      "draft": "Brouillon",
+      "published": "Publiée"
+    },
+    "publishedOn": "Publiée le {date}",
+    "correctedOn": "Corrigée le {date}",
+    "updatedOn": "Enregistrée le {date}",
+    "itemCount": "{count, plural, =0 {Aucune info citée} one {# info citée} other {# infos citées}}",
+    "edit": "Modifier",
+    "editDigest": "Modifier : {title}",
+    "publicPage": "Page publique",
+    "publicPageOf": "Page publique : {title}",
+    "draftTitle": "{pack} : semaine du {date}",
+    "draftEmpty": "Aucune info n'a été gardée cette semaine."
+  },
+  "DigestForm": {
+    "metaTitle": "Synthèse",
+    "back": "Retour aux synthèses",
+    "titleDraft": "Brouillon de synthèse",
+    "titlePublished": "Synthèse publiée",
+    "draftNote": "Seuls les membres voient un brouillon. Publiez-le pour lui donner une page publique.",
+    "publishedNote": "Publiée le {date}. Enregistrer une modification la corrige : la date de la correction s'affiche sur la page publique.",
+    "viewPublic": "Voir la page publique",
+    "title": "Titre",
+    "lang": "Langue",
+    "langHint": "La langue dans laquelle la synthèse est écrite. La page publique la signale quand elle diffère de celle de la page.",
+    "body": "Texte",
+    "bodyHint": "En Markdown : ## pour un intertitre, - pour une liste, [texte](https://…) pour un lien. Pas de HTML ; les liens commencent par http ou https. {max, number} caractères au plus.",
+    "bodyCount": "{count, number} / {max, number} caractères",
+    "write": "Écrire",
+    "preview": "Aperçu",
+    "previewLabel": "Aperçu du texte",
+    "previewEmpty": "Rien à afficher pour l'instant.",
+    "items": "Infos citées",
+    "itemsHint": "Elles sont listées sous le texte sur la page publique. Changez leur ordre ou retirez celles que vous ne citez pas.",
+    "noItems": "Aucune info citée.",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "remove": "Retirer",
+    "restore": "Remettre",
+    "moveUpItem": "Monter : {title}",
+    "moveDownItem": "Descendre : {title}",
+    "removeItem": "Retirer : {title}",
+    "restoreItem": "Remettre : {title}",
+    "removed": "Retirée",
+    "notRetained": "N'est plus retenue : absente de la page publique",
+    "saveDraft": "Enregistrer le brouillon",
+    "publish": "Publier",
+    "saveCorrection": "Enregistrer la correction",
+    "saving": "Enregistrement…",
+    "saved": "Brouillon enregistré.",
+    "published": "Synthèse publiée : elle a maintenant sa page publique.",
+    "corrected": "Correction enregistrée et datée.",
+    "unchanged": "Rien n'a changé.",
+    "missing": "Cette synthèse n'existe plus.",
+    "failed": "La synthèse n'a pas pu être enregistrée. Rechargez la page et réessayez.",
+    "errorSummary": "{count, plural, one {La synthèse contient une erreur} other {La synthèse contient # erreurs}}",
+    "errorPrefix": "Erreur :",
+    "errors": {
+      "title": {
+        "required": "Donnez un titre à la synthèse.",
+        "too_long": "Le titre doit faire {max} caractères au plus."
+      },
+      "lang": {
+        "invalid": "Choisissez la langue de la synthèse.",
+        "taken": "Cette semaine a déjà une synthèse dans cette langue."
+      },
+      "body": {
+        "required": "Écrivez le texte avant de publier.",
+        "too_long": "Le texte doit faire {max, number} caractères au plus."
+      },
+      "items": {
+        "invalid": "Les infos citées ont changé entre-temps. Rechargez la page."
+      }
+    }
+  },
+  "PublicDigests": {
+    "metaTitle": "{name} : synthèses de la semaine · Vigie",
+    "metaDescription": "Les synthèses de la veille {name} : chaque semaine, ce que les membres ont gardé, résumé.",
+    "back": "Retour à {pack}",
+    "title": "Synthèses de la semaine",
+    "intro": "Chaque semaine, les membres résument ce qu'ils ont gardé sur {name}.",
+    "empty": "Aucune synthèse n'est encore publiée.",
+    "weekOf": "Semaine du {date}",
+    "publishedOn": "Publiée le {date}",
+    "correctedOn": "Corrigée le {date}",
+    "lang": {
+      "fr": "Synthèse en français",
+      "en": "Synthèse en anglais"
+    },
+    "allDigests": "Toutes les synthèses de {pack}",
+    "digestDescription": "Synthèse de la veille {name}, semaine du {date}.",
+    "cited": "Infos citées",
+    "citedCount": "{count, plural, one {# info} other {# infos}}"
   }
 }
