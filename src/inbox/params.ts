@@ -1,0 +1,65 @@
+import { hasLocale } from "next-intl";
+import { routing } from "@/i18n/routing";
+
+/** Largest value of the `serial` item id column. */
+const MAX_ITEM_ID = 2_147_483_647;
+/** Beyond this the page would be empty anyway; it keeps the offset a small number. */
+const MAX_PAGE = 1_000_000;
+
+/** The first value of a query-string entry, which is a list when the key is repeated. */
+export function firstValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** A positive integer written in plain digits that fits the item id column, or null. */
+export function parseItemId(value: unknown): number | null {
+  if (typeof value !== "string" || !/^[1-9]\d{0,9}$/.test(value)) {
+    return null;
+  }
+  const id = Number(value);
+  return id <= MAX_ITEM_ID ? id : null;
+}
+
+/** A page number from the query string; anything but a plain positive integer is page 1. */
+export function parsePage(value: unknown): number {
+  const page = parseItemId(value);
+  return page === null ? 1 : Math.min(page, MAX_PAGE);
+}
+
+/** The "my sources" toggle: on only for the exact value `1`. */
+export function parseMine(value: unknown): boolean {
+  return value === "1";
+}
+
+/** The locale of a submitted form, or the default one when it is not a known locale. */
+export function parseLocale(value: unknown): string {
+  return typeof value === "string" && hasLocale(routing.locales, value) ? value : routing.defaultLocale;
+}
+
+export type InboxView = { pack?: string; page?: number; mine?: boolean };
+
+/** Path of the inbox for a locale and a view; the query string only carries what differs from the default. */
+export function inboxPath(locale: string, view: InboxView = {}): string {
+  const query = new URLSearchParams();
+  if (view.pack) {
+    query.set("pack", view.pack);
+  }
+  if (view.page && view.page > 1) {
+    query.set("page", String(view.page));
+  }
+  if (view.mine) {
+    query.set("mine", "1");
+  }
+  const suffix = query.size > 0 ? `?${query}` : "";
+  return `/${locale}/app/inbox${suffix}`;
+}
+
+/** The link to render for an item URL: only `http:` and `https:` addresses qualify, anything else is null. */
+export function safeHttpUrl(value: string): string | null {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "http:" || protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}

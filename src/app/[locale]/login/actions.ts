@@ -66,5 +66,5 @@ export async function signIn(formData: FormData): Promise<void> {
       cookieStore.set(name, attributes.value, toCookieOptions(attributes));
     }
   }
-  redirect(`/${locale}`);
+  redirect(`/${locale}/app/inbox`);
 }

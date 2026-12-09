@@ -13,5 +13,45 @@
   },
   "Footer": {
     "disclaimer": "Vigie est un projet indépendant, non affilié à Salesforce."
+  },
+  "App": {
+    "navigation": "Navigation principale",
+    "inbox": "Boîte à trier",
+    "sources": "État des sources",
+    "signOut": "Se déconnecter"
+  },
+  "Inbox": {
+    "title": "Boîte à trier",
+    "packs": "Thématiques",
+    "scope": "Périmètre",
+    "allSources": "Toutes les sources",
+    "mySources": "Mes sources",
+    "count": "{count, plural, =0 {Aucune info à trier} one {# info à trier} other {# infos à trier}}",
+    "noPacks": "Aucun pack n'est encore synchronisé.",
+    "discard": "Écarter",
+    "discarded": "Écartée : {title}",
+    "undo": "Annuler",
+    "lastPage": "Aller à la dernière page",
+    "pagination": "Pagination",
+    "previous": "Page précédente",
+    "next": "Page suivante",
+    "pageOf": "Page {page} sur {total}",
+    "discardItem": "Écarter : {title}",
+    "signOutFailed": "La déconnexion a échoué. Réessayez."
+  },
+  "Sources": {
+    "title": "État des sources",
+    "noPacks": "Aucun pack n'est encore synchronisé.",
+    "name": "Source",
+    "owner": "Responsable",
+    "lastRun": "Dernier passage",
+    "status": "Statut",
+    "error": "Erreur",
+    "newItems": "À trier",
+    "removed": "Retirée",
+    "never": "Jamais",
+    "statusOk": "OK",
+    "statusError": "Erreur",
+    "yes": "Oui"
   }
 }
