@@ -382,6 +382,137 @@ describe("runCollect", () => {
   });
 });
 
+describe("a filtered item seen again", () => {
+  const OFF = { title: "Unrelated news", excerpt: "nothing" };
+
+  /** Two sources of one pack: `press` (terms) stores the off-topic item as filtered, `all` keeps it. */
+  const twoSources = () => [makePack("sf", [makeSource("press"), makeSource("all", { filter: "all", lang: "fr" })])];
+
+  async function runOnly(packs: Pack[], sourceKey: string, entries: RawEntry[], now: Date = NOW) {
+    const connector: Connector = async (source) => (source.id === sourceKey ? entries : []);
+    const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => now });
+    return report.sources.find((s) => s.id === `sf/${sourceKey}`)!;
+  }
+
+  it("is promoted to new when another source of the pack returns it as passing", async () => {
+    const packs = twoSources();
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "press", [entry("a", { ...OFF, publishedAt: daysAgo(3) })]);
+    expect((await db.select().from(items))[0]).toMatchObject({ state: "filtered", sourceId: "sf/press", axes: [] });
+
+    const later = new Date(NOW.getTime() + 60 * 60 * 1000);
+    const report = await runOnly(
+      packs,
+      "all",
+      [entry("a", { title: "Component news", excerpt: "A new excerpt", publishedAt: daysAgo(1) })],
+      later,
+    );
+
+    const rows = await db.select().from(items);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      state: "new",
+      sourceId: "sf/all",
+      title: "Component news",
+      excerpt: "A new excerpt",
+      lang: "fr",
+      publishedAt: daysAgo(1),
+      collectedAt: later,
+      axes: ["components"],
+    });
+    expect(report).toMatchObject({ inserted: 1, filtered: 0, duplicates: 0 });
+  });
+
+  it("is promoted when the pack terms change and the same source returns it again", async () => {
+    await collect(single(), fixed([entry("a", OFF)]));
+    expect((await db.select().from(items))[0].state).toBe("filtered");
+
+    const widened = [makePack("sf", [makeSource("a")], ["lwc", "unrelated"])];
+    await syncPacks(db, widened, NOW);
+    const report = await runCollect(db, widened, { connectors: { rss: fixed([entry("a", OFF)]) }, fetch, now: () => NOW });
+
+    expect(report.sources[0]).toMatchObject({ inserted: 1, filtered: 0, duplicates: 0 });
+    expect((await db.select().from(items))[0].state).toBe("new");
+  });
+
+  it("counts a promotion as new and an item left untouched as a duplicate, in the report and in source_stats", async () => {
+    const packs = twoSources();
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "press", [entry("promote", OFF), entry("stay", OFF)]);
+
+    const report = await runOnly(packs, "all", [entry("promote", OFF), entry("fresh", OFF)]);
+    expect(report).toMatchObject({ fetched: 2, inserted: 2, filtered: 0, duplicates: 0 });
+
+    // "stay" is returned again as filtered by the first source: nothing changes.
+    const again = await runOnly(packs, "press", [entry("stay", OFF)]);
+    expect(again).toMatchObject({ inserted: 0, filtered: 0, duplicates: 1 });
+
+    const states = (await db.select().from(items)).map((row) => [row.url, row.state]).sort();
+    expect(states).toEqual([
+      ["https://ex.com/fresh", "new"],
+      ["https://ex.com/promote", "new"],
+      ["https://ex.com/stay", "filtered"],
+    ]);
+    const stats = await db.select().from(sourceStats);
+    const of = (sourceId: string) => stats.find((stat) => stat.sourceId === sourceId)!;
+    expect(of("sf/press")).toMatchObject({ newCount: 0, filteredCount: 2, duplicateCount: 1 });
+    expect(of("sf/all")).toMatchObject({ newCount: 2, filteredCount: 0, duplicateCount: 0 });
+  });
+
+  it("is not touched when it is filtered again", async () => {
+    const packs = twoSources();
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "press", [entry("a", { ...OFF, title: "First title" })]);
+    const [before] = await db.select().from(items);
+
+    const later = new Date(NOW.getTime() + 60 * 60 * 1000);
+    const report = await runOnly(packs, "press", [entry("a", { ...OFF, title: "Second title" })], later);
+
+    expect(report).toMatchObject({ inserted: 0, filtered: 0, duplicates: 1 });
+    expect((await db.select().from(items))[0]).toEqual(before);
+  });
+
+  it.each(["new", "discarded", "retained"] as const)("an item that is %s is never modified", async (state) => {
+    const packs = twoSources();
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "all", [entry("a", { title: "Original title" })]);
+    if (state !== "new") {
+      await db.update(items).set({ state, decidedBy: "member", decidedAt: NOW }).where(eq(items.url, "https://ex.com/a"));
+    }
+    const [before] = await db.select().from(items);
+    expect(before.state).toBe(state);
+
+    const later = new Date(NOW.getTime() + 60 * 60 * 1000);
+    const report = await runOnly(
+      packs,
+      "press",
+      [entry("a", { title: "LWC changed title", excerpt: "changed" })],
+      later,
+    );
+
+    expect(report).toMatchObject({ inserted: 0, filtered: 0, duplicates: 1 });
+    expect((await db.select().from(items))[0]).toEqual(before);
+  });
+
+  it("a second run over the same feeds inserts nothing", async () => {
+    const packs = twoSources();
+    await syncPacks(db, packs, NOW);
+    const connector: Connector = async (source) =>
+      source.id === "press" ? [entry("a", OFF), entry("b")] : [entry("a", OFF)];
+    const deps = { connectors: { rss: connector }, fetch, now: () => NOW };
+
+    const first = await runCollect(db, packs, deps);
+    const second = await runCollect(db, packs, deps);
+
+    expect(first.sources.reduce((sum, s) => sum + s.inserted, 0)).toBe(2);
+    expect(second.sources.map((s) => [s.inserted, s.filtered])).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
+    expect((await db.select().from(items)).map((row) => row.state).sort()).toEqual(["new", "new"]);
+  });
+});
+
 describe("buildRows", () => {
   it("sorts the rows by url_hash so concurrent inserts take their locks in the same order", () => {
     const pack = makePack("sf", [makeSource("a")]);

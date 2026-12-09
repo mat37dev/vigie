@@ -16,6 +16,11 @@ export function getDb(): Db {
       throw new Error("DATABASE_URL is not set");
     }
     pool = new Pool({ connectionString });
+    // Without a listener, an error on an idle connection (a server restart, a dropped link) is an unhandled
+    // 'error' event: it ends the process and prints the client object, host and user included.
+    pool.on("error", (error) => {
+      console.error(`[db] idle connection error: ${error.message.replace(/\s+/g, " ").trim()}`);
+    });
     db = drizzle(pool, { schema });
   }
   return db;

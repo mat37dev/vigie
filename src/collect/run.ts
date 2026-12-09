@@ -41,13 +41,25 @@ export type CollectDeps = {
 
 type Job = { pack: Pack; config: SourceConfig; row: Source };
 
+// A database driver's wrapper message repeats the whole statement and its bound parameters.
+const QUERY_WRAPPER = /^Failed query:|params:/;
+
 /**
  * One-line, bounded description of a failure. The root cause is preferred: a database driver wraps its
  * error in a message that repeats the whole statement and its parameters, which must not reach the logs.
+ * When such a wrapper has no usable cause, only its name is printed.
  */
 export function describeError(error: unknown): string {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  const raw = cause instanceof Error ? cause.message || cause.name : String(cause);
+  let raw: string;
+  if (!(error instanceof Error)) {
+    raw = String(error);
+  } else if (error.cause instanceof Error) {
+    raw = error.cause.message || error.cause.name;
+  } else if (error.cause !== undefined || QUERY_WRAPPER.test(error.message)) {
+    raw = `${error.name}: details not shown`;
+  } else {
+    raw = error.message || error.name;
+  }
   return raw.replace(/\s+/g, " ").trim().slice(0, ERROR_MAX) || "unknown error";
 }
 
@@ -136,10 +148,26 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
   let inserted = 0;
   let filtered = 0;
   if (rows.length > 0) {
+    // An item first stored as filtered becomes new when it is later returned as passing (by another source
+    // of the pack, or by the same one once the pack terms changed). Any other existing row is left alone,
+    // and rows that are not written are not returned: they count as duplicates.
     const stored = await db
       .insert(items)
       .values(rows)
-      .onConflictDoNothing({ target: [items.packId, items.urlHash] })
+      .onConflictDoUpdate({
+        target: [items.packId, items.urlHash],
+        set: {
+          state: sql`excluded.state`,
+          axes: sql`excluded.axes`,
+          sourceId: sql`excluded.source_id`,
+          title: sql`excluded.title`,
+          excerpt: sql`excluded.excerpt`,
+          lang: sql`excluded.lang`,
+          publishedAt: sql`excluded.published_at`,
+          collectedAt: sql`excluded.collected_at`,
+        },
+        setWhere: sql`${items.state} = 'filtered' and excluded.state = 'new'`,
+      })
       .returning({ state: items.state });
     inserted = stored.filter((item) => item.state === "new").length;
     filtered = stored.length - inserted;
