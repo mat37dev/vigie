@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser, loginPath } from "@/auth/session";
 import { getDb } from "@/db/client";
 import { saveDigestCommand, type SaveDigestResult, startDigestCommand } from "@/digests/commands";
+import { announceDigest } from "@/digests/discord";
 import type { DigestLang } from "@/digests/fields";
 import { readDigestForm } from "@/digests/input";
 import { digestPath, digestsPath } from "@/digests/paths";
@@ -27,6 +28,18 @@ async function currentUser() {
 async function draftTexts(lang: DigestLang, packName: string, week: string) {
   const t = await getTranslations({ locale: lang, namespace: "Digests" });
   return { title: t("draftTitle", { pack: packName, date: formatWeek(week, lang) }), empty: t("draftEmpty") };
+}
+
+/** What the Discord message needs: the webhooks from the environment, and the message in the digest's language. */
+function discordDeps() {
+  return {
+    env: process.env,
+    fetch,
+    log: (line: string) => console.error(line),
+    origin: siteOrigin(),
+    message: async (lang: DigestLang, values: { title: string; pack: string; url: string }) =>
+      (await getTranslations({ locale: lang, namespace: "Digests" }))("discordMessage", values),
+  };
 }
 
 /**
@@ -58,7 +71,7 @@ export async function saveDigest(_previous: DigestActionState | null, formData: 
   const locale = parseLocale(formData.get("locale"));
   const fields = readDigestForm(formData);
   const result = await saveDigestCommand(
-    { db: getDb(), getUser: currentUser, now: () => new Date() },
+    { db: getDb(), getUser: currentUser, now: () => new Date(), announce: (digest) => announceDigest(discordDeps(), digest) },
     { digest: formData.get("digest"), publish: formData.get("intent") === "publish", fields },
   );
   if (result.status === "forbidden") {

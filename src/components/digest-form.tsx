@@ -92,6 +92,12 @@ export function DigestForm({ locale, digestId, published, initial, items }: Dige
           className={`border-l-4 bg-surface px-4 py-3 ${notice.kind === "error" ? "border-error" : "border-ok"}`}
         >
           <p className={`m-0 font-bold ${notice.kind === "error" ? "text-error" : ""}`}>{notice.text}</p>
+          {state?.status === "done" && state.discord === "failed" ? (
+            // Published all the same: the post is only reported, so the member can share the link by hand.
+            <p data-discord-failed className="mt-1.5 mb-0 border-t border-line pt-1.5 text-error">
+              {t("discordFailed")}
+            </p>
+          ) : null}
           {errorList.length > 0 ? (
             <ul className="mt-1.5 mb-0 pl-5">
               {errorList.map(({ field, text }) => (

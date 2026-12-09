@@ -539,7 +539,8 @@
     "publicPage": "Public page",
     "publicPageOf": "Public page: {title}",
     "draftTitle": "{pack}: week of {date}",
-    "draftEmpty": "No item was kept this week."
+    "draftEmpty": "No item was kept this week.",
+    "discordMessage": "New digest of {pack}: **{title}**\n{url}"
   },
   "DigestForm": {
     "metaTitle": "Digest",
@@ -584,7 +585,8 @@
       "items": {
         "invalid": "The cited items changed meanwhile. Reload the page."
       }
-    }
+    },
+    "discordFailed": "The Discord message could not be sent: share the link by hand if you need to."
   },
   "PublicDigests": {
     "metaTitle": "{name}: weekly digests · Vigie",
