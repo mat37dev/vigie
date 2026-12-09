@@ -1,0 +1,34 @@
+id: web-performance
+name:
+  fr: Performance web
+  en: Web performance
+description:
+  fr: Veille sur la performance des sites web.
+  en: Watch on web performance.
+terms:
+  - web performance
+  - core web vitals
+axes:
+  - id: metrics
+    name:
+      fr: Métriques
+      en: Metrics
+    keywords:
+      fr: [métrique]
+      en: [metric, lcp]
+tags:
+  - frontend
+dates:
+  - id: chrome-release
+    date: 2027-01-12
+    label:
+      fr: Sortie de Chrome 145
+      en: Chrome 145 release
+    link: https://chromestatus.example.org/roadmap
+    axis: metrics
+  - id: perf-conf
+    start: 2027-06-02
+    end: 2027-06-04
+    label:
+      fr: Conférence performance web
+      en: Web performance conference

@@ -39,6 +39,7 @@ An item has one of four states: `new` (in the inbox), `filtered` (kept for 90 da
 | `terms` | list of strings | yes, at least one | behaviour | The gate: for a source with `filter: terms`, an entry must contain one of them. See [How terms match](#how-terms-match). |
 | `axes` | list | yes (may be empty) | behaviour | Themes the pack is split into. Axis ids are unique within the pack. |
 | `tags` | list of strings | no, default `[]` | descriptive | Free-form labels for the pack. |
+| `dates` | list | no | display | Key dates of the watch (releases, events, end of support), shown on the pack's calendar page and in its calendar feed. See [Key dates](#key-dates). |
 
 Each entry of `axes`:
 
@@ -50,6 +51,42 @@ Each entry of `axes`:
 | `queries` | list of strings | no, default `[]` | descriptive | Search queries associated with the axis, for people who look for sources by hand. |
 
 Every term and keyword must be a non-empty string.
+
+### Key dates
+
+Each entry of `dates` is one day, or several days in a row. Write a day as `YYYY-MM-DD`, without quotes.
+
+| Field | Type | Required | Effect | Description |
+|---|---|---|---|---|
+| `id` | slug | yes | behaviour | Unique within the pack. Calendar apps recognise the event by it: change the day or the label, keep the id, and subscribers see the event move instead of a second one. |
+| `date` | day | `date`, or `start` and `end` | display | The day, for a date that lasts one day. |
+| `start`, `end` | day | `date`, or `start` and `end` | display | The first and last day, both included, for a date that lasts several days. `end` may equal `start`, not come before it. |
+| `label` | `{ fr, en }` | yes | display | What happens, in a few words: `Spring seed swap`. |
+| `link` | string | no | display | Where to read more, `http` or `https`. |
+| `axis` | slug | no | display | One of the pack's axis ids; the calendar links the date to the pack page filtered by that axis. |
+
+Dates are days in France, with no time: the calendar page counts a date as upcoming until its last day is over in Paris, and the feed writes all-day events. Like the rest of the pack, they reach the site at the next collection, which copies the files into the database.
+
+```yaml
+dates:
+  - id: seed-swap-2027
+    date: 2027-03-13
+    label:
+      fr: Bourse aux graines de printemps
+      en: Spring seed swap
+    link: https://seeds.example.org/swap
+    axis: sowing
+  - id: garden-show-2027
+    start: 2027-06-04
+    end: 2027-06-06
+    label:
+      fr: Salon du jardin
+      en: Garden show
+```
+
+This extends the `home-gardening` pack of [the example below](#a-small-example): `sowing` is one of its axes.
+
+`packs:validate` reports a date written another way (`dates[0].date: must be a date written YYYY-MM-DD`), a day that does not exist (`is not a real date`), a date with both forms or neither, a `start` without an `end`, an `end` before the `start`, a duplicate id, and an axis the pack does not have (`dates[0].axis: unknown axis "design", must be one of the pack axes`).
 
 ## `sources.yml`
 
@@ -175,6 +212,7 @@ The collector copies the pack files into the database before every run, so the f
 | Rename a source `id` | The new id is a new source with no history; the old one is marked removed. Items stay attached to the old source. As both feeds return the same addresses, nothing is stored twice. |
 | Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page. Its items stay in the inbox. |
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |
+| Add, change or remove a key date | Shown on the calendar page and in the feed after the next run. Subscribed calendar apps update the event with the same `id` at their next refresh. |
 | Change `terms`, keywords or axes | Applies to the entries collected from then on. Stored items are not re-evaluated: a `new` item stays in the inbox with its axes, an axis that no longer exists is shown on old items under its id. A `filtered` item is promoted only if a feed returns it again and it now passes. |
 | Remove a pack folder | Collection for the pack stops. Nothing is deleted or marked removed: the pack, its sources and its items stay in the database and keep appearing in the inbox and on the sources page. Removing them takes a manual change in the database. |
 | Rename a pack `id` | This is a new pack. The old one stays as described above. |

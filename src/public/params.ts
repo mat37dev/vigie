@@ -76,6 +76,19 @@ export function publicMethodPath(locale: string, packId: string): string {
   return `/${locale}/packs/${encodeURIComponent(packId)}/method`;
 }
 
+/** Path of the public key dates page of a pack, for a locale. */
+export function publicCalendarPath(locale: string, packId: string): string {
+  return `/${locale}/packs/${encodeURIComponent(packId)}/calendar`;
+}
+
+/**
+ * Path of the iCalendar feed of a pack's key dates, with its labels in the locale. It ends in `.ics`, so the
+ * proxy leaves it alone, like the other files, and calendar apps recognise it.
+ */
+export function publicCalendarFeedPath(locale: string, packId: string): string {
+  return `/${locale}/packs/${encodeURIComponent(packId)}/calendar.ics`;
+}
+
 /** Path of the home page, for a locale. */
 export function publicHomePath(locale: string): string {
   return `/${locale}`;

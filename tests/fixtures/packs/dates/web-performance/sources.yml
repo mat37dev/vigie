@@ -1,0 +1,18 @@
+sources:
+  - id: web-dev
+    name: web.dev blog
+    url: https://web.dev/blog/feed.xml
+    type: rss
+    lang: en
+    category: official
+    method: pull
+    owner: mat37dev
+  - id: perf-weekly
+    name: Perf Weekly
+    url: http://example.org/perf/feed.xml
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: octo-cat
+    filter: all

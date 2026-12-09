@@ -10,7 +10,7 @@ import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
 import { axisKeywords, formatRate, groupPublicSources } from "@/public/method";
-import { parsePackId, publicMethodPath, publicPackPath } from "@/public/params";
+import { parsePackId, publicCalendarPath, publicMethodPath, publicPackPath } from "@/public/params";
 import { getPublicPack, listPublicSources, type PublicSource } from "@/public/queries";
 
 type Props = {
@@ -96,7 +96,10 @@ async function MethodContent({ params }: Props) {
         </Link>
       </p>
       <h1 className={pageTitle}>{t("title")}</h1>
-      <p className="mt-2 mb-10 max-w-lede text-[1.0625rem] leading-normal">{t("intro", { name })}</p>
+      <p className="mt-2 mb-0 max-w-lede text-[1.0625rem] leading-normal">{t("intro", { name })}</p>
+      <p className="mt-2 mb-10 text-[0.9375rem]">
+        <Link href={publicCalendarPath(locale, pack.id)}>{t("calendarLink")}</Link>
+      </p>
 
       <section aria-labelledby="method-question" className="mb-8 max-w-measure">
         <h2 id="method-question" className={sectionLabel}>
