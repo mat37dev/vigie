@@ -114,6 +114,18 @@ describe("packCalendarIcs", () => {
     expect(uids(feed("fr"))).toEqual(uids(feed("en")));
   });
 
+  it("leaves the port out of the ids", () => {
+    const text = packCalendarIcs({
+      pack: { id: "salesforce", config },
+      locale: "en",
+      origin: "http://localhost:3000",
+      name: "Salesforce",
+      stamp: new Date(),
+    });
+
+    expect(text).toContain("UID:salesforce-summit@localhost\r\n");
+  });
+
   it("lists the events the earliest first", () => {
     const starts = feed("en").match(/^DTSTART;VALUE=DATE:\d+/gm);
 

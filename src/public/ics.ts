@@ -22,7 +22,7 @@ export type IcsEvent = {
 
 export type IcsCalendar = {
   packId: string;
-  /** The host the site is served from, which makes the event ids unique across sites. */
+  /** The host name the site is served from, without a port, which makes the event ids unique across sites. */
   host: string;
   /** The calendar's name, as calendar apps show it. */
   name: string;

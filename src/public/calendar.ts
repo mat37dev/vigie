@@ -89,5 +89,5 @@ export function packCalendarIcs({ pack, locale, origin, name, stamp }: FeedInput
       url: entry.link ? new URL(entry.link).href : page,
       category: entry.axis ? axes.get(entry.axis) : undefined,
     }));
-  return buildIcs({ packId: pack.id, host: new URL(origin).host, name, stamp, events });
+  return buildIcs({ packId: pack.id, host: new URL(origin).hostname, name, stamp, events });
 }
