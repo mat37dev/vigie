@@ -98,7 +98,8 @@
     "emptyFilters": "No item matches these filters.",
     "methodLink": "How this watch is built: method and sources",
     "calendarLink": "Dates to follow: key dates and calendar",
-    "digestsLink": "What the watch keeps each week: the digests"
+    "digestsLink": "What the watch keeps each week: the digests",
+    "articlesLink": "To go further: the members' articles"
   },
   "PublicItem": {
     "back": "Back to {pack}",
@@ -113,7 +114,12 @@
     "notMet": "Not met",
     "impact": "Impact",
     "tags": "Tags",
-    "links": "Cross-check links"
+    "links": "Cross-check links",
+    "citedIn": "Cited in",
+    "citationKinds": {
+      "article": "Article",
+      "digest": "Digest"
+    }
   },
   "PublicMethod": {
     "metaTitle": "{name}: method and sources · Vigie",
@@ -160,6 +166,7 @@
     "inbox": "Inbox",
     "retained": "Retained",
     "digests": "Digests",
+    "articles": "Articles",
     "sources": "Source health",
     "signOut": "Sign out",
     "toReviewCount": "{count, plural, one {# sheet to review} other {# sheets to review}}"
@@ -547,24 +554,8 @@
     "langHint": "The language the digest is written in. The public page points it out when it differs from the page's.",
     "body": "Text",
     "bodyHint": "In Markdown: ## for a heading, - for a list, [text](https://…) for a link. No HTML; links start with http or https. {max, number} characters at most.",
-    "bodyCount": "{count, number} / {max, number} characters",
-    "write": "Write",
-    "preview": "Preview",
-    "previewLabel": "Preview of the text",
-    "previewEmpty": "Nothing to show yet.",
     "items": "Cited items",
     "itemsHint": "They are listed under the text on the public page. Change their order, or remove those you do not cite.",
-    "noItems": "No item cited.",
-    "moveUp": "Up",
-    "moveDown": "Down",
-    "remove": "Remove",
-    "restore": "Put back",
-    "moveUpItem": "Move up: {title}",
-    "moveDownItem": "Move down: {title}",
-    "removeItem": "Remove: {title}",
-    "restoreItem": "Put back: {title}",
-    "removed": "Removed",
-    "notRetained": "No longer kept: left out of the public page",
     "saveDraft": "Save the draft",
     "publish": "Publish",
     "saveCorrection": "Save the correction",
@@ -611,6 +602,129 @@
     },
     "allDigests": "All digests of {pack}",
     "digestDescription": "Digest of the {name} watch, week of {date}.",
+    "cited": "Cited items",
+    "citedCount": "{count, plural, one {# item} other {# items}}"
+  },
+  "MarkdownField": {
+    "write": "Write",
+    "preview": "Preview",
+    "previewLabel": "Preview of the text",
+    "previewEmpty": "Nothing to show yet.",
+    "count": "{count, number} / {max, number} characters"
+  },
+  "CitedItems": {
+    "noItems": "No item cited.",
+    "moveUp": "Up",
+    "moveDown": "Down",
+    "remove": "Remove",
+    "restore": "Put back",
+    "moveUpItem": "Move up: {title}",
+    "moveDownItem": "Move down: {title}",
+    "removeItem": "Remove: {title}",
+    "restoreItem": "Put back: {title}",
+    "removed": "Removed",
+    "notRetained": "No longer kept: left out of the public page",
+    "search": "Cite a kept item",
+    "searchHint": "Type words of its title. The items kept in this topic are offered, the last kept first, 8 at a time.",
+    "latest": "The last kept:",
+    "nothingToCite": "No other kept item to cite.",
+    "matches": "{count, plural, =0 {No kept item matches.} one {One match.} other {# matches.}}",
+    "cite": "Cite",
+    "citeItem": "Cite: {title}"
+  },
+  "Articles": {
+    "title": "Articles",
+    "intro": "An article goes deeper into a subject of the topic, in French or in English, and cites the items kept. A draft stays among members until it is published.",
+    "noPacks": "No pack has been synced yet.",
+    "packs": "Topics",
+    "newTitle": "New article",
+    "newHelp": "Give it a title and a language; the next page is where you write the text and choose the items it cites.",
+    "newTitleLabel": "Title",
+    "newLang": "Language of the article",
+    "create": "Start the article",
+    "listTitle": "All articles",
+    "empty": "No article for this topic yet.",
+    "states": {
+      "draft": "Draft",
+      "published": "Published"
+    },
+    "publishedOn": "Published on {date}",
+    "correctedOn": "Corrected on {date}",
+    "updatedOn": "Saved on {date}",
+    "itemCount": "{count, plural, =0 {No item cited} one {# item cited} other {# items cited}}",
+    "edit": "Edit",
+    "editArticle": "Edit: {title}",
+    "publicPage": "Public page",
+    "publicPageOf": "Public page: {title}"
+  },
+  "ArticleForm": {
+    "metaTitle": "Article",
+    "back": "Back to the articles",
+    "titleDraft": "Draft article",
+    "titlePublished": "Published article",
+    "draftNote": "Only members see a draft. Publish it to give it a public page.",
+    "publishedNote": "Published on {date}. Saving a change corrects it: the date of the correction shows on the public page.",
+    "viewPublic": "See the public page",
+    "title": "Title",
+    "slug": "Address",
+    "slugHint": "The end of the public address, {path}…: lower-case letters, digits and hyphens. Leave it empty to make it from the title.",
+    "slugLocked": "The public address stays the same once the article is published, so that links to it keep working:",
+    "lang": "Language",
+    "langHint": "The language the article is written in. The public page points it out when it differs from the page's.",
+    "body": "Text",
+    "bodyHint": "In Markdown: ## for a heading, - for a list, [text](https://…) for a link. No HTML; links start with http or https. {max, number} characters at most.",
+    "items": "Cited items",
+    "itemsHint": "They are listed under the text on the public page, in this order, and their own pages link back to the article.",
+    "saveDraft": "Save the draft",
+    "publish": "Publish",
+    "saveCorrection": "Save the correction",
+    "saving": "Saving…",
+    "saved": "Draft saved.",
+    "published": "Article published: it now has its public page.",
+    "corrected": "Correction saved and dated.",
+    "unchanged": "Nothing changed.",
+    "missing": "This article no longer exists.",
+    "failed": "The article could not be saved. Reload the page and try again.",
+    "errorSummary": "{count, plural, one {The article has an error} other {The article has # errors}}",
+    "errorPrefix": "Error:",
+    "errors": {
+      "title": {
+        "required": "Give the article a title.",
+        "too_long": "The title must be {max} characters at most."
+      },
+      "slug": {
+        "invalid": "Use lower-case letters, digits and single hyphens, such as agentforce-in-production.",
+        "too_long": "The address must be {max} characters at most.",
+        "taken": "Another article of this topic has this address."
+      },
+      "lang": {
+        "invalid": "Choose the language of the article."
+      },
+      "body": {
+        "required": "Write the text before publishing.",
+        "too_long": "The text must be {max, number} characters at most."
+      },
+      "items": {
+        "invalid": "An item can no longer be cited. Reload the page.",
+        "too_many": "Cite {max} items at most."
+      }
+    }
+  },
+  "PublicArticles": {
+    "metaTitle": "{name}: articles · Vigie",
+    "metaDescription": "The articles of the {name} watch: the members go deeper into what they kept.",
+    "back": "Back to {pack}",
+    "title": "Articles",
+    "intro": "To go further: the members go deeper into what they kept on {name}.",
+    "empty": "No article has been published yet.",
+    "publishedOn": "Published on {date}",
+    "correctedOn": "Corrected on {date}",
+    "lang": {
+      "fr": "Article in French",
+      "en": "Article in English"
+    },
+    "allArticles": "All articles of {pack}",
+    "articleDescription": "An article of the {name} watch.",
     "cited": "Cited items",
     "citedCount": "{count, plural, one {# item} other {# items}}"
   }

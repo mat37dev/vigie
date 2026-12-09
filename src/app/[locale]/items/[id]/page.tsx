@@ -2,10 +2,14 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
+import { publicArticlePath } from "@/articles/paths";
+import { listCitations } from "@/articles/queries";
+import { PublicCitations } from "@/components/public-citations";
 import { PublicHeader } from "@/components/public-header";
 import { PublicItemSheet } from "@/components/public-item-sheet";
 import { pageFrame } from "@/components/ui";
 import { getDb } from "@/db/client";
+import { publicDigestPath } from "@/digests/paths";
 import { formatDate, localized } from "@/inbox/format";
 import { parseItemId } from "@/inbox/params";
 import { CRITERIA } from "@/sheets/fields";
@@ -58,6 +62,9 @@ async function ItemContent({ params }: Props) {
   const t = await getTranslations({ locale, namespace: "PublicItem" });
   const pub = await getTranslations({ locale, namespace: "Public" });
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
+  const articleLangs = await getTranslations({ locale, namespace: "PublicArticles" });
+  const digestLangs = await getTranslations({ locale, namespace: "PublicDigests" });
+  const citations = await listCitations(getDb(), item.id);
   const packName = localized(item.pack.config.name, locale);
   const axis = item.pack.config.axes.find((candidate) => candidate.id === item.axis);
 
@@ -105,6 +112,27 @@ async function ItemContent({ params }: Props) {
           tags: t("tags"),
           links: t("links"),
         }}
+      />
+      <PublicCitations
+        heading={t("citedIn")}
+        citations={citations.map((citation) => ({
+          key: citation.kind === "article" ? `article-${citation.packId}-${citation.slug}` : `digest-${citation.packId}-${citation.week}-${citation.lang}`,
+          href:
+            citation.kind === "article"
+              ? publicArticlePath(locale, citation.packId, citation.slug)
+              : publicDigestPath(locale, citation.packId, citation.week, citation.lang),
+          title: citation.title,
+          lang: citation.lang,
+          kindLabel: t(`citationKinds.${citation.kind}`),
+          dateLabel: formatDate(citation.publishedAt, locale),
+          langBadge:
+            citation.lang === locale
+              ? undefined
+              : {
+                  code: citation.lang.toUpperCase(),
+                  label: (citation.kind === "article" ? articleLangs : digestLangs)(`lang.${citation.lang}`),
+                },
+        }))}
       />
     </main>
   );

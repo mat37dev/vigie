@@ -32,6 +32,7 @@ async function Shell({ locale, children }: { locale: string; children: React.Rea
             <NavCount count={toReview} label={t("toReviewCount", { count: toReview })} />
           </NavLink>
           <NavLink href={`/${locale}/app/digests`}>{t("digests")}</NavLink>
+          <NavLink href={`/${locale}/app/articles`}>{t("articles")}</NavLink>
           <NavLink href={`/${locale}/app/sources`}>{t("sources")}</NavLink>
         </nav>
         <form action={signOut} className="ml-auto flex items-center">

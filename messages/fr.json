@@ -98,7 +98,8 @@
     "emptyFilters": "Aucune info ne correspond à ces filtres.",
     "methodLink": "Comment cette veille est construite : méthode et sources",
     "calendarLink": "Les dates à suivre : dates clés et agenda",
-    "digestsLink": "Ce que la veille retient chaque semaine : les synthèses"
+    "digestsLink": "Ce que la veille retient chaque semaine : les synthèses",
+    "articlesLink": "Pour aller plus loin : les articles des membres"
   },
   "PublicItem": {
     "back": "Retour à {pack}",
@@ -113,7 +114,12 @@
     "notMet": "Non rempli",
     "impact": "Impact",
     "tags": "Tags",
-    "links": "Liens de recoupement"
+    "links": "Liens de recoupement",
+    "citedIn": "Citée dans",
+    "citationKinds": {
+      "article": "Article",
+      "digest": "Synthèse"
+    }
   },
   "PublicMethod": {
     "metaTitle": "{name} : méthode et sources · Vigie",
@@ -160,6 +166,7 @@
     "inbox": "Boîte à trier",
     "retained": "Retenues",
     "digests": "Synthèses",
+    "articles": "Articles",
     "sources": "État des sources",
     "signOut": "Se déconnecter",
     "toReviewCount": "{count, plural, one {# fiche à relire} other {# fiches à relire}}"
@@ -547,24 +554,8 @@
     "langHint": "La langue dans laquelle la synthèse est écrite. La page publique la signale quand elle diffère de celle de la page.",
     "body": "Texte",
     "bodyHint": "En Markdown : ## pour un intertitre, - pour une liste, [texte](https://…) pour un lien. Pas de HTML ; les liens commencent par http ou https. {max, number} caractères au plus.",
-    "bodyCount": "{count, number} / {max, number} caractères",
-    "write": "Écrire",
-    "preview": "Aperçu",
-    "previewLabel": "Aperçu du texte",
-    "previewEmpty": "Rien à afficher pour l'instant.",
     "items": "Infos citées",
     "itemsHint": "Elles sont listées sous le texte sur la page publique. Changez leur ordre ou retirez celles que vous ne citez pas.",
-    "noItems": "Aucune info citée.",
-    "moveUp": "Monter",
-    "moveDown": "Descendre",
-    "remove": "Retirer",
-    "restore": "Remettre",
-    "moveUpItem": "Monter : {title}",
-    "moveDownItem": "Descendre : {title}",
-    "removeItem": "Retirer : {title}",
-    "restoreItem": "Remettre : {title}",
-    "removed": "Retirée",
-    "notRetained": "N'est plus retenue : absente de la page publique",
     "saveDraft": "Enregistrer le brouillon",
     "publish": "Publier",
     "saveCorrection": "Enregistrer la correction",
@@ -611,6 +602,129 @@
     },
     "allDigests": "Toutes les synthèses de {pack}",
     "digestDescription": "Synthèse de la veille {name}, semaine du {date}.",
+    "cited": "Infos citées",
+    "citedCount": "{count, plural, one {# info} other {# infos}}"
+  },
+  "MarkdownField": {
+    "write": "Écrire",
+    "preview": "Aperçu",
+    "previewLabel": "Aperçu du texte",
+    "previewEmpty": "Rien à afficher pour l'instant.",
+    "count": "{count, number} / {max, number} caractères"
+  },
+  "CitedItems": {
+    "noItems": "Aucune info citée.",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "remove": "Retirer",
+    "restore": "Remettre",
+    "moveUpItem": "Monter : {title}",
+    "moveDownItem": "Descendre : {title}",
+    "removeItem": "Retirer : {title}",
+    "restoreItem": "Remettre : {title}",
+    "removed": "Retirée",
+    "notRetained": "N'est plus retenue : absente de la page publique",
+    "search": "Citer une info retenue",
+    "searchHint": "Tapez des mots de son titre. Les infos retenues de cette thématique sont proposées, la dernière gardée en premier, 8 à la fois.",
+    "latest": "Les dernières gardées :",
+    "nothingToCite": "Aucune autre info retenue à citer.",
+    "matches": "{count, plural, =0 {Aucune info retenue ne correspond.} one {Une info correspond.} other {# infos correspondent.}}",
+    "cite": "Citer",
+    "citeItem": "Citer : {title}"
+  },
+  "Articles": {
+    "title": "Articles",
+    "intro": "Un article approfondit un sujet de la thématique, en français ou en anglais, et cite les infos retenues. Un brouillon reste entre membres jusqu'à sa publication.",
+    "noPacks": "Aucun pack n'est encore synchronisé.",
+    "packs": "Thématiques",
+    "newTitle": "Nouvel article",
+    "newHelp": "Donnez-lui un titre et une langue ; vous écrivez le texte et choisissez les infos citées à la page suivante.",
+    "newTitleLabel": "Titre",
+    "newLang": "Langue de l'article",
+    "create": "Commencer l'article",
+    "listTitle": "Tous les articles",
+    "empty": "Aucun article pour cette thématique.",
+    "states": {
+      "draft": "Brouillon",
+      "published": "Publié"
+    },
+    "publishedOn": "Publié le {date}",
+    "correctedOn": "Corrigé le {date}",
+    "updatedOn": "Enregistré le {date}",
+    "itemCount": "{count, plural, =0 {Aucune info citée} one {# info citée} other {# infos citées}}",
+    "edit": "Modifier",
+    "editArticle": "Modifier : {title}",
+    "publicPage": "Page publique",
+    "publicPageOf": "Page publique : {title}"
+  },
+  "ArticleForm": {
+    "metaTitle": "Article",
+    "back": "Retour aux articles",
+    "titleDraft": "Brouillon d'article",
+    "titlePublished": "Article publié",
+    "draftNote": "Seuls les membres voient un brouillon. Publiez-le pour lui donner une page publique.",
+    "publishedNote": "Publié le {date}. Enregistrer une modification le corrige : la date de la correction s'affiche sur la page publique.",
+    "viewPublic": "Voir la page publique",
+    "title": "Titre",
+    "slug": "Adresse",
+    "slugHint": "La fin de l'adresse publique, {path}… : lettres minuscules, chiffres et tirets. Laissez vide pour la tirer du titre.",
+    "slugLocked": "L'adresse publique ne change plus une fois l'article publié, pour que les liens vers lui restent valables :",
+    "lang": "Langue",
+    "langHint": "La langue dans laquelle l'article est écrit. La page publique la signale quand elle diffère de celle de la page.",
+    "body": "Texte",
+    "bodyHint": "En Markdown : ## pour un intertitre, - pour une liste, [texte](https://…) pour un lien. Pas de HTML ; les liens commencent par http ou https. {max, number} caractères au plus.",
+    "items": "Infos citées",
+    "itemsHint": "Elles sont listées sous le texte sur la page publique, dans cet ordre, et leurs pages renvoient à l'article.",
+    "saveDraft": "Enregistrer le brouillon",
+    "publish": "Publier",
+    "saveCorrection": "Enregistrer la correction",
+    "saving": "Enregistrement…",
+    "saved": "Brouillon enregistré.",
+    "published": "Article publié : il a maintenant sa page publique.",
+    "corrected": "Correction enregistrée et datée.",
+    "unchanged": "Rien n'a changé.",
+    "missing": "Cet article n'existe plus.",
+    "failed": "L'article n'a pas pu être enregistré. Rechargez la page et réessayez.",
+    "errorSummary": "{count, plural, one {L'article contient une erreur} other {L'article contient # erreurs}}",
+    "errorPrefix": "Erreur :",
+    "errors": {
+      "title": {
+        "required": "Donnez un titre à l'article.",
+        "too_long": "Le titre doit faire {max} caractères au plus."
+      },
+      "slug": {
+        "invalid": "Utilisez des lettres minuscules, des chiffres et des tirets simples, par exemple agentforce-en-production.",
+        "too_long": "L'adresse doit faire {max} caractères au plus.",
+        "taken": "Un autre article de cette thématique a déjà cette adresse."
+      },
+      "lang": {
+        "invalid": "Choisissez la langue de l'article."
+      },
+      "body": {
+        "required": "Écrivez le texte avant de publier.",
+        "too_long": "Le texte doit faire {max, number} caractères au plus."
+      },
+      "items": {
+        "invalid": "Une info ne peut plus être citée. Rechargez la page.",
+        "too_many": "Citez {max} infos au plus."
+      }
+    }
+  },
+  "PublicArticles": {
+    "metaTitle": "{name} : articles · Vigie",
+    "metaDescription": "Les articles de la veille {name} : les membres approfondissent ce qu'ils ont gardé.",
+    "back": "Retour à {pack}",
+    "title": "Articles",
+    "intro": "Pour aller plus loin : les membres approfondissent ce qu'ils ont gardé sur {name}.",
+    "empty": "Aucun article n'est encore publié.",
+    "publishedOn": "Publié le {date}",
+    "correctedOn": "Corrigé le {date}",
+    "lang": {
+      "fr": "Article en français",
+      "en": "Article en anglais"
+    },
+    "allArticles": "Tous les articles de {pack}",
+    "articleDescription": "Un article de la veille {name}.",
     "cited": "Infos citées",
     "citedCount": "{count, plural, one {# info} other {# infos}}"
   }

@@ -3,17 +3,18 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
-import { DigestMarkdown } from "@/components/digest-markdown";
+import { MarkdownText } from "@/components/markdown-text";
 import { LangBadge } from "@/components/lang-badge";
+import { PublicCitedItems } from "@/components/public-cited-items";
 import { PublicHeader } from "@/components/public-header";
-import { pageFrame, pageTitle, sectionLabel } from "@/components/ui";
+import { pageFrame, pageTitle } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { parseDigestSlug, publicDigestPath, publicDigestsPath } from "@/digests/paths";
 import { getPublishedDigest } from "@/digests/queries";
 import { formatWeek } from "@/digests/week";
 import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
-import { parsePackId, publicItemPath, publicPackPath } from "@/public/params";
+import { parsePackId, publicPackPath } from "@/public/params";
 
 type Props = {
   params: Promise<{ locale: string; id: string; slug: string }>;
@@ -100,42 +101,17 @@ async function DigestContent({ params }: Props) {
           </p>
         </header>
 
-        <DigestMarkdown body={digest.body} />
+        <MarkdownText body={digest.body} />
 
-        {digest.items.length > 0 ? (
-          <section lang={locale} aria-labelledby="digest-cited" className="mt-10 border-t border-line pt-6">
-            <h2 id="digest-cited" className={sectionLabel}>
-              {t("cited")} <span className="font-sans text-sm text-muted tabular-nums">({t("citedCount", { count: digest.items.length })})</span>
-            </h2>
-            <ol className="m-0 list-none border-t border-line p-0">
-              {digest.items.map((item) => (
-                <li key={item.id} data-cited={item.id} className="border-b border-line py-3">
-                  <h3 className="m-0 font-sans text-base leading-[1.35] font-bold tracking-normal wrap-anywhere">
-                    <Link href={publicItemPath(locale, item.id)} className="text-inherit no-underline decoration-link decoration-2 hover:underline">
-                      {item.title}
-                    </Link>
-                  </h3>
-                  <p className="mt-1 mb-1 text-[0.8125rem]">
-                    <Link
-                      href={publicPackPath(locale, digest.pack.id, { axis: item.axis })}
-                      className="rounded bg-chip px-2 py-px text-ink no-underline hover:underline"
-                    >
-                      {axes.get(item.axis) ?? item.axis}
-                    </Link>
-                  </p>
-                  <div className="flex items-start gap-2">
-                    {item.summaryLang === locale ? null : (
-                      <LangBadge code={item.summaryLang.toUpperCase()} label={pub(`summaryLang.${item.summaryLang}`)} />
-                    )}
-                    <p lang={item.summaryLang} className="m-0 min-w-0 text-[0.9375rem] leading-normal whitespace-pre-line wrap-anywhere">
-                      {item.summary}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
-        ) : null}
+        <PublicCitedItems
+          locale={locale}
+          packId={digest.pack.id}
+          items={digest.items}
+          heading={t("cited")}
+          countLabel={t("citedCount", { count: digest.items.length })}
+          axisName={(axis) => axes.get(axis) ?? axis}
+          summaryLangLabel={(lang) => pub(`summaryLang.${lang}`)}
+        />
       </article>
     </main>
   );
