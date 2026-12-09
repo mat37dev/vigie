@@ -1,14 +1,14 @@
 import Markdown, { type Components } from "react-markdown";
 
 /*
- * The body of a digest, written in Markdown by the members and shown on a public page. It is rendered without
- * raw HTML (dropped, never parsed), with a short list of elements, and its links lead to http(s) addresses
- * only: anything else, such as `javascript:`, becomes plain text. Images are left out, so a digest cannot load
- * anything from elsewhere.
+ * The body of a digest or an article, written in Markdown by the members and shown on a public page. It is
+ * rendered without raw HTML (dropped, never parsed), with a short list of elements, and its links lead to
+ * http(s) addresses only: anything else, such as `javascript:`, becomes plain text. Images are left out, so a
+ * text cannot load anything from elsewhere.
  */
 
 /** The address of a link when it is absolute http or https, else an empty string, which renders no link. */
-export function digestLinkUrl(url: string): string {
+export function markdownLinkUrl(url: string): string {
   try {
     const parsed = new URL(url);
     return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : "";
@@ -48,15 +48,15 @@ const components: Components = {
     ),
 };
 
-export function DigestMarkdown({ body, lang }: { body: string; lang?: string }) {
+export function MarkdownText({ body, lang }: { body: string; lang?: string }) {
   return (
-    <div data-digest-body lang={lang} className="max-w-measure text-[1.0625rem] leading-relaxed wrap-anywhere">
+    <div data-markdown-body lang={lang} className="max-w-measure text-[1.0625rem] leading-relaxed wrap-anywhere">
       <Markdown
         skipHtml
         allowedElements={ALLOWED}
         unwrapDisallowed
         components={components}
-        urlTransform={(url, key) => (key === "href" ? digestLinkUrl(url) : "")}
+        urlTransform={(url, key) => (key === "href" ? markdownLinkUrl(url) : "")}
       >
         {body}
       </Markdown>

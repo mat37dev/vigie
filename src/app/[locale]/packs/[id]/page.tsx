@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
+import { publicArticlesPath } from "@/articles/paths";
 import { LastPageLink, Pagination } from "@/components/pagination";
 import { PublicHeader } from "@/components/public-header";
 import { PublicItemRow } from "@/components/public-item-row";
@@ -149,6 +150,9 @@ async function PackContent({ params, searchParams }: Props) {
           </li>
           <li>
             <Link href={publicDigestsPath(locale, pack.id)}>{t("digestsLink")}</Link>
+          </li>
+          <li>
+            <Link href={publicArticlesPath(locale, pack.id)}>{t("articlesLink")}</Link>
           </li>
         </ul>
       </div>

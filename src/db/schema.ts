@@ -14,6 +14,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { ARTICLE_BODY_MAX_LENGTH, ARTICLE_LANGS, ARTICLE_SLUG_MAX_LENGTH, ARTICLE_STATES } from "@/articles/fields";
 import { DIGEST_BODY_MAX_LENGTH, DIGEST_LANGS, DIGEST_STATES } from "@/digests/fields";
 import type { PackConfig, SourceConfig, SourceType } from "@/packs/schema";
 import { REVIEW_NOTE_MAX_LENGTH } from "@/reviews/fields";
@@ -242,6 +243,71 @@ export const digestItems = pgTable(
   (table) => [primaryKey({ columns: [table.digestId, table.itemId] }), index("digest_items_item_id_idx").on(table.itemId)],
 );
 
+const articleBodyLimit = sql.raw(String(ARTICLE_BODY_MAX_LENGTH));
+const articleSlugLimit = sql.raw(String(ARTICLE_SLUG_MAX_LENGTH));
+
+/**
+ * A long-form article of a pack, in one language: a Markdown text written by the members. Like a digest, a
+ * draft stays private; once published it has a public page, and a later edit is a correction, dated. Its slug,
+ * made from the title, names it in the public address and is unique within the pack.
+ */
+export const articles = pgTable(
+  "articles",
+  {
+    id: serial("id").primaryKey(),
+    packId: text("pack_id")
+      .notNull()
+      .references(() => packs.id),
+    /** Lower-case words joined by hyphens, like the pack ids. */
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    /** Markdown, rendered without raw HTML. */
+    body: text("body").notNull().default(""),
+    lang: text("lang", { enum: ARTICLE_LANGS }).notNull(),
+    state: text("state", { enum: ARTICLE_STATES }).notNull().default("draft"),
+    /** The member who started the article; kept when the account is deleted, as an unknown author. Never public. */
+    authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+    publishedAt: timestamptz("published_at"),
+    /** When a published article was last edited; null while it is as first published. */
+    correctedAt: timestamptz("corrected_at"),
+  },
+  (table) => [
+    unique("articles_pack_id_slug_unique").on(table.packId, table.slug),
+    index("articles_pack_id_state_idx").on(table.packId, table.state),
+    check("articles_lang_check", sql`${table.lang} in ('fr', 'en')`),
+    check("articles_state_check", sql`${table.state} in ('draft', 'published')`),
+    check("articles_body_length_check", sql`char_length(${table.body}) <= ${articleBodyLimit}`),
+    check(
+      "articles_slug_check",
+      sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(${table.slug}) <= ${articleSlugLimit}`,
+    ),
+    check(
+      "articles_published_at_check",
+      sql`(${table.state} = 'published') = (${table.publishedAt} is not null)`,
+    ),
+  ],
+);
+
+/** The retained items an article cites, in the order the members chose. */
+export const articleItems = pgTable(
+  "article_items",
+  {
+    articleId: integer("article_id")
+      .notNull()
+      .references(() => articles.id, { onDelete: "cascade" }),
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.articleId, table.itemId] }),
+    index("article_items_item_id_idx").on(table.itemId),
+  ],
+);
+
 export const sourceStats = pgTable(
   "source_stats",
   {
@@ -278,6 +344,8 @@ export type NewItemSheet = typeof itemSheets.$inferInsert;
 export type SheetReview = typeof sheetReviews.$inferSelect;
 export type Digest = typeof digests.$inferSelect;
 export type DigestItem = typeof digestItems.$inferSelect;
+export type Article = typeof articles.$inferSelect;
+export type ArticleItem = typeof articleItems.$inferSelect;
 export type SourceStat = typeof sourceStats.$inferSelect;
 export type NewSourceStat = typeof sourceStats.$inferInsert;
 export type CollectRun = typeof collectRuns.$inferSelect;

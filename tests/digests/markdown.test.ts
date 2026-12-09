@@ -1,12 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { DigestMarkdown, digestLinkUrl } from "@/components/digest-markdown";
+import { MarkdownText, markdownLinkUrl } from "@/components/markdown-text";
 import { parseDigestSlug, publicDigestPath, publicDigestsPath } from "@/digests/paths";
 
-const render = (body: string) => renderToStaticMarkup(createElement(DigestMarkdown, { body, lang: "en" }));
+const render = (body: string) => renderToStaticMarkup(createElement(MarkdownText, { body, lang: "en" }));
 
-describe("DigestMarkdown", () => {
+describe("MarkdownText", () => {
   it("renders headings, lists, emphasis and http(s) links, with rel noopener", () => {
     const html = render("## Platform\n\n- **New** [release notes](https://example.org/notes?a=1&b=2)\n- *second*");
 
@@ -57,13 +57,13 @@ describe("DigestMarkdown", () => {
   });
 });
 
-describe("digestLinkUrl", () => {
+describe("markdownLinkUrl", () => {
   it("keeps absolute http and https addresses only", () => {
-    expect(digestLinkUrl("https://example.org/a")).toBe("https://example.org/a");
-    expect(digestLinkUrl("http://example.org")).toBe("http://example.org/");
-    expect(digestLinkUrl("mailto:a@example.org")).toBe("");
-    expect(digestLinkUrl("javascript:alert(1)")).toBe("");
-    expect(digestLinkUrl("/fr/items/1")).toBe("");
+    expect(markdownLinkUrl("https://example.org/a")).toBe("https://example.org/a");
+    expect(markdownLinkUrl("http://example.org")).toBe("http://example.org/");
+    expect(markdownLinkUrl("mailto:a@example.org")).toBe("");
+    expect(markdownLinkUrl("javascript:alert(1)")).toBe("");
+    expect(markdownLinkUrl("/fr/items/1")).toBe("");
   });
 });
 
