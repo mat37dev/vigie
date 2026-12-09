@@ -1,356 +1,96 @@
+@import "tailwindcss";
+
+/*
+ * Vigie is the lookout post of a ship. The palette borrows from sea charts (cool paper, deep chart blue) and
+ * from signal flags: one yellow, used only to mark where you are and what to do next.
+ *
+ * The raw values switch with the colour scheme; the theme below maps them to utilities (bg-paper, text-ink...).
+ */
 :root {
-  --background: #fdfdfc;
-  --foreground: #1c1c1a;
-  --muted: #5c5c57;
-  --link: #0b5cad;
-  --border: #dcdcd6;
-  --error: #b42318;
+  --paper: #f3f6f6;
+  --surface: #ffffff;
+  --ink: #142a38;
+  --muted: #55666f;
+  --line: #d2dce0;
+  --line-strong: #93a5ae;
+  --chip: #e2eaed;
+  --hover: #e6eef0;
+  --link: #1c5e85;
+  --signal: #f3c324;
+  --signal-hover: #e2b117;
+  --on-signal: #142a38;
+  --focus: #1c5e85;
+  --error: #b3261e;
+  --ok: #2e7552;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #151513;
-    --foreground: #ecece8;
-    --muted: #a3a39c;
-    --link: #7db4ee;
-    --border: #34342f;
-    --error: #f97066;
+    --paper: #0f2130;
+    --surface: #152b3d;
+    --ink: #e4edf1;
+    --muted: #9db0ba;
+    --line: #2a4256;
+    --line-strong: #5d7688;
+    --chip: #1e3a50;
+    --hover: #1a3447;
+    --link: #8ec5e8;
+    --focus: #f3c324;
+    --error: #f2877c;
+    --ok: #6cc59a;
   }
 }
 
-* {
-  box-sizing: border-box;
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-chip: var(--chip);
+  --color-hover: var(--hover);
+  --color-link: var(--link);
+  --color-signal: var(--signal);
+  --color-signal-hover: var(--signal-hover);
+  --color-on-signal: var(--on-signal);
+  --color-focus: var(--focus);
+  --color-error: var(--error);
+  --color-ok: var(--ok);
+
+  /* The font files come from next/font (src/app/fonts.ts), which sets these variables on <html>. */
+  --font-sans: var(--font-atkinson), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-title: var(--font-big-shoulders), var(--font-atkinson), system-ui, sans-serif;
+  --font-mark: var(--font-big-shoulders-stencil), var(--font-big-shoulders), system-ui, sans-serif;
 }
 
-html {
-  color-scheme: light dark;
+@theme {
+  --container-page: 60rem;
+  --container-measure: 46rem;
+  --container-lede: 34rem;
 }
 
-body {
-  margin: 0;
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.6;
-}
+@layer base {
+  html {
+    color-scheme: light dark;
+    -webkit-text-size-adjust: 100%;
+  }
 
-a {
-  color: var(--link);
-}
+  body {
+    @apply bg-paper font-sans text-[1.0625rem] leading-[1.55] text-ink;
+  }
 
-.site {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
+  a {
+    @apply text-link underline-offset-[0.15em];
+  }
 
-.main {
-  flex: 1;
-  width: 100%;
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 4rem 1.5rem 2rem;
-}
+  h1,
+  h2,
+  h3 {
+    @apply font-title leading-[1.1] font-bold tracking-[0.005em];
+  }
 
-.main h1 {
-  margin: 0 0 1rem;
-  font-size: 2.25rem;
-  line-height: 1.2;
-}
-
-.footer {
-  padding: 1.5rem;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-.footer p {
-  margin: 0;
-}
-
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.field input {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  background: var(--background);
-  color: inherit;
-  font: inherit;
-}
-
-.form button {
-  align-self: flex-start;
-  padding: 0.5rem 1.25rem;
-  border: 1px solid var(--foreground);
-  border-radius: 0.375rem;
-  background: var(--foreground);
-  color: var(--background);
-  font: inherit;
-  cursor: pointer;
-}
-
-.form-error {
-  margin: 0;
-  color: var(--error);
-}
-
-.main-app {
-  max-width: 60rem;
-  padding-top: 1.5rem;
-}
-
-.main-app h1 {
-  font-size: 1.75rem;
-}
-
-.app-header {
-  border-bottom: 1px solid var(--border);
-}
-
-.app-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.25rem;
-  width: 100%;
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 0.75rem 1.5rem;
-}
-
-.app-signout {
-  margin-left: auto;
-}
-
-.link-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0 0 0.75rem;
-}
-
-.tabs a,
-.app-nav a,
-.link-button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-}
-
-.tabs a {
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.tabs a[aria-current] {
-  border-color: var(--foreground);
-  background: var(--foreground);
-  color: var(--background);
-}
-
-.tabs-small {
-  font-size: 0.875rem;
-}
-
-.item-actions button,
-.undo-bar button,
-.pagination a {
-  min-height: 2.75rem;
-  padding: 0.25rem 1rem;
-  border: 1px solid var(--foreground);
-  border-radius: 0.375rem;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-/* Keeps the footer clear of the fixed bar while it is shown. */
-.site:has(.undo-bar) {
-  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
-}
-
-.undo-bar {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 0.75rem 1.5rem calc(0.75rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--background);
-  box-shadow: 0 -2px 8px rgb(0 0 0 / 0.12);
-}
-
-.undo-text {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.count {
-  margin: 0 0 1rem;
-  color: var(--muted);
-}
-
-.items {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.item {
-  padding: 1rem 0;
-  border-top: 1px solid var(--border);
-}
-
-.item-title {
-  margin: 0 0 0.25rem;
-  font-size: 1.125rem;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.item-meta {
-  margin: 0 0 0.5rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.item-excerpt {
-  margin: 0 0 0.5rem;
-  overflow-wrap: anywhere;
-}
-
-.item-axes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  margin: 0 0 0.75rem;
-  padding: 0;
-  list-style: none;
-  font-size: 0.8125rem;
-}
-
-.item-axes li {
-  padding: 0 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-}
-
-.item-actions {
-  margin: 0;
-}
-
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-}
-
-.pagination a {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-
-.sources-pack h2 {
-  margin: 1.5rem 0 0.5rem;
-  font-size: 1.25rem;
-}
-
-.table-wrap {
-  overflow-x: auto;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9375rem;
-}
-
-.table th,
-.table td {
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-  vertical-align: top;
-}
-
-.table thead th {
-  color: var(--muted);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.table .num {
-  text-align: right;
-}
-
-.error-cell {
-  min-width: 12rem;
-  overflow-wrap: anywhere;
-}
-
-.error-details summary {
-  cursor: pointer;
-}
-
-.error-clamp {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  vertical-align: top;
-}
-
-.error-details p {
-  margin: 0.5rem 0 0;
-  white-space: pre-wrap;
-}
-
-.status-ok {
-  color: var(--muted);
-}
-
-.status-error {
-  color: var(--error);
+  :focus-visible {
+    @apply rounded-[2px] outline-3 outline-offset-2 outline-focus;
+  }
 }

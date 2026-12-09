@@ -33,6 +33,10 @@ When the database schema changes, generate the migration with `npm run db:genera
 
 Of a collected item, keep only the title, the link, the date, the source and the feed's short excerpt (500 characters at most). The excerpt is private and is not rendered on public pages. No secrets in the repository; `.env.example` lists the variables, with empty values.
 
+## Styles
+
+Styles use [Tailwind CSS](https://tailwindcss.com/) v4, as utility classes in the components. The design tokens (colours for light and dark, fonts, widths) live in `src/app/globals.css`; use them (`bg-paper`, `text-ink`, `bg-signal`, `max-w-page`...) rather than raw colour values. Class lists shared by several pages are in `src/components/ui.ts`. The fonts are self-hosted through `next/font` in `src/app/fonts.ts`.
+
 ## Translations
 
 Every string shown in the interface exists in `messages/fr.json` and `messages/en.json`. A test checks that both files have the same keys and no empty value.
