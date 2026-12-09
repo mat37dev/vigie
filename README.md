@@ -106,7 +106,7 @@ npm run user:create
 
 The password must be 12 to 128 characters long. The handle is the member's GitHub login, matched against the `owner` of the sources; it is stored in lower case and must be unique. Delete the password file afterwards. The login page is at `/fr/login` and `/en/login`.
 
-Sign-in attempts are limited to 5 per 300 seconds, counted per client address taken from the `X-Forwarded-For` header. That is reliable on a host that overwrites the header (Vercel does). Behind any other proxy, configure the trusted proxy settings of the authentication library before exposing the site. Set `BETTER_AUTH_URL` to the origin the site is served from.
+Sign-in attempts are limited to 5 per 300 seconds, counted per client address. By default the address is read from the `X-Forwarded-For` header and trusted only when it holds a single address, which is reliable on a host that overwrites the header (Vercel does). Behind any other proxy, set `TRUSTED_PROXIES` before exposing the site (see [Self-hosting settings](#self-hosting-settings)). Set `BETTER_AUTH_URL` to the origin the site is served from.
 
 ## The inbox
 
@@ -154,6 +154,15 @@ The site runs on any host that can run a Next.js application next to a Postgres 
 4. Create the first users with `npm run user:create` (see [Sign in](#sign-in)), with `DATABASE_URL` pointing at the production database.
 
 Never commit a connection string or a secret: they belong in the host's settings and in repository secrets. The scheduled collection (see [Running the collector](#running-the-collector)) writes to the same production database.
+
+### Self-hosting settings
+
+On Vercel nothing needs to be set. On your own server:
+
+- **Behind a reverse proxy** (nginx, Caddy, Traefik), set `TRUSTED_PROXIES` to the address of the proxy as the app sees it, such as `172.18.0.2`, or a narrow range such as `172.18.0.0/16` for a Docker network; separate several entries with commas. The client is then the last address of the `X-Forwarded-For` chain that is not a trusted proxy, so an address a client writes in the header itself is ignored. Use the exact address or subnet of the proxy, not a broad private range that also covers clients. The proxy must append the client address to `X-Forwarded-For` (Caddy and Traefik do; with nginx, `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`) and pass on the `Host` header. If your proxy puts the client address in a header of its own that it always overwrites, such as `X-Real-IP` or `CF-Connecting-IP`, set `IP_ADDRESS_HEADERS` to that name instead. A malformed entry makes authentication fail with an error that names it, rather than being ignored.
+- **Without a proxy**, the app trusts the `X-Forwarded-For` header the browser sends (Next.js fills it with the connection's address only when it is missing), so a client can change its address to get past the sign-in limit. Keep such an instance on a network you trust, or put a proxy in front of it.
+- **Plain HTTP**: session cookies are marked `Secure` only when `BETTER_AUTH_URL` starts with `https://`, so sign-in also works at `http://localhost:3000` or at a local network address such as `http://192.168.1.20:3000` (set `BETTER_AUTH_URL` to that address). Over plain HTTP, passwords and session cookies cross the network unencrypted: use it only on a network you trust, and serve the site over HTTPS anywhere else.
+- **Security headers**: every response carries a content security policy (scripts, styles, images, fonts and requests from the site only; inline scripts and styles are allowed because the prerendered pages hold inline scripts of Next.js that cannot get a per-request nonce; no plugins; no framing), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and a `Permissions-Policy` that turns off the camera, microphone, geolocation, payment and USB. When `BETTER_AUTH_URL` starts with `https://`, pages also send `Strict-Transport-Security` for one year. A proxy in front can add headers but should not replace these.
 
 ## Not affiliated
 

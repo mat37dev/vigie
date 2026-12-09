@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { type Db, getDb } from "@/db/client";
 import { safeLogger } from "./logger";
+import { readIpAddressOptions, usesSecureCookies } from "./network";
 import * as authSchema from "@/db/auth-schema";
 
 export const PASSWORD_MIN_LENGTH = 12;
@@ -59,7 +60,7 @@ function buildAuth(options: CreateAuthOptions) {
         "/sign-in/email": { window: SIGN_IN_WINDOW_SECONDS, max: SIGN_IN_MAX_ATTEMPTS },
       },
     },
-    advanced: { useSecureCookies: process.env.NODE_ENV === "production" },
+    advanced: { useSecureCookies: usesSecureCookies(), ipAddress: readIpAddressOptions() },
     logger: options.logger ?? safeLogger,
     telemetry: { enabled: false },
     plugins: [nextCookies()],
@@ -68,7 +69,10 @@ function buildAuth(options: CreateAuthOptions) {
 
 export type Auth = ReturnType<typeof buildAuth>;
 
-/** Builds an auth instance. Throws when `BETTER_AUTH_SECRET` is missing or too short. */
+/**
+ * Builds an auth instance. Throws when `BETTER_AUTH_SECRET` is missing or too short, or when `BETTER_AUTH_URL`,
+ * `IP_ADDRESS_HEADERS` or `TRUSTED_PROXIES` is malformed.
+ */
 export function createAuth(options: CreateAuthOptions = {}): Auth {
   return buildAuth(options);
 }
