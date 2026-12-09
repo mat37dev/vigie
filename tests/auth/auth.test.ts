@@ -165,6 +165,72 @@ describe("auth", () => {
     expect(logs).toEqual(Array(5).fill("warn: Invalid password"));
   });
 
+  it("behind trusted proxies, the limit counts the address the last proxy saw, not the spoofable start", async () => {
+    vi.stubEnv("TRUSTED_PROXIES", "10.0.0.2");
+    await createMember();
+    const auth = createAuth({ db });
+    const fromProxy = (chain: string) => {
+      const request = signIn("not the right password");
+      request.headers.set("x-forwarded-for", chain);
+      return request;
+    };
+
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 6; attempt++) {
+      // A client rotating the address it writes itself stays one client.
+      statuses.push((await auth.handler(fromProxy(`198.51.100.${attempt}, 203.0.113.7`))).status);
+    }
+    const otherClient = await auth.handler(fromProxy("203.0.113.8"));
+
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
+    expect(otherClient.status).toBe(401);
+  });
+
+  it("the client address can come from another header", async () => {
+    vi.stubEnv("IP_ADDRESS_HEADERS", "x-real-ip");
+    await createMember();
+    const auth = createAuth({ db });
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const request = signIn("not the right password");
+      // X-Forwarded-For is no longer read: changing it does not help.
+      request.headers.set("x-forwarded-for", `198.51.100.${attempt}`);
+      request.headers.set("x-real-ip", "203.0.113.7");
+      statuses.push((await auth.handler(request)).status);
+    }
+
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 429]);
+  });
+
+  it("session cookies follow the scheme of BETTER_AUTH_URL", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    await createMember();
+
+    const overHttp = await createAuth({ db }).handler(signIn(MEMBER.password));
+    expect(overHttp.headers.getSetCookie().join("\n")).not.toMatch(/Secure/i);
+
+    const httpsOrigin = "https://vigie.example.org";
+    vi.stubEnv("BETTER_AUTH_URL", httpsOrigin);
+    const request = new Request(`${httpsOrigin}/api/auth/sign-in/email`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: httpsOrigin, "x-forwarded-for": "203.0.113.7" },
+      body: JSON.stringify({ email: MEMBER.email, password: MEMBER.password }),
+    });
+    const overHttps = await createAuth({ db }).handler(request);
+    const cookies = overHttps.headers.getSetCookie();
+    expect(cookies.length).toBeGreaterThan(0);
+    for (const cookie of cookies) {
+      expect(cookie).toMatch(/^__Secure-/);
+      expect(cookie).toMatch(/; Secure/i);
+    }
+  });
+
+  it("createAuth throws on a malformed trusted proxy", () => {
+    vi.stubEnv("TRUSTED_PROXIES", "proxy.local");
+
+    expect(() => createAuth({ db })).toThrow(/TRUSTED_PROXIES/);
+  });
+
   it("createAuth throws when the secret is shorter than 32 characters", () => {
     vi.stubEnv("BETTER_AUTH_SECRET", "too-short");
 

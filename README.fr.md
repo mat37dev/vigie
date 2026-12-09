@@ -110,7 +110,7 @@ npm run user:create
 
 Le mot de passe fait de 12 à 128 caractères. L'identifiant est celui du membre sur GitHub, comparé au champ `owner` des sources ; il est stocké en minuscules et doit être unique. Supprimer ensuite le fichier du mot de passe. La page de connexion est sur `/fr/login` et `/en/login`.
 
-Les tentatives de connexion sont limitées à 5 par 300 secondes, comptées par adresse client lue dans l'en-tête `X-Forwarded-For`. C'est fiable chez un hébergeur qui réécrit cet en-tête (Vercel le fait). Derrière un autre proxy, configurer les proxys de confiance de la bibliothèque d'authentification avant d'exposer le site. Définir `BETTER_AUTH_URL` avec l'origine à laquelle le site est servi.
+Les tentatives de connexion sont limitées à 5 par 300 secondes, comptées par adresse client. Par défaut, l'adresse est lue dans l'en-tête `X-Forwarded-For`, et n'est retenue que s'il n'en contient qu'une : c'est fiable chez un hébergeur qui réécrit cet en-tête (Vercel le fait). Derrière un autre proxy, définir `TRUSTED_PROXIES` avant d'exposer le site (voir [Réglages pour héberger soi-même](#réglages-pour-héberger-soi-même)). Définir `BETTER_AUTH_URL` avec l'origine à laquelle le site est servi.
 
 ## La boîte à trier
 
@@ -158,6 +158,15 @@ Le site tourne chez tout hébergeur capable de faire fonctionner une application
 4. Créer les premiers utilisateurs avec `npm run user:create` (voir [Se connecter](#se-connecter)), `DATABASE_URL` pointant vers la base de production.
 
 Ne jamais enregistrer une adresse de connexion ou un secret dans le dépôt : ils vont dans les réglages de l'hébergeur et dans les secrets du dépôt. La collecte planifiée (voir [Lancer la collecte](#lancer-la-collecte)) écrit dans la même base de production.
+
+### Réglages pour héberger soi-même
+
+Sur Vercel, il n'y a rien à définir. Sur votre propre serveur :
+
+- **Derrière un proxy inverse** (nginx, Caddy, Traefik), définir `TRUSTED_PROXIES` avec l'adresse du proxy telle que l'application la voit, par exemple `172.18.0.2`, ou une plage étroite comme `172.18.0.0/16` pour un réseau Docker ; séparer plusieurs entrées par des virgules. Le client est alors la dernière adresse de la chaîne `X-Forwarded-For` qui n'est pas un proxy de confiance : une adresse qu'un client écrit lui-même dans l'en-tête est ignorée. Indiquer l'adresse ou le sous-réseau exact du proxy, pas une large plage privée qui couvre aussi des clients. Le proxy doit ajouter l'adresse du client à `X-Forwarded-For` (Caddy et Traefik le font ; avec nginx, `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`) et transmettre l'en-tête `Host`. Si votre proxy place l'adresse du client dans un en-tête à lui qu'il réécrit toujours, comme `X-Real-IP` ou `CF-Connecting-IP`, définir plutôt `IP_ADDRESS_HEADERS` avec ce nom. Une entrée mal formée fait échouer l'authentification avec une erreur qui la nomme, au lieu d'être ignorée.
+- **Sans proxy**, l'application fait confiance à l'en-tête `X-Forwarded-For` envoyé par le navigateur (Next.js n'y met l'adresse de la connexion que s'il manque) : un client peut donc changer d'adresse pour contourner la limite de connexion. Gardez une telle instance sur un réseau de confiance, ou placez un proxy devant.
+- **HTTP simple** : les cookies de session ne sont marqués `Secure` que si `BETTER_AUTH_URL` commence par `https://`, si bien que la connexion fonctionne aussi sur `http://localhost:3000` ou sur une adresse du réseau local comme `http://192.168.1.20:3000` (définir `BETTER_AUTH_URL` avec cette adresse). En HTTP simple, les mots de passe et les cookies de session circulent en clair : ne l'utilisez que sur un réseau de confiance, et servez le site en HTTPS partout ailleurs.
+- **En-têtes de sécurité** : chaque réponse porte une politique de sécurité du contenu (scripts, styles, images, polices et requêtes du site seulement ; scripts et styles en ligne permis, car les pages pré-rendues contiennent des scripts en ligne de Next.js qui ne peuvent pas recevoir de nonce par requête ; aucun plugin ; aucun cadre), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` et une `Permissions-Policy` qui coupe caméra, micro, géolocalisation, paiement et USB. Quand `BETTER_AUTH_URL` commence par `https://`, les pages envoient aussi `Strict-Transport-Security` pour un an. Un proxy placé devant peut ajouter des en-têtes, mais ne doit pas remplacer ceux-ci.
 
 ## Non affilié
 
