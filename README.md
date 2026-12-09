@@ -25,6 +25,10 @@ define -> sources -> collect -> qualify -> publish -> readjust
 
 Early development. Phase 1: collection.
 
+## Packs
+
+A watch is described by a pack: a folder of two YAML files under `packs/`. [packs/README.md](packs/README.md) explains every field, how terms match, what the collector reads and how to check a pack before opening a pull request, with a small example.
+
 ## Run it locally
 
 You need Node.js 22 or later.

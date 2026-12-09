@@ -25,6 +25,10 @@ définir -> sources -> collecter -> qualifier -> publier -> réajuster
 
 Développement initial. Phase 1 : la collecte.
 
+## Packs
+
+Une veille est décrite par un pack : un dossier de deux fichiers YAML sous `packs/`. [packs/README.md](packs/README.md) (en anglais) détaille chaque champ, la façon dont les termes sont comparés, ce que lit la collecte et comment vérifier un pack avant d'ouvrir une pull request, avec un petit exemple.
+
 ## Lancer en local
 
 Il faut Node.js 22 ou plus récent.
