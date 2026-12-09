@@ -49,6 +49,7 @@ Vérifications :
 npm run lint
 npm run typecheck
 npm test
+npm run packs:validate
 npm run build
 ```
 
@@ -93,7 +94,7 @@ export PASSWORD_FILE=~/vigie-password.txt
 npm run user:create
 ```
 
-Ces variables peuvent aussi aller dans `.env`. Dans PowerShell :
+Ces variables peuvent aussi aller dans `.env`, avec le chemin complet du fichier du mot de passe (`~` n'y est pas développé). Dans PowerShell :
 
 ```
 $env:USER_EMAIL = "vous@example.com"

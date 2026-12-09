@@ -64,7 +64,7 @@ The file has a single key, `sources`, holding a list (which may be empty). Sourc
 | `lang` | `fr` or `en` | yes | descriptive | Language of the source. It is stored on its items and `packs:check` counts the French sources that answered; it does not change how entries are filtered. |
 | `category` | see below | yes | descriptive | Kind of source. `packs:check` counts the distinct categories among the sources that answered. |
 | `method` | `push` or `pull` | yes | descriptive | How the source reaches you. It does not change how the feed is fetched. |
-| `owner` | string | yes | behaviour | GitHub login of the member who looks after the source. See [Owners](#owners). |
+| `owner` | string | yes | behaviour | GitHub login of the member who looks after the source: letters, digits and single hyphens, 1 to 39 characters. See [Owners](#owners). |
 | `filter` | `terms` or `all` | no, default `terms` | behaviour | `terms` stores an entry as `new` only if it matches the pack `terms`; `all` stores every entry as `new`. |
 
 Categories: `press`, `experts`, `video-podcast`, `events`, `communities`, `official`, `search`.
@@ -139,10 +139,13 @@ npm run packs:validate
 npm run packs:check -- home-gardening
 ```
 
-`packs:validate` reads every pack, needs neither network nor database, and prints `<n> packs, <m> sources` on success. On failure it prints the file and the problem and exits with code 1, for example:
+`packs:validate` reads every pack, needs neither network nor database, and prints `<n> packs, <m> sources` on success. On failure it prints the file and the problem and exits with code 1. It stops at the first invalid file, so fix and run again. Two examples:
 
 ```
 home-gardening/sources.yml: sources[1].category: Invalid option: expected one of "press"|"experts"|...
+```
+
+```
 home-gardening/pack.yml: colour: unknown field
 ```
 
@@ -157,7 +160,7 @@ garden-news  ok           20  2026-12-08  3/20
 2 sources: 2 ok, 0 French ok; categories among ok sources: 2 (experts, press)
 ```
 
-- `entries` is how many usable entries the feed gave, 50 at most; `newest` is the date of the most recent one.
+- `entries` is how many usable entries the feed gave, 50 at most; `newest` is the date of the most recent one, or `-` when no entry has a date.
 - `passing` is `passing/entries`: how many of them would be stored as `new` with the source's own `filter`. A `terms` source with `0/50` means the terms do not fit that feed: fix the terms, or use `filter: all` if the feed is wholly on topic. A source with `all` always shows `n/n`.
 - A failed source shows `error: <reason>` instead of `ok`, for example `HTTP 503`, `timeout after 15000 ms`, `not a feed` or `network error: ...`. The command still exits with code 0; it exits with code 1 only when a pack file is invalid or the pack id is unknown.
 - The last line counts the sources that answered, how many of them are French, and which categories they cover.
@@ -168,7 +171,7 @@ The collector copies the pack files into the database before every run, so the f
 
 | Change | What happens |
 |---|---|
-| Edit the `name`, `url`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored keep what they had. |
+| Edit the `name`, `url`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with. |
 | Rename a source `id` | The new id is a new source with no history; the old one is marked removed. Items stay attached to the old source. As both feeds return the same addresses, nothing is stored twice. |
 | Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page. Its items stay in the inbox. |
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |
@@ -249,7 +252,7 @@ What the collector does with four entries:
 | "Mulch your beds this winter" | `new`, axis `soil` | `filtered`: `mulch` labels the axis but is not a term |
 | "Weekend market roundup" | `new`, no axis | `filtered` |
 
-The two filtered entries are not lost. If `semis` were added to `terms`, the French article would pass the next time a feed returns it.
+The filtered entries are not lost. If `semis` were added to `terms`, the French article would pass the next time a feed returns it.
 
 ## Adding a pack
 
