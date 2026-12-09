@@ -1,16 +1,34 @@
+import type { Metadata } from "next";
 import { useLocale, useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { LatestItemRow } from "@/components/latest-item-row";
 import { button, buttonPrimary, pageFrame } from "@/components/ui";
 import { getDb } from "@/db/client";
-import { localized } from "@/inbox/format";
-import { listPacks } from "@/inbox/queries";
-import { publicPackPath } from "@/public/params";
+import { formatDate, localized } from "@/inbox/format";
+import { CRITERIA } from "@/sheets/fields";
+import { publicMetadata } from "@/public/metadata";
+import { publicHomePath, publicItemPath, publicMethodPath, publicPackPath } from "@/public/params";
+import { listLatestPublicItems, listPublicPacks } from "@/public/queries";
 
 // The six steps of the watch cycle, in order. The last one leads back to the first.
 const STEPS = ["define", "sources", "collect", "qualify", "publish", "readjust"] as const;
+
+type Props = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "Home" });
+  return publicMetadata({
+    locale,
+    pathFor: publicHomePath,
+    title: t("metaTitle"),
+    description: t("description"),
+    type: "website",
+  });
+}
 
 export default function HomePage() {
   const t = useTranslations("Home");
@@ -46,7 +64,17 @@ export default function HomePage() {
         </h2>
         <p className="mt-2 mb-5 max-w-lede text-muted">{t("packsIntro")}</p>
         <Suspense fallback={null}>
-          <PackLinks locale={locale} />
+          <PackList locale={locale} />
+        </Suspense>
+      </section>
+
+      <section aria-labelledby="latest-title" className="mb-16">
+        <h2 id="latest-title" className="m-0 text-[2rem]">
+          {t("latestTitle")}
+        </h2>
+        <p className="mt-2 mb-3 max-w-lede text-muted">{t("latestIntro")}</p>
+        <Suspense fallback={null}>
+          <LatestItems locale={locale} />
         </Suspense>
       </section>
 
@@ -90,28 +118,78 @@ export default function HomePage() {
 }
 
 /**
- * A link to the public page of each pack. The packs live in the database, which is read at request time:
- * the rest of the home page stays static.
+ * Each pack with its question, how many of its items were kept, and the ways into it. The packs live in the
+ * database, which is read at request time: the rest of the home page stays static.
  */
-async function PackLinks({ locale }: { locale: string }) {
+async function PackList({ locale }: { locale: string }) {
   await connection();
-  const packs = await listPacks(getDb());
+  const packs = await listPublicPacks(getDb());
   const t = await getTranslations({ locale, namespace: "Home" });
   if (packs.length === 0) {
     return <p className="m-0">{t("noPacks")}</p>;
   }
 
   return (
-    <ul className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-5 p-0 max-[52rem]:grid-cols-1">
+    <ul className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-8 p-0 max-[52rem]:grid-cols-1">
       {packs.map((pack) => (
-        <li key={pack.id} className="border-t-2 border-ink pt-3">
-          <h3 className="mt-0 mb-1 text-[1.5rem]">
+        <li key={pack.id} data-pack={pack.id} className="flex flex-col border-t-2 border-ink pt-3">
+          <h3 className="mt-0 mb-1 text-[1.75rem]">
             <Link href={publicPackPath(locale, pack.id)}>{localized(pack.config.name, locale)}</Link>
           </h3>
-          <p className="m-0 max-w-measure text-[0.9375rem] leading-[1.45] text-muted">
+          <p className="mt-0 mb-3 max-w-measure text-[0.9375rem] leading-[1.45] text-muted">
             {localized(pack.config.description, locale)}
           </p>
+          <p data-count className="mt-auto mb-1 text-[0.9375rem] font-bold tabular-nums">
+            {t("packCount", { count: pack.retained })}
+          </p>
+          <p className="m-0 flex flex-wrap gap-x-5 gap-y-1 text-[0.9375rem]">
+            <Link href={publicPackPath(locale, pack.id)} className="inline-flex min-h-8 items-center">
+              {t("packItems")}
+            </Link>
+            <Link href={publicMethodPath(locale, pack.id)} className="inline-flex min-h-8 items-center">
+              {t("packMethod")}
+            </Link>
+          </p>
         </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The latest items kept in every pack, or what will come there while nothing is kept yet. */
+async function LatestItems({ locale }: { locale: string }) {
+  await connection();
+  const items = await listLatestPublicItems(getDb());
+  const t = await getTranslations({ locale, namespace: "Home" });
+  const pub = await getTranslations({ locale, namespace: "Public" });
+  const item = await getTranslations({ locale, namespace: "PublicItem" });
+  if (items.length === 0) {
+    return (
+      <div data-latest-empty className="max-w-measure rounded-lg border-[1.5px] border-dashed border-line-strong px-5 py-4">
+        <p className="m-0 font-bold">{t("latestEmpty")}</p>
+        <p className="mt-1 mb-0 text-[0.9375rem] text-muted">{t("latestEmptyText")}</p>
+      </div>
+    );
+  }
+
+  return (
+    <ul className="m-0 list-none p-0">
+      {items.map((latest) => (
+        <LatestItemRow
+          key={latest.id}
+          title={latest.title}
+          href={publicItemPath(locale, latest.id)}
+          pack={{ name: localized(latest.pack.config.name, locale), href: publicPackPath(locale, latest.pack.id) }}
+          keptLabel={latest.decidedAt ? item("kept", { date: formatDate(latest.decidedAt, locale) }) : undefined}
+          scoreLabel={pub("score", { score: latest.score, total: CRITERIA.length })}
+          summary={latest.summary}
+          summaryLang={latest.summaryLang}
+          langBadge={
+            latest.summaryLang === locale
+              ? undefined
+              : { code: latest.summaryLang.toUpperCase(), label: pub(`summaryLang.${latest.summaryLang}`) }
+          }
+        />
       ))}
     </ul>
   );

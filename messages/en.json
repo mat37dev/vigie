@@ -34,8 +34,16 @@
       }
     },
     "packsTitle": "Topics",
-    "packsIntro": "What the members kept and qualified, readable by everyone.",
-    "noPacks": "No topic has been published yet."
+    "packsIntro": "Each topic answers a question. Its page lists what the members kept; its method shows the sources it reads.",
+    "noPacks": "No topic has been published yet.",
+    "metaTitle": "Vigie · an open-source tech watch",
+    "packCount": "{count, plural, =0 {No item kept yet} one {# item kept} other {# items kept}}",
+    "packItems": "See the items",
+    "packMethod": "Method and sources",
+    "latestTitle": "Latest kept",
+    "latestIntro": "The last items the members kept and qualified, every topic together.",
+    "latestEmpty": "Nothing has been kept yet.",
+    "latestEmptyText": "The members are sorting the first collected items. What they keep, with its summary and its score, will show here and on the page of its topic."
   },
   "Header": {
     "home": "Vigie, home page"

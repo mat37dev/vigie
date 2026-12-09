@@ -238,3 +238,70 @@ export async function listPublicSources(db: Db, packId: string): Promise<PublicS
     return { ...row, manual: type === "manual", retained, sorted: retained + discarded };
   });
 }
+
+/** A pack as the home page shows it: what it watches and how many of its items are public. */
+export type PublicPackSummary = PublicPack & { retained: number };
+
+/** Every pack, in a stable order, with the number of its retained items that have a sheet (those its page lists). */
+export async function listPublicPacks(db: Db): Promise<PublicPackSummary[]> {
+  return db
+    .select({
+      id: packs.id,
+      config: packs.config,
+      // Counted on the sheet, so that a retained item without one, which no page lists, is left out.
+      retained: sql<number>`count(${itemSheets.itemId})::int`,
+    })
+    .from(packs)
+    // Left joins, so that a pack with nothing kept yet is listed with 0.
+    .leftJoin(items, and(eq(items.packId, packs.id), eq(items.state, "retained")))
+    .leftJoin(itemSheets, eq(itemSheets.itemId, items.id))
+    .groupBy(packs.id)
+    .orderBy(asc(packs.id));
+}
+
+/** A retained item as the home page shows it, among the latest kept of every pack. */
+export type LatestPublicItem = {
+  id: number;
+  title: string;
+  pack: PublicPack;
+  decidedAt: Date | null;
+  summary: string;
+  summaryLang: SheetLang;
+  score: number;
+};
+
+export const LATEST_ITEMS = 6;
+
+/** The latest retained items of every pack together, the decision most recently made first. */
+export async function listLatestPublicItems(db: Db, limit: number = LATEST_ITEMS): Promise<LatestPublicItem[]> {
+  const rows = await db
+    .select({
+      id: items.id,
+      title: items.title,
+      packId: packs.id,
+      packConfig: packs.config,
+      decidedAt: items.decidedAt,
+      summary: itemSheets.summary,
+      summaryLang: itemSheets.summaryLang,
+      authorIdentity: itemSheets.authorIdentity,
+      intention: itemSheets.intention,
+      freshness: itemSheets.freshness,
+      evidence: itemSheets.evidence,
+      crossChecked: itemSheets.crossChecked,
+      relevance: itemSheets.relevance,
+    })
+    .from(items)
+    .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
+    .innerJoin(packs, eq(items.packId, packs.id))
+    .where(eq(items.state, "retained"))
+    .orderBy(sql`${items.decidedAt} desc nulls last`, desc(items.id))
+    .limit(limit);
+
+  return rows.map(
+    ({ packId, packConfig, authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...row }) => ({
+      ...row,
+      pack: { id: packId, config: packConfig },
+      score: sheetScore({ authorIdentity, intention, freshness, evidence, crossChecked, relevance }),
+    }),
+  );
+}

@@ -75,3 +75,8 @@ export function publicItemPath(locale: string, itemId: number): string {
 export function publicMethodPath(locale: string, packId: string): string {
   return `/${locale}/packs/${encodeURIComponent(packId)}/method`;
 }
+
+/** Path of the home page, for a locale. */
+export function publicHomePath(locale: string): string {
+  return `/${locale}`;
+}
