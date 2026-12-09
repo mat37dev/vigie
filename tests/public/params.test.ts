@@ -3,6 +3,7 @@ import {
   hasPublicFilters,
   parsePackId,
   parsePublicFilters,
+  publicItemPath,
   publicPackPath,
   publicPackQuery,
 } from "@/public/params";
@@ -57,5 +58,11 @@ describe("publicPackPath", () => {
     expect(publicPackPath("en", "salesforce", { page: 3, period: "30d", lang: "en", tag: "lwc", axis: "security" })).toBe(
       "/en/packs/salesforce?axis=security&tag=lwc&lang=en&period=30d&page=3",
     );
+  });
+});
+
+describe("publicItemPath", () => {
+  it("is the item id under the locale", () => {
+    expect(publicItemPath("fr", 42)).toBe("/fr/items/42");
   });
 });

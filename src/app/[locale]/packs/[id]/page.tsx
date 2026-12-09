@@ -9,7 +9,7 @@ import { PublicItemRow } from "@/components/public-item-row";
 import { button, pageFrame, pageTitle, textInput, toggleDivider, toggleGroup, toggleLink } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
-import { firstValue, parsePage, safeHttpUrl } from "@/inbox/params";
+import { firstValue, parsePage } from "@/inbox/params";
 import { periodStart, RETAINED_PERIODS, SOURCE_LANGS } from "@/retained/params";
 import { listRetainedTags } from "@/retained/queries";
 import { CRITERIA } from "@/sheets/fields";
@@ -18,6 +18,7 @@ import {
   hasPublicFilters,
   parsePackId,
   parsePublicFilters,
+  publicItemPath,
   publicPackPath,
   type PublicFilters,
   type PublicPackView,
@@ -243,12 +244,11 @@ async function PackContent({ params, searchParams }: Props) {
           {items.length > 0 ? (
             <ul className="m-0 list-none p-0">
               {items.map((item) => {
-                const href = safeHttpUrl(item.url);
                 return (
                   <PublicItemRow
                     key={item.id}
                     title={item.title}
-                    link={href ? { href, newTabLabel: pub("newTab") } : null}
+                    link={{ href: publicItemPath(locale, item.id) }}
                     sourceName={item.sourceName}
                     dateLabel={formatDate(item.publishedAt ?? item.collectedAt, locale)}
                     summary={item.summary}
