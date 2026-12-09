@@ -193,6 +193,8 @@
     "markUnread": "Mark as unread",
     "markReadItem": "Mark as read: {title}",
     "markUnreadItem": "Mark as unread: {title}",
+    "markShownRead": "Mark these as read",
+    "markedShownRead": "{count, plural, one {# item marked as read} other {# items marked as read}}",
     "allRead": "You have read everything in this view.",
     "showAll": "Show all items",
     "keep": "Keep",

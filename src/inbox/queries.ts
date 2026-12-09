@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, exists, gte, isNull, not, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNull, not, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { itemReads, items, packs, sources, type SourceStatus } from "@/db/schema";
+import { itemReads, items, packs, readBatches, sources, type SourceStatus } from "@/db/schema";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
 
 export const INBOX_PAGE_SIZE = 50;
@@ -185,9 +185,9 @@ export function undoWindowStart(): Date {
 export async function lastDiscard(
   db: Db,
   opts: { packId: string; userId: string; since: Date },
-): Promise<{ id: number; title: string } | null> {
+): Promise<{ id: number; title: string; at: Date } | null> {
   const [row] = await db
-    .select({ id: items.id, title: items.title })
+    .select({ id: items.id, title: items.title, at: sql<Date>`${items.decidedAt}`.mapWith(items.decidedAt) })
     .from(items)
     .where(
       and(
@@ -198,6 +198,85 @@ export async function lastDiscard(
       ),
     )
     .orderBy(desc(items.decidedAt), desc(items.id))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Who marks a page read, and which view of the inbox the page belongs to. */
+export type ReadBatchView = { packId: string; userId: string; ownerHandle?: string };
+
+/**
+ * Marks read, for one member, the items of a page of their inbox, then records the ones that were unread as
+ * the member's batch for the pack, replacing the previous one, so it can be undone. Only the given items that
+ * belong to the view are touched: the pack, still to triage, and the member's sources when the view is "my
+ * sources". Returns the ids newly marked; none when they all were read already, and then no batch is written.
+ */
+export async function markShownRead(db: Db, itemIds: readonly number[], view: ReadBatchView): Promise<number[]> {
+  if (itemIds.length === 0) {
+    return [];
+  }
+  return db.transaction(async (tx) => {
+    const added = await tx
+      .insert(itemReads)
+      .select(
+        tx
+          .select({ itemId: items.id, userId: sql<string>`${view.userId}`.as("user_id"), readAt: sql<Date>`now()`.as("read_at") })
+          .from(items)
+          .innerJoin(sources, eq(items.sourceId, sources.id))
+          .where(
+            and(
+              inArray(items.id, [...itemIds]),
+              eq(items.packId, view.packId),
+              eq(items.state, "new"),
+              view.ownerHandle === undefined ? undefined : sql`lower(${sources.owner}) = lower(${view.ownerHandle})`,
+            ),
+          ),
+      )
+      .onConflictDoNothing()
+      .returning({ itemId: itemReads.itemId });
+    const marked = added.map((row) => row.itemId).sort((a, b) => a - b);
+    if (marked.length > 0) {
+      await tx.delete(readBatches).where(and(eq(readBatches.userId, view.userId), eq(readBatches.packId, view.packId)));
+      await tx.insert(readBatches).values({ userId: view.userId, packId: view.packId, itemIds: marked });
+    }
+    return marked;
+  });
+}
+
+/**
+ * Undoes a batch of the member: the items it lists become unread again for them, and the batch is gone. False
+ * when the batch does not exist or belongs to someone else; nobody else's status is ever touched.
+ */
+export async function undoReadBatch(db: Db, batchId: number, userId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [batch] = await tx
+      .delete(readBatches)
+      .where(and(eq(readBatches.id, batchId), eq(readBatches.userId, userId)))
+      .returning({ itemIds: readBatches.itemIds });
+    if (!batch) {
+      return false;
+    }
+    if (batch.itemIds.length > 0) {
+      await tx.delete(itemReads).where(and(eq(itemReads.userId, userId), inArray(itemReads.itemId, batch.itemIds)));
+    }
+    return true;
+  });
+}
+
+/** The member's batch for the pack made since `since`, with how many items it marked read. */
+export async function lastReadBatch(
+  db: Db,
+  opts: { packId: string; userId: string; since: Date },
+): Promise<{ id: number; count: number; at: Date } | null> {
+  const [row] = await db
+    .select({
+      id: readBatches.id,
+      count: sql<number>`cardinality(${readBatches.itemIds})::int`,
+      at: readBatches.createdAt,
+    })
+    .from(readBatches)
+    .where(and(eq(readBatches.packId, opts.packId), eq(readBatches.userId, opts.userId), gte(readBatches.createdAt, opts.since)))
+    .orderBy(desc(readBatches.createdAt), desc(readBatches.id))
     .limit(1);
   return row ?? null;
 }

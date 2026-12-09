@@ -193,6 +193,8 @@
     "markUnread": "Marquer comme non lu",
     "markReadItem": "Marquer comme lu : {title}",
     "markUnreadItem": "Marquer comme non lu : {title}",
+    "markShownRead": "Tout marquer comme lu",
+    "markedShownRead": "{count, plural, one {# info marquée comme lue} other {# infos marquées comme lues}}",
     "allRead": "Vous avez tout lu dans cette vue.",
     "showAll": "Afficher toutes les infos",
     "keep": "Garder",

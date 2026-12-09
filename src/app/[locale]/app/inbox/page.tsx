@@ -21,6 +21,7 @@ import { firstValue, inboxPath, parseMine, parsePage, parseUnread, pickPack } fr
 import {
   INBOX_PAGE_SIZE,
   lastDiscard,
+  lastReadBatch,
   listInbox,
   listOwnedPackIds,
   listPacks,
@@ -28,7 +29,7 @@ import {
 } from "@/inbox/queries";
 import { addPath, parseAddedNotice } from "@/manual/paths";
 import { sheetPath } from "@/sheets/paths";
-import { discard, markRead, markUnread, restore } from "./actions";
+import { discard, markRead, markShownRead, markUnread, restore, undoMarkShownRead } from "./actions";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -71,7 +72,8 @@ export default async function InboxPage({ params, searchParams }: Props) {
     );
   }
 
-  const [{ items, total, unread }, undoable] = await Promise.all([
+  const since = undoWindowStart();
+  const [{ items, total, unread }, discarded, readBatch] = await Promise.all([
     listInbox(db, {
       packId: pack.id,
       ownerHandle: mine ? user.handle : undefined,
@@ -79,8 +81,17 @@ export default async function InboxPage({ params, searchParams }: Props) {
       readerId: user.id,
       unreadOnly,
     }),
-    lastDiscard(db, { packId: pack.id, userId: user.id, since: undoWindowStart() }),
+    lastDiscard(db, { packId: pack.id, userId: user.id, since }),
+    lastReadBatch(db, { packId: pack.id, userId: user.id, since }),
   ]);
+  // One undo bar at a time: the latest of the last discard and the last "Mark these as read".
+  const undoable =
+    readBatch && (!discarded || readBatch.at >= discarded.at)
+      ? ({ kind: "read", ...readBatch } as const)
+      : discarded
+        ? ({ kind: "discard", ...discarded } as const)
+        : null;
+  const anyUnreadShown = items.some((item) => !item.read);
   // The pages follow what is shown: every item to triage, or only the unread ones.
   const shown = unreadOnly ? unread : total;
   const lastPage = Math.max(1, Math.ceil(shown / INBOX_PAGE_SIZE));
@@ -155,6 +166,20 @@ export default async function InboxPage({ params, searchParams }: Props) {
             {t("unreadOnly")}
           </Link>
         </nav>
+        {anyUnreadShown ? (
+          // Sends the ids of the items on this page: the action never reaches past what the member sees.
+          <form action={markShownRead} className="m-0 sm:ml-auto">
+            <input type="hidden" name="locale" value={locale} />
+            <input type="hidden" name="pack" value={pack.id} />
+            {mine ? <input type="hidden" name="mine" value="1" /> : null}
+            {items.map((item) => (
+              <input key={item.id} type="hidden" name="item" value={item.id} />
+            ))}
+            <button type="submit" className={button}>
+              {t("markShownRead")}
+            </button>
+          </form>
+        ) : null}
       </div>
 
       {items.length > 0 ? (
@@ -221,14 +246,20 @@ export default async function InboxPage({ params, searchParams }: Props) {
 
       {undoable ? (
         <form
-          action={restore}
+          action={undoable.kind === "read" ? undoMarkShownRead : restore}
           data-undo-bar
           className="fixed inset-x-0 bottom-0 mx-auto flex max-w-page items-center gap-4 bg-ink px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-paper max-sm:px-4"
         >
           <input type="hidden" name="locale" value={locale} />
-          <input type="hidden" name="item" value={undoable.id} />
+          {undoable.kind === "read" ? (
+            <input type="hidden" name="batch" value={undoable.id} />
+          ) : (
+            <input type="hidden" name="item" value={undoable.id} />
+          )}
           <p role="status" className="m-0 min-w-0 flex-1 truncate">
-            {t("discarded", { title: undoable.title })}
+            {undoable.kind === "read"
+              ? t("markedShownRead", { count: undoable.count })
+              : t("discarded", { title: undoable.title })}
           </p>
           <button type="submit" className={buttonPrimary}>
             {t("undo")}

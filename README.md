@@ -110,7 +110,7 @@ Sign-in attempts are limited to 5 per 300 seconds, counted per client address ta
 
 ## The inbox
 
-Once signed in, each member sorts the items of a pack in the inbox: open an item from its title, then discard it or leave it for later (a discard can be undone for ten minutes). Each member has their own read status: an item becomes read when you open it from its title, and a button marks it read or unread by hand. Unread items carry a yellow dot, the count says how many are left, and the "Unread" filter shows only those. "My sources" keeps only the sources you own.
+Once signed in, each member sorts the items of a pack in the inbox: open an item from its title, then discard it or leave it for later (a discard can be undone for ten minutes). Each member has their own read status: an item becomes read when you open it from its title, and a button marks it read or unread by hand. Unread items carry a yellow dot, the count says how many are left, and the "Unread" filter shows only those. "Mark these as read" marks the items of the page you are looking at read, for you only, and can be undone for ten minutes. "My sources" keeps only the sources you own.
 
 For a source without a feed (a LinkedIn post, a search result), "Add a link" puts an item in the inbox by hand: the link, its title (which a button can read from the page), where you found it, its language, the pack and optionally the axis. An address already stored in the pack is reported rather than added twice; the item is shown with the source name you typed and counted under the pack's "Added by hand" source on the source health page.
 
