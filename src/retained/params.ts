@@ -13,6 +13,10 @@ export type RetainedPeriod = (typeof RETAINED_PERIODS)[number];
 const PERIOD_DAYS: Record<RetainedPeriod, number> = { "7d": 7, "30d": 30 };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The review filter: `todo` keeps the sheets other members asked the signed-in member to review. */
+export const REVIEW_FILTERS = ["todo"] as const;
+export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
+
 /** The filters of the Retained page. A missing key means no filter on it. */
 export type RetainedFilters = {
   /** One of the pack's axis ids. */
@@ -23,6 +27,7 @@ export type RetainedFilters = {
   /** Handle of the member who wrote the sheet, in lower case. */
   author?: string;
   period?: RetainedPeriod;
+  review?: ReviewFilter;
 };
 
 export type RetainedView = RetainedFilters & { pack?: string; page?: number };
@@ -59,6 +64,11 @@ export function parsePeriod(value: unknown): RetainedPeriod | undefined {
   return RETAINED_PERIODS.find((period) => period === value);
 }
 
+/** A value of the review filter, or undefined. */
+export function parseReviewFilter(value: unknown): ReviewFilter | undefined {
+  return REVIEW_FILTERS.find((filter) => filter === value);
+}
+
 /** The filters of a query string. Unknown, empty or malformed values are left out, as if not given. */
 export function parseRetainedFilters(
   query: Record<string, string | string[] | undefined>,
@@ -70,13 +80,14 @@ export function parseRetainedFilters(
     lang: parseLang(firstValue(query.lang)),
     author: parseAuthor(firstValue(query.author), choices.authors),
     period: parsePeriod(firstValue(query.period)),
+    review: parseReviewFilter(firstValue(query.review)),
   };
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined)) as RetainedFilters;
 }
 
 /** Whether any filter is set. */
 export function hasFilters(filters: RetainedFilters): boolean {
-  return Boolean(filters.axis || filters.tag || filters.lang || filters.author || filters.period);
+  return Boolean(filters.axis || filters.tag || filters.lang || filters.author || filters.period || filters.review);
 }
 
 /** The earliest decision date the period keeps, counted back from `now`; undefined without a period. */
@@ -97,6 +108,7 @@ export function retainedPath(locale: string, view: RetainedView = {}): string {
     ["lang", view.lang],
     ["author", view.author],
     ["period", view.period],
+    ["review", view.review],
     ["page", view.page && view.page > 1 ? String(view.page) : undefined],
   ];
   for (const [key, value] of entries) {

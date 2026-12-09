@@ -116,6 +116,7 @@ describe("listRetained", () => {
       axis: "components",
       tags: ["lwc", "release"],
       authorName: "Member alice",
+      review: null,
     });
   });
 

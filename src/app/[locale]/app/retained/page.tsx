@@ -25,6 +25,7 @@ import {
   parseRetainedFilters,
   periodStart,
   RETAINED_PERIODS,
+  REVIEW_FILTERS,
   type RetainedFilters,
   type RetainedView,
   receivedQuery,
@@ -101,6 +102,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
     lang: filters.lang,
     authorHandle: filters.author,
     since: periodStart(filters.period, new Date()),
+    toReviewBy: filters.review === "todo" ? user.id : undefined,
   });
   const lastPage = Math.max(1, Math.ceil(total / RETAINED_PAGE_SIZE));
   const view: RetainedView = { pack: pack.id, ...filters };
@@ -123,6 +125,17 @@ export default async function RetainedPage({ params, searchParams }: Props) {
     active.push({ key: "author", name: t("author"), value: memberNames.get(filters.author) ?? filters.author });
   }
   if (filters.period) active.push({ key: "period", name: t("period"), value: periodNames[filters.period] });
+  if (filters.review) active.push({ key: "review", name: t("review"), value: t("toReview") });
+
+  /** The badge of a row whose sheet waits for a review. */
+  const reviewLabel = (review: (typeof items)[number]["review"]) =>
+    review === null
+      ? undefined
+      : review.requestedBy === user.id
+        ? t("reviewRequestedByYou")
+        : review.requesterName === null
+          ? t("reviewRequestedUnknown")
+          : t("reviewRequestedBy", { name: review.requesterName });
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
@@ -192,6 +205,23 @@ export default async function RetainedPage({ params, searchParams }: Props) {
                   ))}
                 </nav>
               </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span id="filter-review" className="text-sm font-bold">
+                  {t("review")}
+                </span>
+                <nav className={toggleGroup} aria-labelledby="filter-review">
+                  {[undefined, ...REVIEW_FILTERS].map((review, index) => (
+                    <Link
+                      key={review ?? "all"}
+                      href={retainedPath(locale, { ...view, review })}
+                      aria-current={filters.review === review ? "true" : undefined}
+                      className={index === 0 ? toggleLink : `${toggleLink} ${toggleDivider}`}
+                    >
+                      {review ? t("toReview") : t("anyReview")}
+                    </Link>
+                  ))}
+                </nav>
+              </div>
             </div>
 
             <form method="get" action={`/${locale}/app/retained`} className="mb-3 flex flex-wrap items-end gap-3">
@@ -231,6 +261,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
                 </select>
               </label>
               {filters.period ? <input type="hidden" name="period" value={filters.period} /> : null}
+              {filters.review ? <input type="hidden" name="review" value={filters.review} /> : null}
               <button type="submit" className={button}>
                 {t("apply")}
               </button>
@@ -283,6 +314,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
                         ? t("keptUnknown", { date: formatDate(item.decidedAt, locale) })
                         : t("keptBy", { name: item.authorName, date: formatDate(item.decidedAt, locale) })
                   }
+                  reviewLabel={reviewLabel(item.review)}
                   newTabLabel={t("newTab")}
                 >
                   <div className="flex flex-col items-end gap-1 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:gap-x-4">
@@ -313,7 +345,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
             <LastPageLink locale={locale} href={retainedPath(locale, { ...view, page: lastPage })} />
           ) : (
             <p>
-              {t("emptyFilters")} <Link href={retainedPath(locale, { pack: pack.id })}>{t("clearFilters")}</Link>
+              {filters.review && active.length === 1 ? t("emptyToReview") : t("emptyFilters")} <Link href={retainedPath(locale, { pack: pack.id })}>{t("clearFilters")}</Link>
             </p>
           )}
 

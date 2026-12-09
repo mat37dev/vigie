@@ -82,3 +82,14 @@ describe("RetainedRow", () => {
     expect(render({}, "Edit the sheet")).toContain("Edit the sheet");
   });
 });
+
+describe("RetainedRow review badge", () => {
+  it("shows who asked for a review while the request is open", () => {
+    const markup = render({ reviewLabel: "Review requested by Bruno" });
+    expect(markup).toMatch(/data-review[^>]*>Review requested by Bruno</);
+  });
+
+  it("shows no badge without an open request", () => {
+    expect(render()).not.toContain("data-review");
+  });
+});

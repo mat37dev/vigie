@@ -1,8 +1,11 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
+import { NavCount } from "@/components/nav-count";
 import { NavLink } from "@/components/nav-link";
 import { SiteHeader } from "@/components/site-header";
+import { getDb } from "@/db/client";
+import { countToReview } from "@/reviews/queries";
 import { signOut } from "./actions";
 
 type Props = {
@@ -13,8 +16,10 @@ type Props = {
 // Every page below needs a session. The check reads the request's cookies, so it is request-time work and
 // sits behind a Suspense boundary: nothing private is part of the static shell.
 async function Shell({ locale, children }: { locale: string; children: React.ReactNode }) {
-  await requireUser(locale);
+  const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: "App" });
+  // One count per page, for the sheets other members asked this member to review.
+  const toReview = await countToReview(getDb(), user.id);
   const header = await getTranslations({ locale, namespace: "Header" });
 
   return (
@@ -22,7 +27,10 @@ async function Shell({ locale, children }: { locale: string; children: React.Rea
       <SiteHeader locale={locale} homeLabel={header("home")}>
         <nav className="flex flex-wrap gap-x-6" aria-label={t("navigation")}>
           <NavLink href={`/${locale}/app/inbox`}>{t("inbox")}</NavLink>
-          <NavLink href={`/${locale}/app/retained`}>{t("retained")}</NavLink>
+          <NavLink href={`/${locale}/app/retained`}>
+            {t("retained")}
+            <NavCount count={toReview} label={t("toReviewCount", { count: toReview })} />
+          </NavLink>
           <NavLink href={`/${locale}/app/sources`}>{t("sources")}</NavLink>
         </nav>
         <form action={signOut} className="ml-auto flex items-center">

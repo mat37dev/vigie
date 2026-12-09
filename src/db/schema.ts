@@ -12,8 +12,10 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { PackConfig, SourceConfig, SourceType } from "@/packs/schema";
+import { REVIEW_NOTE_MAX_LENGTH } from "@/reviews/fields";
 import { user } from "./auth-schema";
 
 export const ITEM_STATES = ["new", "filtered", "discarded", "retained"] as const;
@@ -149,6 +151,38 @@ export const itemSheets = pgTable(
   ],
 );
 
+// A check constraint cannot take a bound parameter: the limit is written into the SQL.
+const noteLimit = sql.raw(String(REVIEW_NOTE_MAX_LENGTH));
+
+/**
+ * A member asking another to review the sheet of a retained item, and the answer. A row stays once answered,
+ * so the sheet keeps its history. A request is open while `answered_at` is null; an item has at most one open
+ * request, which the partial unique index guarantees even when two members ask at the same time. A withdrawn
+ * request is deleted: it was never answered, so it has no history to keep.
+ */
+export const sheetReviews = pgTable(
+  "sheet_reviews",
+  {
+    id: serial("id").primaryKey(),
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    /** Null once the account is deleted; the request stays, by an unknown member. */
+    requestedBy: text("requested_by").references(() => user.id, { onDelete: "set null" }),
+    requestNote: text("request_note").notNull().default(""),
+    requestedAt: timestamptz("requested_at").notNull().defaultNow(),
+    answeredBy: text("answered_by").references(() => user.id, { onDelete: "set null" }),
+    answerNote: text("answer_note").notNull().default(""),
+    answeredAt: timestamptz("answered_at"),
+  },
+  (table) => [
+    uniqueIndex("sheet_reviews_open_item_unique").on(table.itemId).where(sql`${table.answeredAt} is null`),
+    index("sheet_reviews_item_id_idx").on(table.itemId),
+    check("sheet_reviews_request_note_length_check", sql`char_length(${table.requestNote}) <= ${noteLimit}`),
+    check("sheet_reviews_answer_note_length_check", sql`char_length(${table.answerNote}) <= ${noteLimit}`),
+  ],
+);
+
 export const sourceStats = pgTable(
   "source_stats",
   {
@@ -182,6 +216,7 @@ export type NewItem = typeof items.$inferInsert;
 export type ItemRead = typeof itemReads.$inferSelect;
 export type ItemSheet = typeof itemSheets.$inferSelect;
 export type NewItemSheet = typeof itemSheets.$inferInsert;
+export type SheetReview = typeof sheetReviews.$inferSelect;
 export type SourceStat = typeof sourceStats.$inferSelect;
 export type NewSourceStat = typeof sourceStats.$inferInsert;
 export type CollectRun = typeof collectRuns.$inferSelect;

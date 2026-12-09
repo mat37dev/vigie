@@ -52,7 +52,8 @@
     "inbox": "Boîte à trier",
     "retained": "Retenues",
     "sources": "État des sources",
-    "signOut": "Se déconnecter"
+    "signOut": "Se déconnecter",
+    "toReviewCount": "{count, plural, one {# fiche à relire} other {# fiches à relire}}"
   },
   "Inbox": {
     "title": "Boîte à trier",
@@ -123,7 +124,14 @@
     "edit": "Modifier la fiche",
     "editItem": "Modifier la fiche : {title}",
     "returnToInbox": "Remettre dans la boîte à trier",
-    "returnToInboxItem": "Remettre dans la boîte à trier : {title}"
+    "returnToInboxItem": "Remettre dans la boîte à trier : {title}",
+    "review": "Relecture",
+    "anyReview": "Toutes",
+    "toReview": "À relire",
+    "reviewRequestedBy": "Relecture demandée par {name}",
+    "reviewRequestedByYou": "Relecture demandée par vous",
+    "reviewRequestedUnknown": "Relecture demandée par un compte supprimé",
+    "emptyToReview": "Aucune fiche de cette thématique n'attend votre relecture."
   },
   "Pagination": {
     "label": "Pagination",
@@ -246,6 +254,42 @@
         "unsafe": "Utilisez une adresse qui commence par http:// ou https://."
       }
     }
+  },
+  "Review": {
+    "title": "Relecture",
+    "intro": "Besoin d'un second avis ? Demandez aux autres membres de relire cette fiche. C'est facultatif.",
+    "optional": "(facultatif)",
+    "requestNote": "Note pour la relecture",
+    "answerNote": "Votre réponse",
+    "noteHint": "{max} caractères au plus.",
+    "submitRequest": "Demander une relecture",
+    "submitAnswer": "Marquer la relecture faite",
+    "withdraw": "Retirer la demande",
+    "sending": "Envoi…",
+    "requestedOn": "Relecture demandée le {date}",
+    "requestedBy": "{name} a demandé une relecture le {date}",
+    "requestedByUnknown": "Un compte supprimé a demandé une relecture le {date}",
+    "yourNote": "Votre note",
+    "theirNote": "Sa note",
+    "noNote": "Aucune note.",
+    "waiting": "Un autre membre y répondra. D'ici là, vous pouvez la retirer.",
+    "history": "Historique",
+    "historyRequested": "Demandée par {name} le {date}",
+    "historyRequestedUnknown": "Demandée le {date}, par un compte supprimé",
+    "historyAnswered": "Relue par {name} le {date}",
+    "historyAnsweredUnknown": "Relue le {date}, par un compte supprimé",
+    "errorPrefix": "Erreur :",
+    "tooLong": "La note est trop longue : {max} caractères au plus.",
+    "unchanged": {
+      "request": "Cette fiche a déjà une demande de relecture, ou l'info n'est plus gardée. Rechargez la page.",
+      "answer": "Cette demande n'est plus ouverte : elle a peut-être été traitée ou retirée entre-temps. Rechargez la page.",
+      "withdraw": "Cette demande n'est plus ouverte : elle a peut-être été traitée entre-temps. Rechargez la page."
+    },
+    "notAllowed": {
+      "answer": "Vous avez demandé cette relecture : un autre membre doit y répondre.",
+      "withdraw": "Seul le membre qui a demandé cette relecture peut la retirer."
+    },
+    "failed": "La relecture n'a pas pu être enregistrée. Rechargez la page et réessayez."
   },
   "Sources": {
     "title": "État des sources",
