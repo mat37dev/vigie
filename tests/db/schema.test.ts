@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { items, packs, sources, type NewItem } from "@/db/schema";
 import type { PackConfig } from "@/packs/schema";
-import { createTestDb } from "../helpers/db";
+import { closeTestDb, createMigratedDb, createTestDb } from "../helpers/db";
 
 function packConfig(id: string): PackConfig {
   return {
@@ -63,11 +63,22 @@ describe("database schema", () => {
     db = await createTestDb();
   });
 
+  afterEach(async () => {
+    await closeTestDb(db);
+  });
+
   it("migrations apply on an empty database", async () => {
-    // Both drivers return `{ rows }`; the shared `Db` type leaves the result untyped.
-    const result = (await db.execute(
-      sql`select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
-    )) as { rows: { table_name: string }[] };
+    // Built from scratch, not cloned: this is the test that runs the migration files themselves.
+    const empty = await createMigratedDb();
+    let result: { rows: { table_name: string }[] };
+    try {
+      // Both drivers return `{ rows }`; the shared `Db` type leaves the result untyped.
+      result = (await empty.execute(
+        sql`select table_name from information_schema.tables where table_schema = 'public' order by table_name`,
+      )) as typeof result;
+    } finally {
+      await closeTestDb(empty);
+    }
     const names = result.rows.map((row) => row.table_name);
     expect(names).toEqual(
       expect.arrayContaining(["collect_runs", "items", "packs", "source_stats", "sources"]),

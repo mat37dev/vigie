@@ -104,6 +104,56 @@ describe("loadPacks", () => {
     expect(error.message).toContain("terms");
   });
 
+  it("rejects an unknown field of pack.yml and names the field and the file", async () => {
+    const error = await rejection("unknown-field");
+
+    expect(error.file).toBe("web-performance/pack.yml");
+    expect(error.message).toBe("colour: unknown field");
+  });
+
+  it("rejects an unknown field of a source and names the field, the position and the file", async () => {
+    const error = await rejection("unknown-source-field");
+
+    expect(error.file).toBe("web-performance/sources.yml");
+    expect(error.message).toBe("sources[0].priority: unknown field");
+  });
+
+  it("applies the defaults of the optional fields", async () => {
+    const [pack] = await loadPacks(fixture("minimal"));
+
+    expect(pack.config.tags).toEqual([]);
+    expect(pack.config.axes[0].queries).toEqual([]);
+    expect(pack.sources[0].filter).toBe("terms");
+  });
+
+  it("rejects an invalid YAML file and names it", async () => {
+    const error = await rejection("invalid-yaml");
+
+    expect(error.file).toBe("web-performance/pack.yml");
+    expect(error.message).toMatch(/^invalid YAML: /);
+  });
+
+  it("rejects an invalid sources.yml and names it", async () => {
+    const error = await rejection("invalid-yaml-sources");
+
+    expect(error.file).toBe("web-performance/sources.yml");
+    expect(error.message).toMatch(/^invalid YAML: /);
+  });
+
+  it("rejects a pack folder without sources.yml", async () => {
+    const error = await rejection("missing-sources-yml");
+
+    expect(error.file).toBe("web-performance/sources.yml");
+    expect(error.message).toBe("file is missing");
+  });
+
+  it("rejects an empty pack.yml", async () => {
+    const error = await rejection("empty-file");
+
+    expect(error.file).toBe("web-performance/pack.yml");
+    expect(error.message).toContain("expected object");
+  });
+
   it("returns packs sorted by id", async () => {
     const packs = await loadPacks(fixture("sorted"));
 

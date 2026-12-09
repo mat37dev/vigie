@@ -1,0 +1,10 @@
+sources:
+  - id: web-dev
+    name: web.dev blog
+    url: https://web.dev/blog/feed.xml
+    type: rss
+    lang: en
+    category: official
+    method: pull
+    owner: octocat
+    priority: high

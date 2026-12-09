@@ -1,0 +1,10 @@
+id: web-performance
+name:
+  fr: Performance web
+  en: Web performance
+description:
+  fr: Mesures et outils.
+  en: Measurements and tools.
+terms:
+  - web performance
+axes: []
