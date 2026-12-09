@@ -52,6 +52,26 @@ describe("countDecisionsBySource", () => {
     expect((await countDecisionsBySource(db, "salesforce")).get("salesforce/blog")).toMatchObject({ retained: 0, new: 1 });
   });
 
+  it("with a start, only counts the decisions made since then; the other states stay the current ones", async () => {
+    const since = new Date("2026-11-10T00:00:00Z");
+    await addItem(db, "salesforce", { sourceKey: "blog", state: "retained", decidedAt: since });
+    await addItem(db, "salesforce", { sourceKey: "blog", state: "retained", decidedAt: new Date("2026-11-09T23:59:59Z") });
+    await addItem(db, "salesforce", { sourceKey: "blog", state: "discarded", decidedAt: new Date("2026-12-01T00:00:00Z") });
+    await addItem(db, "salesforce", { sourceKey: "blog", state: "discarded" });
+    await addItems("salesforce", "blog", "new", 2);
+    await addItems("salesforce", "blog", "filtered", 1);
+
+    expect((await countDecisionsBySource(db, "salesforce", { since })).get("salesforce/blog")).toEqual({
+      sourceId: "salesforce/blog",
+      retained: 1,
+      discarded: 1,
+      new: 2,
+      filtered: 1,
+    });
+    // Without a start every decision counts, as on the public method page.
+    expect((await countDecisionsBySource(db, "salesforce")).get("salesforce/blog")).toMatchObject({ retained: 2, discarded: 2 });
+  });
+
   it("is empty for a pack without items or an unknown pack", async () => {
     expect((await countDecisionsBySource(db, "salesforce")).size).toBe(0);
     expect((await countDecisionsBySource(db, "unknown")).size).toBe(0);

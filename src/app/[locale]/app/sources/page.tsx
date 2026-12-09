@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 import { requireUser } from "@/auth/session";
 import { getDb } from "@/db/client";
 import { errorPreview, formatDateTime, localized } from "@/inbox/format";
 import { listPacks, listSourceHealth } from "@/inbox/queries";
 import { pageFrame, pageTitle } from "@/components/ui";
+import { readjustmentPath } from "@/sources/readjustment";
 
 // Cells are left-aligned, except the numbers column, which adds its own alignment.
 const cellBase = "border-b border-line px-3 py-2.5 align-top first:pl-0";
@@ -28,6 +30,7 @@ export default async function SourcesPage({ params }: Props) {
   // Read the session before touching the database: the page is rendered at request time only.
   await requireUser(locale);
   const t = await getTranslations({ locale, namespace: "Sources" });
+  const readjustment = await getTranslations({ locale, namespace: "Readjustment" });
   const db = getDb();
 
   const packs = await listPacks(db);
@@ -38,6 +41,9 @@ export default async function SourcesPage({ params }: Props) {
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
       <h1 className={pageTitle}>{t("title")}</h1>
+      <p className="mt-3 mb-0">
+        <Link href={readjustmentPath(locale)}>{readjustment("link")}</Link>
+      </p>
       {sections.length === 0 ? <p>{t("noPacks")}</p> : null}
       {sections.map(({ pack, sources }) => (
         <section key={pack.id} className="mt-10 first-of-type:mt-0">
