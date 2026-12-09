@@ -49,7 +49,7 @@ export const sources = pgTable("sources", {
   key: text("key").notNull(),
   name: text("name").notNull(),
   url: text("url").notNull(),
-  /** A feed type from the pack files, or `manual` for the source of the items added by hand. */
+  /** A source type from the pack files, or `manual` for the source of the items added by hand. */
   type: text("type").$type<SourceType>().notNull(),
   lang: text("lang").$type<SourceConfig["lang"]>().notNull(),
   category: text("category").$type<SourceConfig["category"]>().notNull(),

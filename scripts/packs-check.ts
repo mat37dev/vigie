@@ -1,3 +1,5 @@
+// First, so that SEC_CONTACT can come from `.env`.
+import "./load-env";
 import path from "node:path";
 import { checkPack, renderCheck } from "../src/collect/check";
 import { connectors } from "../src/collect/connectors";

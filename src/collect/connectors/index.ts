@@ -1,8 +1,14 @@
 import type { SourceConfig } from "@/packs/schema";
+import type { Connector } from "./http";
 import { rssConnector } from "./rss";
-import type { Connector } from "./rss";
+import { secFilingsConnector } from "./sec-filings";
 
-export { ConnectorError, rssConnector, USER_AGENT } from "./rss";
-export type { Connector, ConnectorDeps, RawEntry } from "./rss";
+export { ConnectorError, USER_AGENT } from "./http";
+export type { Connector, ConnectorDeps, RawEntry } from "./http";
+export { rssConnector } from "./rss";
+export { secFilingsConnector } from "./sec-filings";
 
-export const connectors: Record<SourceConfig["type"], Connector> = { rss: rssConnector };
+export const connectors: Record<SourceConfig["type"], Connector> = {
+  rss: rssConnector,
+  "sec-filings": secFilingsConnector,
+};

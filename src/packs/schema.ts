@@ -117,16 +117,58 @@ export const packConfigSchema = z
  */
 export const MANUAL_SOURCE_KEY = "manual";
 
-const source = z.strictObject({
+/** Fields every source has, whatever its type. */
+const sourceBase = {
   id: slug.refine((id) => id !== MANUAL_SOURCE_KEY, `"${MANUAL_SOURCE_KEY}" is reserved for the items added by hand`),
   name: text,
-  url: z.url({ protocol: /^https?$/, message: "must be a valid http or https URL" }),
-  type: z.literal("rss"),
   lang: z.enum(["fr", "en"]),
   category: z.enum(CATEGORIES),
   method: z.enum(["push", "pull"]),
   owner: githubLogin,
   filter: z.enum(["terms", "all"]).default("terms"),
+};
+
+const rssSource = z.strictObject({
+  ...sourceBase,
+  type: z.literal("rss"),
+  url: z.url({ protocol: /^https?$/, message: "must be a valid http or https URL" }),
+});
+
+export const DEFAULT_SEC_FORMS = ["8-K", "10-Q", "10-K"];
+
+/**
+ * The filings of one company with the US regulator. The company is its CIK, written with or without its
+ * leading zeros (YAML reads an unquoted `0001108524` as the number 1108524), and kept as 10 digits. There is
+ * no `url`: the address is built from the CIK, so the two cannot disagree.
+ */
+const secFilingsSource = z.strictObject({
+  ...sourceBase,
+  type: z.literal("sec-filings"),
+  cik: z
+    .union([z.string(), z.number()], { error: "must be a CIK: 1 to 10 digits, such as 0001108524" })
+    .transform((value) => String(value).trim())
+    .refine((value) => /^\d{1,10}$/.test(value) && Number(value) > 0, "must be a CIK: 1 to 10 digits, such as 0001108524")
+    .transform((value) => value.padStart(10, "0")),
+  forms: z
+    .array(text)
+    .min(1, "must contain at least one form")
+    .superRefine((forms, ctx) => {
+      const seen = new Set<string>();
+      forms.forEach((form, index) => {
+        const key = form.toUpperCase();
+        if (seen.has(key)) ctx.addIssue({ code: "custom", path: [index], message: `duplicate form "${form}"` });
+        seen.add(key);
+      });
+    })
+    .default(DEFAULT_SEC_FORMS),
+});
+
+export const SOURCE_TYPES = ["rss", "sec-filings"] as const;
+
+const source = z.discriminatedUnion("type", [rssSource, secFilingsSource], {
+  // Without this, an unknown or missing type reads "Invalid input".
+  error: (issue) =>
+    issue.code === "invalid_union" ? `must be one of ${SOURCE_TYPES.map((type) => `"${type}"`).join(", ")}` : undefined,
 });
 
 export const sourcesFileSchema = z.strictObject({
@@ -137,9 +179,26 @@ export type AxisConfig = z.output<typeof axis>;
 export type PackConfig = z.output<typeof packConfigSchema>;
 export type KeyDate = z.output<typeof keyDate>;
 export type SourceConfig = z.output<typeof source>;
-/** The type of a stored source: a feed type of the pack files, or `manual`. */
+export type RssSourceConfig = Extract<SourceConfig, { type: "rss" }>;
+export type SecFilingsSourceConfig = Extract<SourceConfig, { type: "sec-filings" }>;
+/** The type of a stored source: a source type of the pack files, or `manual`. */
 export type SourceType = SourceConfig["type"] | "manual";
 export type Pack = { config: PackConfig; sources: SourceConfig[] };
+
+/** Submissions index of a company on the regulator's data service; `cik` has its 10 digits. */
+export function secSubmissionsUrl(cik: string): string {
+  return `https://data.sec.gov/submissions/CIK${cik}.json`;
+}
+
+/** The address a source is read from: the `url` of a feed, or the one built from the other fields. */
+export function sourceAddress(source: SourceConfig): string {
+  switch (source.type) {
+    case "rss":
+      return source.url;
+    case "sec-filings":
+      return secSubmissionsUrl(source.cik);
+  }
+}
 
 /** The first and last day of a key date, both included, as `YYYY-MM-DD`; the same day twice for a one-day date. */
 export function keyDateDays(entry: KeyDate): { start: string; end: string } {

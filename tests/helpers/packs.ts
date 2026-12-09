@@ -1,6 +1,6 @@
-import type { Pack, SourceConfig } from "@/packs/schema";
+import type { Pack, RssSourceConfig, SourceConfig } from "@/packs/schema";
 
-export function makeSource(id: string, overrides: Partial<SourceConfig> = {}): SourceConfig {
+export function makeSource(id: string, overrides: Partial<RssSourceConfig> = {}): RssSourceConfig {
   return {
     id,
     name: `Source ${id}`,

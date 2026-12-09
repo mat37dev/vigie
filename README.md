@@ -39,7 +39,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Fill in `.env` first (see the comments in `.env.example`). Next.js reads it, and so do the command-line scripts (`db:migrate`, `collect`, `user:create`): they load `.env` from the current directory when it exists. A variable already set in the environment takes precedence over the file. In CI and on a host there is no `.env` and the variables come from the environment.
+Fill in `.env` first (see the comments in `.env.example`). Next.js reads it, and so do the command-line scripts (`db:migrate`, `collect`, `packs:check`, `user:create`): they load `.env` from the current directory when it exists. A variable already set in the environment takes precedence over the file. In CI and on a host there is no `.env` and the variables come from the environment.
 
 The site is then available at http://localhost:3000, which redirects to `/fr`. The English version is at `/en`.
 
@@ -66,6 +66,8 @@ It prints one line per source (entries read, new items, errors) and exits with a
 
 Two related commands need no database: `npm run packs:validate` checks the pack files, and `npm run packs:check -- <pack>` queries every source of a pack live and shows what the filter would keep.
 
+Besides feeds, a source can read the filings of a company with the US Securities and Exchange Commission (`type: sec-filings`, see [packs/README.md](packs/README.md#sec-filings)). The SEC asks automated clients to name a contact, so these sources need `SEC_CONTACT`, an e-mail address or a web address where the people who run the collection can be reached; without it they fail with `SEC_CONTACT is not set` and the other sources are collected as usual.
+
 ### On a schedule
 
 `.github/workflows/collect.yml` runs the collector three times a day (05:17, 11:17 and 17:17 UTC) and can be started by hand from the Actions tab or with `gh workflow run Collect`. It applies pending migrations first, and its run summary lists every source. To use it in your own copy of the repository, add the connection string as a repository secret:
@@ -73,6 +75,8 @@ Two related commands need no database: `npm run packs:validate` checks the pack 
 ```
 gh secret set DATABASE_URL
 ```
+
+If a pack has a `sec-filings` source, add the contact the same way (`gh secret set SEC_CONTACT`): as a secret, it stays out of the public run logs.
 
 Any Postgres reachable from GitHub works; the free tier of a hosted Postgres is enough. Use a separate database or branch for local development, so that tests of new sources never reach the data of the live site.
 
