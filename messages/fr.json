@@ -34,8 +34,16 @@
       }
     },
     "packsTitle": "Thématiques",
-    "packsIntro": "Ce que les membres ont retenu et qualifié, lisible par tous.",
-    "noPacks": "Aucune thématique n'est encore publiée."
+    "packsIntro": "Chaque thématique répond à une question. Sa page liste ce que les membres ont gardé ; sa méthode montre les sources qu'elle lit.",
+    "noPacks": "Aucune thématique n'est encore publiée.",
+    "metaTitle": "Vigie · une veille technologique open source",
+    "packCount": "{count, plural, =0 {Aucun article gardé pour l'instant} one {# article gardé} other {# articles gardés}}",
+    "packItems": "Voir les articles",
+    "packMethod": "Méthode et sources",
+    "latestTitle": "Derniers articles gardés",
+    "latestIntro": "Les derniers articles que les membres ont gardés et qualifiés, toutes thématiques confondues.",
+    "latestEmpty": "Rien n'a encore été gardé.",
+    "latestEmptyText": "Les membres trient les premiers articles collectés. Ce qu'ils gardent, avec son résumé et son score, apparaîtra ici et sur la page de sa thématique."
   },
   "Header": {
     "home": "Vigie, page d'accueil"
