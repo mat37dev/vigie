@@ -1,0 +1,298 @@
+sources:
+  - id: web-dev
+    name: web.dev Blog
+    url: https://web.dev/feed.xml
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: chrome-developers
+    name: Chrome for Developers Blog
+    url: https://developer.chrome.com/static/blog/feed.xml
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: D-Seonay
+    filter: terms
+  - id: webkit
+    name: WebKit Blog
+    url: https://webkit.org/feed/
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: D-Seonay
+    filter: terms
+  - id: w3c-news
+    name: W3C News
+    url: https://www.w3.org/news/feed/
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: D-Seonay
+    filter: terms
+  - id: figma-release-notes
+    name: Figma Release Notes
+    url: https://www.figma.com/release-notes/feed/atom.xml
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: figma-blog
+    name: Figma Blog
+    url: https://www.figma.com/blog/feed/atom.xml
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: gh-dsfr
+    name: DSFR releases (GitHub)
+    url: https://github.com/GouvernementFR/dsfr/releases.atom
+    type: rss
+    lang: fr
+    category: official
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: smashing-magazine
+    name: Smashing Magazine
+    url: https://www.smashingmagazine.com/feed/
+    type: rss
+    lang: en
+    category: press
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: webdesigner-depot
+    name: Web Designer Depot
+    url: https://www.webdesignerdepot.com/feed/
+    type: rss
+    lang: en
+    category: press
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: blog-du-moderateur
+    name: Blog du Modérateur
+    url: https://www.blogdumoderateur.com/feed/
+    type: rss
+    lang: fr
+    category: press
+    method: push
+    owner: D-Seonay
+    filter: terms
+  - id: siecle-digital
+    name: Siècle Digital
+    url: https://siecledigital.fr/feed/
+    type: rss
+    lang: fr
+    category: press
+    method: push
+    owner: D-Seonay
+    filter: terms
+  - id: lmi-developpement
+    name: Le Monde Informatique (développement)
+    url: https://www.lemondeinformatique.fr/flux-rss/thematique/developpement/rss.xml
+    type: rss
+    lang: fr
+    category: press
+    method: push
+    owner: D-Seonay
+    filter: terms
+  - id: nngroup
+    name: Nielsen Norman Group
+    url: https://www.nngroup.com/feed/rss/
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: a-list-apart
+    name: A List Apart
+    url: https://alistapart.com/main/feed/
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: css-tricks
+    name: CSS-Tricks
+    url: https://css-tricks.com/feed/
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: codrops
+    name: Codrops
+    url: https://tympanus.net/codrops/feed/
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: adrian-roselli
+    name: Adrian Roselli
+    url: https://adrianroselli.com/feed
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: piccalilli
+    name: Piccalilli
+    url: https://piccalil.li/feed.xml
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: josh-comeau
+    name: Josh W. Comeau
+    url: https://www.joshwcomeau.com/rss.xml
+    type: rss
+    lang: en
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: usabilis
+    name: Usabilis
+    url: https://www.usabilis.com/feed/
+    type: rss
+    lang: fr
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: access42
+    name: Access42
+    url: https://access42.net/feed
+    type: rss
+    lang: fr
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: opquast
+    name: Opquast
+    url: https://www.opquast.com/feed/
+    type: rss
+    lang: fr
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: flupa
+    name: Flupa
+    url: https://www.flupa.eu/feed/
+    type: rss
+    lang: fr
+    category: communities
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: yt-kevin-powell
+    name: Kevin Powell (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCJZv4d5rbIKd4QHMPkcABCw
+    type: rss
+    lang: en
+    category: video-podcast
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: yt-figma
+    name: Figma (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCQsVmhSa4X-G3lHlUtejzLA
+    type: rss
+    lang: en
+    category: video-podcast
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: yt-grafikart
+    name: Grafikart (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCj_iGliGCkLcHSZ8eqVNPDQ
+    type: rss
+    lang: fr
+    category: video-podcast
+    method: push
+    owner: D-Seonay
+    filter: terms
+  - id: shoptalk
+    name: ShopTalk Show
+    url: https://shoptalkshow.com/feed/podcast
+    type: rss
+    lang: en
+    category: video-podcast
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: ux-collective
+    name: UX Collective
+    url: https://uxdesign.cc/feed
+    type: rss
+    lang: en
+    category: communities
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: lobsters-css
+    name: Lobsters (css)
+    url: https://lobste.rs/t/css.rss
+    type: rss
+    lang: en
+    category: communities
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: hn-web-design
+    name: 'Hacker News search: "web design"'
+    url: https://hnrss.org/newest?q=%22web+design%22
+    type: rss
+    lang: en
+    category: search
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: hn-figma
+    name: "Hacker News search: Figma"
+    url: https://hnrss.org/newest?q=Figma&points=20
+    type: rss
+    lang: en
+    category: search
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: alsacreations
+    name: Alsacréations
+    url: https://www.alsacreations.com/rss/actualites.xml
+    type: rss
+    lang: fr
+    category: communities
+    method: push
+    owner: D-Seonay
+    filter: all
+  - id: greenit
+    name: GreenIT.fr
+    url: https://www.greenit.fr/feed/
+    type: rss
+    lang: fr
+    category: experts
+    method: push
+    owner: D-Seonay
+    filter: terms
