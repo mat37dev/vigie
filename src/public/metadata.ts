@@ -40,6 +40,8 @@ type PublicMetadataInput = {
   title: string;
   description: string;
   type: "website" | "article";
+  /** An RSS feed to announce with `<link rel="alternate">`, by its path and title. */
+  feed?: { path: string; title: string };
   origin?: string;
 };
 
@@ -53,6 +55,7 @@ export function publicMetadata({
   title,
   description,
   type,
+  feed,
   origin = siteOrigin(),
 }: PublicMetadataInput): Metadata {
   const url = (target: string) => `${origin}${pathFor(target)}`;
@@ -64,6 +67,7 @@ export function publicMetadata({
     alternates: {
       canonical: url(locale),
       languages: Object.fromEntries(LOCALES.map((candidate) => [candidate, url(candidate)])),
+      ...(feed ? { types: { "application/rss+xml": [{ url: `${origin}${feed.path}`, title: feed.title }] } } : {}),
     },
     openGraph: {
       title,

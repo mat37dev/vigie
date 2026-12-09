@@ -727,5 +727,12 @@
     "articleDescription": "Un article de la veille {name}.",
     "cited": "Infos citées",
     "citedCount": "{count, plural, one {# info} other {# infos}}"
+  },
+  "PublicFeed": {
+    "title": "{name} · Vigie",
+    "digest": "Synthèse",
+    "article": "Article",
+    "feedLink": "Suivre dans un lecteur de flux : flux RSS",
+    "feedName": "{name} : flux RSS"
   }
 }
