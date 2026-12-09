@@ -1,0 +1,17 @@
+sources:
+  - id: web-dev
+    name: web.dev blog
+    url: https://web.dev/blog/feed.xml
+    type: rss
+    lang: en
+    category: official
+    method: pull
+    owner: mat37dev
+  - id: manual
+    name: A feed named like the hand-added items
+    url: https://example.org/feed.xml
+    type: rss
+    lang: en
+    category: press
+    method: pull
+    owner: mat37dev

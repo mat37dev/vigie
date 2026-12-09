@@ -79,7 +79,10 @@
     "allRead": "You have read everything in this view.",
     "showAll": "Show all items",
     "keep": "Keep",
-    "keepItem": "Keep: {title}"
+    "keepItem": "Keep: {title}",
+    "addLink": "Add a link",
+    "added": "The link was added to the inbox.",
+    "addedPromoted": "The link was added to the inbox. It had been set aside at collection because it contains none of the pack's terms."
   },
   "Retained": {
     "title": "Retained items",
@@ -257,6 +260,78 @@
     "never": "Never",
     "statusOk": "OK",
     "statusError": "Error",
-    "yes": "Yes"
+    "yes": "Yes",
+    "manual": "Added by hand"
+  },
+  "Add": {
+    "title": "Add a link",
+    "back": "Back",
+    "intro": "For a source that has no feed, such as a LinkedIn post or a search result: the item goes into the inbox like a collected one. Every field is required unless marked optional.",
+    "noPacks": "No pack has been synced yet.",
+    "optional": "(optional)",
+    "url": "Link",
+    "urlHint": "The full address, starting with http:// or https://.",
+    "titleField": "Title",
+    "titleHint": "{max} characters at most. The button reads it from the page; you can still edit it.",
+    "readTitle": "Fill the title from the page",
+    "readingTitle": "Reading the page…",
+    "titleRead": "Title read from the page. You can edit it.",
+    "titleFailed": "The title could not be read from this page. Type it.",
+    "sourceLabel": "Source name",
+    "sourceLabelHint": "Where you found it, such as LinkedIn. {max} characters at most.",
+    "lang": "Language",
+    "langHint": "The language the item is written in.",
+    "langs": {
+      "fr": "French",
+      "en": "English"
+    },
+    "pack": "Pack",
+    "packHint": "The watch the item belongs to.",
+    "axis": "Axis",
+    "axisHint": "Without a choice, the item gets the axes whose keywords appear in its title.",
+    "axisAuto": "From the pack keywords",
+    "submit": "Add to the inbox",
+    "adding": "Adding…",
+    "cancel": "Cancel",
+    "errorPrefix": "Error:",
+    "errorSummary": "{count, plural, one {The form has one error} other {The form has # errors}}",
+    "duplicate": {
+      "new": "This link is already in the inbox of this pack.",
+      "retained": "This link is already among the retained items of this pack.",
+      "discarded": "This link is already in this pack: it was discarded.",
+      "filtered": "This link is already in this pack: it was set aside at collection."
+    },
+    "openItem": "Open the item",
+    "errors": {
+      "url": {
+        "required": "Paste the link.",
+        "too_long": "The link must be {max} characters at most.",
+        "unsafe": "The link must be a full address starting with http:// or https://."
+      },
+      "title": {
+        "required": "Write the title, or fill it from the page.",
+        "too_long": "The title must be {max} characters at most."
+      },
+      "sourceLabel": {
+        "required": "Say where you found it.",
+        "too_long": "The source name must be {max} characters at most."
+      },
+      "lang": {
+        "invalid": "Choose the language of the item."
+      },
+      "pack": {
+        "invalid": "Choose one of the packs."
+      },
+      "axis": {
+        "unknown_axis": "Choose one of the pack's axes, or none."
+      },
+      "generic": {
+        "required": "Fill in this field.",
+        "too_long": "This value is too long.",
+        "unsafe": "Use an address that starts with http:// or https://.",
+        "invalid": "This value is not valid.",
+        "unknown_axis": "Choose one of the pack's axes, or none."
+      }
+    }
   }
 }

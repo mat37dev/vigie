@@ -28,9 +28,19 @@ export type SourceHealth = {
   lastError: string | null;
   newCount: number;
   removed: boolean;
+  /** The source of the items added by hand, which is never fetched and belongs to nobody. */
+  manual: boolean;
 };
 
 export type PackSummary = { id: string; config: PackConfig };
+
+/**
+ * The source name to show for an item: the one typed by the member who added it by hand, else its source's.
+ * For a query that joins `items` and `sources`.
+ */
+export function sourceName(): SQL<string> {
+  return sql<string>`coalesce(${items.sourceLabel}, ${sources.name})`;
+}
 
 /** The packs known to the database, in a stable order. */
 export async function listPacks(db: Db): Promise<PackSummary[]> {
@@ -99,7 +109,7 @@ export async function listInbox(
         lang: items.lang,
         publishedAt: items.publishedAt,
         collectedAt: items.collectedAt,
-        sourceName: sources.name,
+        sourceName: sourceName(),
         axes: items.axes,
         read: sql<boolean>`${readByReader}`,
       })
@@ -192,7 +202,7 @@ export async function lastDiscard(
   return row ?? null;
 }
 
-/** One row per source of the pack, removed ones included, with the outcome of its last run. */
+/** One row per source of the pack, removed ones included, with the outcome of its last run; removed ones last. */
 export async function listSourceHealth(db: Db, packId: string): Promise<SourceHealth[]> {
   const rows = await db
     .select({
@@ -206,10 +216,13 @@ export async function listSourceHealth(db: Db, packId: string): Promise<SourceHe
       // would make the inner `source_id` and the outer `id` ambiguous.
       newCount: sql<number>`(select count(*)::int from items as inbox_items where inbox_items.pack_id = ${packId} and inbox_items.source_id = "sources"."id" and inbox_items.state = 'new')`,
       removedAt: sources.removedAt,
+      type: sources.type,
     })
     .from(sources)
     .where(eq(sources.packId, packId))
-    .orderBy(sql`${sources.removedAt} is not null`, asc(sources.name), asc(sources.id));
+    // The source of the items added by hand is shown under a name of the interface, not its stored one: it comes
+    // after the feeds rather than at the place of that name.
+    .orderBy(sql`${sources.removedAt} is not null`, sql`${sources.type} = 'manual'`, asc(sources.name), asc(sources.id));
 
-  return rows.map(({ removedAt, ...row }) => ({ ...row, removed: removedAt !== null }));
+  return rows.map(({ removedAt, type, ...row }) => ({ ...row, removed: removedAt !== null, manual: type === "manual" }));
 }

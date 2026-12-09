@@ -42,6 +42,14 @@ describe("loadPacks", () => {
     expect(error.message).toContain("web-dev");
   });
 
+  it("rejects the source id reserved for the items added by hand", async () => {
+    const error = await rejection("reserved-source-id");
+
+    expect(error.file).toBe("web-performance/sources.yml");
+    expect(error.message).toContain("sources[1].id");
+    expect(error.message).toContain("reserved");
+  });
+
   it("rejects an unknown category", async () => {
     const error = await rejection("unknown-category");
 

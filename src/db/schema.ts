@@ -13,7 +13,7 @@ import {
   timestamp,
   unique,
 } from "drizzle-orm/pg-core";
-import type { PackConfig, SourceConfig } from "@/packs/schema";
+import type { PackConfig, SourceConfig, SourceType } from "@/packs/schema";
 import { user } from "./auth-schema";
 
 export const ITEM_STATES = ["new", "filtered", "discarded", "retained"] as const;
@@ -45,7 +45,8 @@ export const sources = pgTable("sources", {
   key: text("key").notNull(),
   name: text("name").notNull(),
   url: text("url").notNull(),
-  type: text("type").$type<SourceConfig["type"]>().notNull(),
+  /** A feed type from the pack files, or `manual` for the source of the items added by hand. */
+  type: text("type").$type<SourceType>().notNull(),
   lang: text("lang").$type<SourceConfig["lang"]>().notNull(),
   category: text("category").$type<SourceConfig["category"]>().notNull(),
   method: text("method").$type<SourceConfig["method"]>().notNull(),
@@ -81,6 +82,10 @@ export const items = pgTable(
     axes: text("axes").array().notNull().default(sql`'{}'::text[]`),
     decidedBy: text("decided_by"),
     decidedAt: timestamptz("decided_at"),
+    /** Name of the source typed by the member who added the item by hand, shown instead of the source's. */
+    sourceLabel: text("source_label"),
+    /** The member who added the item by hand; null for a collected item, or once the account is deleted. */
+    addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }),
   },
   (table) => [
     unique("items_pack_id_url_hash_unique").on(table.packId, table.urlHash),

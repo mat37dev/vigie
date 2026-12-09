@@ -60,9 +60,12 @@ export default async function SourcesPage({ params }: Props) {
               <tbody>
                 {sources.map((source) => (
                   <tr key={source.id}>
-                    <th scope="row" className={`${cell} font-bold`}>{source.name}</th>
-                    <td className={cell}>{source.owner}</td>
-                    <td className={`${cell} whitespace-nowrap`}>{source.lastRunAt ? formatDateTime(source.lastRunAt, locale) : t("never")}</td>
+                    <th scope="row" className={`${cell} font-bold`}>{source.manual ? t("manual") : source.name}</th>
+                    {/* The source of the items added by hand belongs to nobody and is never run. */}
+                    <td className={cell}>{source.owner || "—"}</td>
+                    <td className={`${cell} whitespace-nowrap`}>
+                      {source.lastRunAt ? formatDateTime(source.lastRunAt, locale) : source.manual ? "–" : t("never")}
+                    </td>
                     <td className={cell}>
                       {source.lastStatus === "ok" ? (
                         <span className={`${status} text-ok`}>{t("statusOk")}</span>

@@ -26,6 +26,7 @@ import {
   listPacks,
   undoWindowStart,
 } from "@/inbox/queries";
+import { addPath, parseAddedNotice } from "@/manual/paths";
 import { sheetPath } from "@/sheets/paths";
 import { discard, markRead, markUnread, restore } from "./actions";
 
@@ -58,6 +59,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
   const mine = parseMine(firstValue(query.mine));
   const unreadOnly = parseUnread(firstValue(query.unread));
   const signOutFailed = firstValue(query.signout) === "failed";
+  const added = parseAddedNotice(firstValue(query.added));
 
   if (!pack) {
     return (
@@ -89,13 +91,23 @@ export default async function InboxPage({ params, searchParams }: Props) {
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
-      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
         <h1 className={pageTitle}>{t("title")}</h1>
-        <p className="m-0 text-muted tabular-nums">
-          {total === 0 ? t("count", { count: 0 }) : t("countUnread", { count: total, unread })}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <p className="m-0 text-muted tabular-nums">
+            {total === 0 ? t("count", { count: 0 }) : t("countUnread", { count: total, unread })}
+          </p>
+          <Link href={addPath(locale, pack.id, here)} className={button}>
+            {t("addLink")}
+          </Link>
+        </div>
       </div>
       {signOutFailed ? <SignOutFailed message={t("signOutFailed")} /> : null}
+      {added ? (
+        <p role="status" className="mt-0 mb-4 border-l-4 border-ok bg-surface px-3.5 py-2.5">
+          {t(added === "promoted" ? "addedPromoted" : "added")}
+        </p>
+      ) : null}
 
       <nav className="mb-4 flex flex-wrap gap-x-7 border-b border-line" aria-label={t("packs")}>
         {packs.map((candidate) => (

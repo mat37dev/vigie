@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import {
   collectRuns,
@@ -130,6 +130,55 @@ export function buildRows(
   return { rows, tooOld, duplicates };
 }
 
+/**
+ * Insert item rows of one pack. An item first stored as filtered becomes new when it is later given as
+ * passing (by another source of the pack, by the same one once the pack terms changed, or by a member who
+ * adds it by hand). Any other existing row is left alone, and rows that are not written are not returned:
+ * they are duplicates.
+ */
+export async function storeItems(db: Db, rows: NewItem[]): Promise<{ id: number; state: NewItem["state"] }[]> {
+  return db
+    .insert(items)
+    .values(rows)
+    .onConflictDoUpdate({
+      target: [items.packId, items.urlHash],
+      set: {
+        state: sql`excluded.state`,
+        axes: sql`excluded.axes`,
+        sourceId: sql`excluded.source_id`,
+        title: sql`excluded.title`,
+        excerpt: sql`excluded.excerpt`,
+        lang: sql`excluded.lang`,
+        publishedAt: sql`excluded.published_at`,
+        collectedAt: sql`excluded.collected_at`,
+        sourceLabel: sql`excluded.source_label`,
+        addedBy: sql`excluded.added_by`,
+      },
+      setWhere: sql`${items.state} = 'filtered' and excluded.state = 'new'`,
+    })
+    .returning({ id: items.id, state: items.state });
+}
+
+/** Add counts to a source's statistics for the day of `now` (UTC). */
+export async function addSourceStats(
+  db: Db,
+  sourceId: string,
+  now: Date,
+  counts: { newCount: number; filteredCount: number; duplicateCount: number },
+): Promise<void> {
+  await db
+    .insert(sourceStats)
+    .values({ sourceId, day: now.toISOString().slice(0, 10), ...counts })
+    .onConflictDoUpdate({
+      target: [sourceStats.sourceId, sourceStats.day],
+      set: {
+        newCount: sql`${sourceStats.newCount} + excluded.new_count`,
+        filteredCount: sql`${sourceStats.filteredCount} + excluded.filtered_count`,
+        duplicateCount: sql`${sourceStats.duplicateCount} + excluded.duplicate_count`,
+      },
+    });
+}
+
 /** Fetch one source and store the result. Throws on any failure. */
 async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Promise<SourceReport> {
   const { pack, config, row } = job;
@@ -148,49 +197,13 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
   let inserted = 0;
   let filtered = 0;
   if (rows.length > 0) {
-    // An item first stored as filtered becomes new when it is later returned as passing (by another source
-    // of the pack, or by the same one once the pack terms changed). Any other existing row is left alone,
-    // and rows that are not written are not returned: they count as duplicates.
-    const stored = await db
-      .insert(items)
-      .values(rows)
-      .onConflictDoUpdate({
-        target: [items.packId, items.urlHash],
-        set: {
-          state: sql`excluded.state`,
-          axes: sql`excluded.axes`,
-          sourceId: sql`excluded.source_id`,
-          title: sql`excluded.title`,
-          excerpt: sql`excluded.excerpt`,
-          lang: sql`excluded.lang`,
-          publishedAt: sql`excluded.published_at`,
-          collectedAt: sql`excluded.collected_at`,
-        },
-        setWhere: sql`${items.state} = 'filtered' and excluded.state = 'new'`,
-      })
-      .returning({ state: items.state });
+    const stored = await storeItems(db, rows);
     inserted = stored.filter((item) => item.state === "new").length;
     filtered = stored.length - inserted;
     duplicates += rows.length - stored.length;
   }
 
-  await db
-    .insert(sourceStats)
-    .values({
-      sourceId: row.id,
-      day: now.toISOString().slice(0, 10),
-      newCount: inserted,
-      filteredCount: filtered,
-      duplicateCount: duplicates,
-    })
-    .onConflictDoUpdate({
-      target: [sourceStats.sourceId, sourceStats.day],
-      set: {
-        newCount: sql`${sourceStats.newCount} + excluded.new_count`,
-        filteredCount: sql`${sourceStats.filteredCount} + excluded.filtered_count`,
-        duplicateCount: sql`${sourceStats.duplicateCount} + excluded.duplicate_count`,
-      },
-    });
+  await addSourceStats(db, row.id, now, { newCount: inserted, filteredCount: filtered, duplicateCount: duplicates });
 
   await db
     .update(sourcesTable)
@@ -228,7 +241,15 @@ async function loadJobs(db: Db, packs: Pack[]): Promise<Job[]> {
   const rows = await db
     .select()
     .from(sourcesTable)
-    .where(and(inArray(sourcesTable.id, wanted.map((source) => source.id)), isNull(sourcesTable.removedAt)));
+    .where(
+      and(
+        inArray(sourcesTable.id, wanted.map((source) => source.id)),
+        isNull(sourcesTable.removedAt),
+        // The pack schema already reserves its key; this keeps the source of the items added by hand unfetched
+        // even for a pack built some other way.
+        ne(sourcesTable.type, "manual"),
+      ),
+    );
   const byId = new Map(rows.map((row) => [row.id, row]));
   return wanted.flatMap(({ pack, config, id }) => {
     const row = byId.get(id);

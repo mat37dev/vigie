@@ -103,6 +103,29 @@ describe("syncPacks", () => {
     expect((await sourceRow("sf/a")).removedAt).toBeNull();
   });
 
+  it("never marks the source of the items added by hand removed, though it is in no file", async () => {
+    await syncPacks(db, [makePack("sf", [makeSource("a")])], T1);
+    await db.insert(sources).values({
+      id: "sf/manual",
+      packId: "sf",
+      key: "manual",
+      name: "Manual",
+      url: "",
+      type: "manual",
+      lang: "fr",
+      category: "search",
+      method: "pull",
+      owner: "",
+      filter: "all",
+    });
+
+    await syncPacks(db, [makePack("sf", [makeSource("a")])], T2);
+    await syncPacks(db, [makePack("sf", [])], new Date("2026-12-09T10:00:00Z"));
+
+    expect((await sourceRow("sf/manual")).removedAt).toBeNull();
+    expect((await sourceRow("sf/a")).removedAt).not.toBeNull();
+  });
+
   it("leaves a pack alone when it is absent from the files", async () => {
     await syncPacks(db, [makePack("sf", [makeSource("a")]), makePack("other", [makeSource("x")])], T1);
     await syncPacks(db, [makePack("sf", [makeSource("a")])], T2);

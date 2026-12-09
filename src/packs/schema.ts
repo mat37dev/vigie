@@ -56,8 +56,14 @@ export const packConfigSchema = z.strictObject({
   tags: z.array(text).default([]),
 });
 
+/**
+ * Key of the source that holds the items members add by hand, one per pack (`<pack>/manual`). It is created
+ * on first use, never written in a pack file, never fetched and never marked removed.
+ */
+export const MANUAL_SOURCE_KEY = "manual";
+
 const source = z.strictObject({
-  id: slug,
+  id: slug.refine((id) => id !== MANUAL_SOURCE_KEY, `"${MANUAL_SOURCE_KEY}" is reserved for the items added by hand`),
   name: text,
   url: z.url({ protocol: /^https?$/, message: "must be a valid http or https URL" }),
   type: z.literal("rss"),
@@ -75,6 +81,8 @@ export const sourcesFileSchema = z.strictObject({
 export type AxisConfig = z.output<typeof axis>;
 export type PackConfig = z.output<typeof packConfigSchema>;
 export type SourceConfig = z.output<typeof source>;
+/** The type of a stored source: a feed type of the pack files, or `manual`. */
+export type SourceType = SourceConfig["type"] | "manual";
 export type Pack = { config: PackConfig; sources: SourceConfig[] };
 
 export class PackError extends Error {
