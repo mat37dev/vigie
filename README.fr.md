@@ -23,7 +23,7 @@ définir -> sources -> collecter -> qualifier -> publier -> réajuster
 
 ## État du projet
 
-Développement initial. Phase 1 : la collecte.
+Développement initial. La phase 1, la collecte, est en place : la veille Salesforce est collectée trois fois par jour et triée dans la boîte privée. Le site est en ligne sur https://vigie-pied.vercel.app ; ses pages publiques arrivent avec la phase suivante.
 
 ## Packs
 
@@ -112,11 +112,10 @@ Les tentatives de connexion sont limitées à 5 par 300 secondes, comptées par 
 
 Le site tourne chez tout hébergeur capable de faire fonctionner une application Next.js à côté d'une base Postgres. Sur Vercel :
 
-1. Importer le dépôt et choisir `npm run build:vercel` comme commande de construction : elle applique les migrations en attente avant de construire.
+1. Importer le dépôt. `vercel.json` fixe la commande de construction à `npm run build:vercel`, qui applique les migrations en attente avant de construire, et fait tourner les fonctions à Francfort (`fra1`) ; changez-y la région pour rester près de votre base.
 2. Définir les variables d'environnement : `DATABASE_URL`, `BETTER_AUTH_SECRET` (une chaîne aléatoire d'au moins 32 caractères, différente de celle des autres environnements) et `BETTER_AUTH_URL` (l'origine à laquelle le site est servi, par exemple `https://example.org`).
 3. Donner leur propre base aux déploiements d'aperçu, pour qu'une pull request ne migre ni ne lise jamais les données de production.
-4. Choisir pour les fonctions une région proche de la base.
-5. Créer les premiers utilisateurs avec `npm run user:create` (voir [Se connecter](#se-connecter)), `DATABASE_URL` pointant vers la base de production.
+4. Créer les premiers utilisateurs avec `npm run user:create` (voir [Se connecter](#se-connecter)), `DATABASE_URL` pointant vers la base de production.
 
 Ne jamais enregistrer une adresse de connexion ou un secret dans le dépôt : ils vont dans les réglages de l'hébergeur et dans les secrets du dépôt. La collecte planifiée (voir [Lancer la collecte](#lancer-la-collecte)) écrit dans la même base de production.
 
