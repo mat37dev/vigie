@@ -46,6 +46,29 @@ npm test
 npm run build
 ```
 
+## Lancer la collecte
+
+La collecte lit les packs du dossier `packs/`, interroge chaque source et enregistre ce qui est nouveau. Il lui faut `DATABASE_URL` dans l'environnement et une base à jour :
+
+```
+npm run db:migrate
+npm run collect
+```
+
+Elle affiche une ligne par source (entrées lues, nouveautés, erreurs) et ne sort en erreur que si l'exécution elle-même a échoué ou si toutes les sources ont échoué ; une source en panne est signalée sans arrêter les autres. Deux lancements de suite n'insèrent rien la seconde fois. Les entrées publiées plus de 14 jours avant le dernier passage réussi sur leur source (avant maintenant, au premier passage) sont ignorées.
+
+Deux commandes voisines se passent de base : `npm run packs:validate` vérifie les fichiers des packs, et `npm run packs:check -- <pack>` interroge en direct chaque source d'un pack et montre ce que le filtre garderait.
+
+### Collecte planifiée
+
+`.github/workflows/collect.yml` lance la collecte trois fois par jour (05 h 17, 11 h 17 et 17 h 17 UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. Pour l'utiliser dans votre copie du dépôt, ajoutez l'adresse de connexion comme secret du dépôt :
+
+```
+gh secret set DATABASE_URL
+```
+
+N'importe quelle base Postgres joignable depuis GitHub convient ; l'offre gratuite d'un Postgres hébergé suffit. Gardez une base ou une branche à part pour le développement local, afin que les essais de nouvelles sources n'atteignent jamais les données du site en ligne.
+
 ## Se connecter
 
 Les inscriptions sont fermées : les comptes se créent en ligne de commande, par une personne qui a accès à la base. Définir `DATABASE_URL` et `BETTER_AUTH_SECRET` (au moins 32 caractères), puis appliquer les migrations :
