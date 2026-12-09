@@ -11,6 +11,8 @@ function render(overrides: Partial<ItemRowProps> = {}, children?: string): strin
     dateLabel: "8 Dec 2026",
     excerpt: "A short excerpt",
     axes: ["Components"],
+    read: false,
+    unreadLabel: "Unread:",
     ...overrides,
   };
   return renderToStaticMarkup(createElement(ItemRow, props, children));
@@ -74,5 +76,21 @@ describe("ItemRow", () => {
 
   it("renders its children after the content", () => {
     expect(render({}, "ACTIONS")).toContain("ACTIONS");
+  });
+
+  it("an unread item is announced as unread and marked with a dot", () => {
+    const markup = render({ read: false });
+
+    expect(markup).toContain('data-read="false"');
+    expect(markup).toContain('<span class="sr-only">Unread: </span>');
+    expect(markup).toContain('aria-hidden="true"');
+  });
+
+  it("a read item carries neither the label nor the dot", () => {
+    const markup = render({ read: true });
+
+    expect(markup).toContain('data-read="true"');
+    expect(markup).not.toContain("Unread:");
+    expect(markup).not.toContain('aria-hidden="true"');
   });
 });

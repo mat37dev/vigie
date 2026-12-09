@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, isNull, not, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { items, packs, sources, type SourceStatus } from "@/db/schema";
+import { itemReads, items, packs, sources, type SourceStatus } from "@/db/schema";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
 
 export const INBOX_PAGE_SIZE = 50;
@@ -15,6 +15,8 @@ export type InboxItem = {
   collectedAt: Date;
   sourceName: string;
   axes: string[];
+  /** Whether the reader of the inbox has read the item; always false when there is no reader. */
+  read: boolean;
 };
 
 export type SourceHealth = {
@@ -52,19 +54,42 @@ function normalizePage(page: number): number {
  * The items still to triage for a pack, newest first (collection date when the feed gave none), 50 per
  * page. `ownerHandle` keeps only the sources owned by that member: owners keep the case written in the
  * pack file while handles are stored in lower case, so the comparison ignores case.
+ *
+ * `readerId` is the member looking at the inbox: each item says whether they have read it, and
+ * `unreadOnly` keeps only the ones they have not. `total` counts every item to triage and `unread` the
+ * reader's unread ones, both before `unreadOnly` and pagination.
  */
 export async function listInbox(
   db: Db,
-  opts: { packId: string; ownerHandle?: string; page: number },
-): Promise<{ items: InboxItem[]; total: number }> {
+  opts: { packId: string; ownerHandle?: string; page: number; readerId?: string; unreadOnly?: boolean },
+): Promise<{ items: InboxItem[]; total: number; unread: number }> {
   const page = normalizePage(opts.page);
-  const filters = and(
+  const toTriage = and(
     eq(items.packId, opts.packId),
     eq(items.state, "new"),
     opts.ownerHandle === undefined ? undefined : sql`lower(${sources.owner}) = lower(${opts.ownerHandle})`,
   );
+  const readByReader: SQL =
+    opts.readerId === undefined
+      ? sql`false`
+      : exists(
+          db
+            .select({ one: sql`1` })
+            .from(itemReads)
+            .where(and(eq(itemReads.itemId, items.id), eq(itemReads.userId, opts.readerId))),
+        );
+  const unread = and(toTriage, not(readByReader));
+  const shown = opts.unreadOnly ? unread : toTriage;
 
-  const [rows, [counted]] = await Promise.all([
+  const count = (where: SQL | undefined) =>
+    db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(items)
+      .innerJoin(sources, eq(items.sourceId, sources.id))
+      .where(where)
+      .then(([row]) => row?.total ?? 0);
+
+  const [rows, total, unreadCount] = await Promise.all([
     db
       .select({
         id: items.id,
@@ -76,21 +101,46 @@ export async function listInbox(
         collectedAt: items.collectedAt,
         sourceName: sources.name,
         axes: items.axes,
+        read: sql<boolean>`${readByReader}`,
       })
       .from(items)
       .innerJoin(sources, eq(items.sourceId, sources.id))
-      .where(filters)
+      .where(shown)
       .orderBy(desc(sql`coalesce(${items.publishedAt}, ${items.collectedAt})`), desc(items.id))
       .limit(INBOX_PAGE_SIZE)
       .offset((page - 1) * INBOX_PAGE_SIZE),
-    db
-      .select({ total: sql<number>`count(*)::int` })
-      .from(items)
-      .innerJoin(sources, eq(items.sourceId, sources.id))
-      .where(filters),
+    count(toTriage),
+    count(unread),
   ]);
 
-  return { items: rows, total: counted?.total ?? 0 };
+  return { items: rows, total, unread: unreadCount };
+}
+
+/**
+ * Marks an item read for a member. False when it already was, or when the item does not exist: the row is
+ * only written for an existing item, so an unknown id never reaches the foreign key.
+ */
+export async function markRead(db: Db, itemId: number, userId: string): Promise<boolean> {
+  const added = await db
+    .insert(itemReads)
+    .select(
+      db
+        .select({ itemId: items.id, userId: sql<string>`${userId}`.as("user_id"), readAt: sql<Date>`now()`.as("read_at") })
+        .from(items)
+        .where(eq(items.id, itemId)),
+    )
+    .onConflictDoNothing()
+    .returning({ itemId: itemReads.itemId });
+  return added.length > 0;
+}
+
+/** Marks an item unread for a member. False when it was not read. */
+export async function markUnread(db: Db, itemId: number, userId: string): Promise<boolean> {
+  const removed = await db
+    .delete(itemReads)
+    .where(and(eq(itemReads.itemId, itemId), eq(itemReads.userId, userId)))
+    .returning({ itemId: itemReads.itemId });
+  return removed.length > 0;
 }
 
 /** Moves a new item to `discarded`, recording who and when. False when the item is not new. */

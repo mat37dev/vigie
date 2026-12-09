@@ -108,6 +108,10 @@ Le mot de passe fait de 12 à 128 caractères. L'identifiant est celui du membre
 
 Les tentatives de connexion sont limitées à 5 par 300 secondes, comptées par adresse client lue dans l'en-tête `X-Forwarded-For`. C'est fiable chez un hébergeur qui réécrit cet en-tête (Vercel le fait). Derrière un autre proxy, configurer les proxys de confiance de la bibliothèque d'authentification avant d'exposer le site. Définir `BETTER_AUTH_URL` avec l'origine à laquelle le site est servi.
 
+## La boîte à trier
+
+Une fois connecté, chaque membre trie les éléments d'un pack dans la boîte à trier : il ouvre un élément depuis son titre, puis l'écarte ou le laisse pour plus tard (un écart peut être annulé pendant dix minutes). Chaque membre a son propre statut de lecture : un élément devient lu quand on l'ouvre depuis son titre, et un bouton le marque lu ou non lu à la main. Les éléments non lus portent une pastille jaune, le compteur dit combien il en reste, et le filtre « Non lues » ne montre qu'eux. « Mes sources » ne garde que les sources dont on est responsable.
+
 ## Mettre en ligne
 
 Le site tourne chez tout hébergeur capable de faire fonctionner une application Next.js à côté d'une base Postgres. Sur Vercel :

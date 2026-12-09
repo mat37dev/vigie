@@ -1,4 +1,5 @@
 import type { Db } from "@/db/client";
+import { user } from "@/db/auth-schema";
 import { items, packs, sources, type NewItem, type NewSource } from "@/db/schema";
 import { makePack } from "./packs";
 
@@ -52,4 +53,10 @@ export async function addItem(
     })
     .returning({ id: items.id });
   return row.id;
+}
+
+/** Inserts a member account (no password) and returns its id. */
+export async function addUser(db: Db, id: string): Promise<string> {
+  await db.insert(user).values({ id, name: `Member ${id}`, email: `${id}@example.com`, handle: id });
+  return id;
 }

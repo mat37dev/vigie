@@ -5,7 +5,15 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionUser, loginPath } from "@/auth/session";
 import { getDb } from "@/db/client";
-import { type CommandDeps, type CommandInput, type CommandResult, discardCommand, restoreCommand } from "@/inbox/commands";
+import {
+  type CommandDeps,
+  type CommandInput,
+  type CommandResult,
+  discardCommand,
+  markReadCommand,
+  markUnreadCommand,
+  restoreCommand,
+} from "@/inbox/commands";
 import { parseLocale } from "@/inbox/params";
 
 function deps(): CommandDeps {
@@ -38,4 +46,14 @@ export async function discard(formData: FormData): Promise<void> {
 /** Puts a discarded item back in the inbox. */
 export async function restore(formData: FormData): Promise<void> {
   await finish(restoreCommand, formData);
+}
+
+/** Marks an item read for the signed-in member: sent by the read button, and when the member opens the item. */
+export async function markRead(formData: FormData): Promise<void> {
+  await finish(markReadCommand, formData);
+}
+
+/** Marks an item unread for the signed-in member. */
+export async function markUnread(formData: FormData): Promise<void> {
+  await finish(markUnreadCommand, formData);
 }

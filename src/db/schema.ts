@@ -13,6 +13,7 @@ import {
   unique,
 } from "drizzle-orm/pg-core";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
+import { user } from "./auth-schema";
 
 export const ITEM_STATES = ["new", "filtered", "discarded", "retained"] as const;
 export type ItemState = (typeof ITEM_STATES)[number];
@@ -81,6 +82,21 @@ export const items = pgTable(
   ],
 );
 
+/** Which member has read which item. Each member has their own status; a row means read. */
+export const itemReads = pgTable(
+  "item_reads",
+  {
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    readAt: timestamptz("read_at").notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.itemId] })],
+);
+
 export const sourceStats = pgTable(
   "source_stats",
   {
@@ -111,6 +127,7 @@ export type Source = typeof sources.$inferSelect;
 export type NewSource = typeof sources.$inferInsert;
 export type Item = typeof items.$inferSelect;
 export type NewItem = typeof items.$inferInsert;
+export type ItemRead = typeof itemReads.$inferSelect;
 export type SourceStat = typeof sourceStats.$inferSelect;
 export type NewSourceStat = typeof sourceStats.$inferInsert;
 export type CollectRun = typeof collectRuns.$inferSelect;

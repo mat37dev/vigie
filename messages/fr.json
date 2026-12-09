@@ -70,7 +70,18 @@
     "next": "Page suivante",
     "pageOf": "Page {page} sur {total}",
     "discardItem": "Écarter : {title}",
-    "signOutFailed": "La déconnexion a échoué. Réessayez."
+    "signOutFailed": "La déconnexion a échoué. Réessayez.",
+    "countUnread": "{count, plural, one {# info à trier} other {# infos à trier}}, {unread, plural, =0 {toutes lues} one {# non lue} other {# non lues}}",
+    "unreadLabel": "Non lu :",
+    "readFilter": "Lecture",
+    "allItems": "Toutes",
+    "unreadOnly": "Non lues",
+    "markRead": "Marquer comme lu",
+    "markUnread": "Marquer comme non lu",
+    "markReadItem": "Marquer comme lu : {title}",
+    "markUnreadItem": "Marquer comme non lu : {title}",
+    "allRead": "Vous avez tout lu dans cette vue.",
+    "showAll": "Afficher toutes les infos"
   },
   "Sources": {
     "title": "État des sources",
