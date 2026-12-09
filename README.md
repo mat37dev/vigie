@@ -120,12 +120,18 @@ The "Retained" page lists the kept items of a pack, the last kept first, with th
 
 For a second opinion, ask for a review at the bottom of a kept item's sheet, with an optional note: the other members see the count in the header and the sheet under "To review" on the "Retained" page, mark the review done with an optional note, and the history stays on the sheet.
 
+## Public pages
+
+What the members keep is readable without an account. The home page links to the page of each pack (`/<locale>/packs/<pack>`), which lists its retained items, the last kept first, 20 per page: title, source, publication date, summary, score out of 6, impact, axis and tags. It filters by axis, tag, source language and period (last 7 or 30 days), and the filters stay in the address, so a filtered view can be shared. A summary written in the other language than the page carries a small language badge. The excerpt of the feed and the names of the members never appear there.
+
+Each page has a title, a description and Open Graph tags, so a shared link shows a preview. Their absolute addresses use `SITE_URL`, or `BETTER_AUTH_URL` when it is not set.
+
 ## Deploying
 
 The site runs on any host that can run a Next.js application next to a Postgres database. On Vercel:
 
 1. Import the repository. `vercel.json` sets the build command to `npm run build:vercel`, which applies pending migrations before building, and runs the functions in Frankfurt (`fra1`); change the region there to stay close to your database.
-2. Set the environment variables: `DATABASE_URL`, `BETTER_AUTH_SECRET` (a random string of at least 32 characters, different from any other environment) and `BETTER_AUTH_URL` (the origin the site is served from, for instance `https://example.org`).
+2. Set the environment variables: `DATABASE_URL`, `BETTER_AUTH_SECRET` (a random string of at least 32 characters, different from any other environment) and `BETTER_AUTH_URL` (the origin the site is served from, for instance `https://example.org`). `SITE_URL` is optional: set it when shared links should use another origin.
 3. Give preview deployments their own database, so that a pull request never migrates or reads the production data.
 4. Create the first users with `npm run user:create` (see [Sign in](#sign-in)), with `DATABASE_URL` pointing at the production database.
 
