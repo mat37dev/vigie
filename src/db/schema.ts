@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   date,
   index,
@@ -17,6 +18,12 @@ import { user } from "./auth-schema";
 
 export const ITEM_STATES = ["new", "filtered", "discarded", "retained"] as const;
 export type ItemState = (typeof ITEM_STATES)[number];
+
+export const SHEET_LANGS = ["fr", "en"] as const;
+export type SheetLang = (typeof SHEET_LANGS)[number];
+
+export const IMPACTS = ["low", "medium", "high"] as const;
+export type Impact = (typeof IMPACTS)[number];
 
 export const SOURCE_STATUSES = ["ok", "error"] as const;
 export type SourceStatus = (typeof SOURCE_STATUSES)[number];
@@ -97,6 +104,46 @@ export const itemReads = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.itemId] })],
 );
 
+/**
+ * The qualification sheet of a kept item, one per item. It outlives a return to the inbox, so keeping the
+ * item again starts from it. The score out of 6 is the number of criteria met: it is computed, not stored.
+ */
+export const itemSheets = pgTable(
+  "item_sheets",
+  {
+    itemId: integer("item_id")
+      .primaryKey()
+      .references(() => items.id, { onDelete: "cascade" }),
+    /** Three lines at most. */
+    summary: text("summary").notNull(),
+    /** Language the summary is written in, which may differ from the item's. */
+    summaryLang: text("summary_lang", { enum: SHEET_LANGS }).notNull(),
+    // The reliability grid: each criterion is met or not.
+    authorIdentity: boolean("author_identity").notNull(),
+    intention: boolean("intention").notNull(),
+    freshness: boolean("freshness").notNull(),
+    evidence: boolean("evidence").notNull(),
+    crossChecked: boolean("cross_checked").notNull(),
+    relevance: boolean("relevance").notNull(),
+    impact: text("impact", { enum: IMPACTS }).notNull(),
+    /** One sentence on the impact. */
+    impactNote: text("impact_note").notNull(),
+    /** One of the pack's axis ids, checked against the pack when the sheet is written. */
+    axis: text("axis").notNull(),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    /** Cross-check links, http or https only. */
+    links: text("links").array().notNull().default(sql`'{}'::text[]`),
+    /** The member who wrote the sheet first; kept when the account is deleted, as an unknown author. */
+    authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    check("item_sheets_summary_lang_check", sql`${table.summaryLang} in ('fr', 'en')`),
+    check("item_sheets_impact_check", sql`${table.impact} in ('low', 'medium', 'high')`),
+  ],
+);
+
 export const sourceStats = pgTable(
   "source_stats",
   {
@@ -128,6 +175,8 @@ export type NewSource = typeof sources.$inferInsert;
 export type Item = typeof items.$inferSelect;
 export type NewItem = typeof items.$inferInsert;
 export type ItemRead = typeof itemReads.$inferSelect;
+export type ItemSheet = typeof itemSheets.$inferSelect;
+export type NewItemSheet = typeof itemSheets.$inferInsert;
 export type SourceStat = typeof sourceStats.$inferSelect;
 export type NewSourceStat = typeof sourceStats.$inferInsert;
 export type CollectRun = typeof collectRuns.$inferSelect;

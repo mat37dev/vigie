@@ -17,7 +17,8 @@ export type CommandResult =
   /** The item was not in the state the command needs. */
   | { status: "unchanged"; itemId: number };
 
-async function run(
+/** Checks the session, then the item id, then applies the change. Shared by the commands on one item. */
+export async function runItemCommand(
   deps: CommandDeps,
   input: CommandInput,
   apply: (itemId: number, user: SessionUser) => Promise<boolean>,
@@ -36,20 +37,20 @@ async function run(
 
 /** Discards a new item for a signed-in member. Any member may act on any item of any pack. */
 export function discardCommand(deps: CommandDeps, input: CommandInput): Promise<CommandResult> {
-  return run(deps, input, (itemId, user) => discardItem(deps.db, itemId, user.id));
+  return runItemCommand(deps, input, (itemId, user) => discardItem(deps.db, itemId, user.id));
 }
 
 /** Puts a discarded item back in the inbox for a signed-in member. */
 export function restoreCommand(deps: CommandDeps, input: CommandInput): Promise<CommandResult> {
-  return run(deps, input, (itemId) => restoreItem(deps.db, itemId));
+  return runItemCommand(deps, input, (itemId) => restoreItem(deps.db, itemId));
 }
 
 /** Marks an item read for the signed-in member only. */
 export function markReadCommand(deps: CommandDeps, input: CommandInput): Promise<CommandResult> {
-  return run(deps, input, (itemId, user) => markRead(deps.db, itemId, user.id));
+  return runItemCommand(deps, input, (itemId, user) => markRead(deps.db, itemId, user.id));
 }
 
 /** Marks an item unread for the signed-in member only. */
 export function markUnreadCommand(deps: CommandDeps, input: CommandInput): Promise<CommandResult> {
-  return run(deps, input, (itemId, user) => markUnread(deps.db, itemId, user.id));
+  return runItemCommand(deps, input, (itemId, user) => markUnread(deps.db, itemId, user.id));
 }

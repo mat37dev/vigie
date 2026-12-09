@@ -81,7 +81,7 @@ describe("database schema", () => {
     }
     const names = result.rows.map((row) => row.table_name);
     expect(names).toEqual(
-      expect.arrayContaining(["collect_runs", "items", "packs", "source_stats", "sources"]),
+      expect.arrayContaining(["collect_runs", "item_sheets", "items", "packs", "source_stats", "sources"]),
     );
   });
 
@@ -125,5 +125,20 @@ describe("database schema", () => {
       `),
     );
     expect(code).toBe("23514");
+  });
+
+  it("a sheet with an unknown impact or summary language is rejected", async () => {
+    await addPack(db, "salesforce");
+    const [{ id }] = await db.insert(items).values(item("salesforce", "hash-1")).returning({ id: items.id });
+
+    const insert = (impact: string, lang: string) =>
+      db.execute(sql`
+        insert into item_sheets (item_id, summary, summary_lang, author_identity, intention, freshness, evidence,
+          cross_checked, relevance, impact, impact_note, axis)
+        values (${id}, 'S', ${lang}, true, false, false, false, false, false, ${impact}, 'N', 'axis')
+      `);
+    expect(await pgErrorCode(insert("huge", "en"))).toBe("23514");
+    expect(await pgErrorCode(insert("low", "de"))).toBe("23514");
+    expect(await pgErrorCode(insert("low", "en"))).toBeUndefined();
   });
 });

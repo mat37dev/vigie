@@ -1,0 +1,79 @@
+import { and, eq, exists, sql } from "drizzle-orm";
+import type { Db } from "@/db/client";
+import { items, itemSheets, packs, type ItemSheet } from "@/db/schema";
+import type { SheetInput } from "./input";
+
+/** The sheet of an item, kept or not, to fill the form; null when the item has none. */
+export async function getSheet(db: Db, itemId: number): Promise<ItemSheet | null> {
+  const [row] = await db.select().from(itemSheets).where(eq(itemSheets.itemId, itemId));
+  return row ?? null;
+}
+
+/** The axis ids of the item's pack, which a sheet must pick from; null when the item does not exist. */
+export async function packAxesOfItem(db: Db, itemId: number): Promise<string[] | null> {
+  const [row] = await db
+    .select({ config: packs.config })
+    .from(items)
+    .innerJoin(packs, eq(items.packId, packs.id))
+    .where(eq(items.id, itemId));
+  return row ? row.config.axes.map((axis) => axis.id) : null;
+}
+
+/**
+ * Keeps a new item: it becomes `retained`, recording who and when, and its sheet is written, in one
+ * transaction. A sheet left by an earlier keep is overwritten, keeping its author and creation date. False,
+ * with nothing written, when the item is not new.
+ *
+ * The state change comes first and only matches a new item: when a discard runs at the same time, the row
+ * lock makes one of the two wait, and the loser then finds the item no longer new.
+ */
+export async function keepItem(db: Db, itemId: number, userId: string, sheet: SheetInput): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const changed = await tx
+      .update(items)
+      .set({ state: "retained", decidedBy: userId, decidedAt: sql`now()` })
+      .where(and(eq(items.id, itemId), eq(items.state, "new")))
+      .returning({ id: items.id });
+    if (changed.length === 0) {
+      return false;
+    }
+    await tx
+      .insert(itemSheets)
+      .values({ itemId, ...sheet, authorId: userId })
+      .onConflictDoUpdate({ target: itemSheets.itemId, set: { ...sheet, updatedAt: sql`now()` } });
+    return true;
+  });
+}
+
+/** Rewrites the sheet of a retained item. False when the item is not retained or has no sheet. */
+export async function editSheet(db: Db, itemId: number, sheet: SheetInput): Promise<boolean> {
+  const changed = await db
+    .update(itemSheets)
+    .set({ ...sheet, updatedAt: sql`now()` })
+    .where(
+      and(
+        eq(itemSheets.itemId, itemId),
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(items)
+            .where(and(eq(items.id, itemId), eq(items.state, "retained"))),
+        ),
+      ),
+    )
+    .returning({ itemId: itemSheets.itemId });
+  return changed.length > 0;
+}
+
+/**
+ * Puts a retained item back in the inbox and clears who and when. Its sheet stays, so keeping the item again
+ * starts from it. False when the item is not retained.
+ */
+export async function returnToInbox(db: Db, itemId: number): Promise<boolean> {
+  const changed = await db
+    .update(items)
+    .set({ state: "new", decidedBy: null, decidedAt: null })
+    .where(and(eq(items.id, itemId), eq(items.state, "retained")))
+    .returning({ id: items.id });
+  return changed.length > 0;
+}
