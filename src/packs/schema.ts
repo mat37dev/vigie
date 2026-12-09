@@ -163,9 +163,29 @@ const secFilingsSource = z.strictObject({
     .default(DEFAULT_SEC_FORMS),
 });
 
-export const SOURCE_TYPES = ["rss", "sec-filings"] as const;
+export const DEFAULT_STOCK_MOVE_THRESHOLD = 5;
 
-const source = z.discriminatedUnion("type", [rssSource, secFilingsSource], {
+/**
+ * The daily close of one share listed in the US: a day whose close moved by `threshold` percent or more from
+ * the previous close becomes an item. There is no `url`: the quote address is built from the symbol.
+ */
+const stockMoveSource = z.strictObject({
+  ...sourceBase,
+  type: z.literal("stock-move"),
+  symbol: z
+    .string("must be a US ticker in capitals, such as CRM or BRK-B")
+    .max(12, "must be a US ticker in capitals, such as CRM or BRK-B")
+    .regex(/^[A-Z0-9]+([.-][A-Z0-9]+)*$/, "must be a US ticker in capitals, such as CRM or BRK-B"),
+  threshold: z
+    .number("must be a percentage, more than 0 and at most 50")
+    .gt(0, "must be a percentage, more than 0 and at most 50")
+    .lte(50, "must be a percentage, more than 0 and at most 50")
+    .default(DEFAULT_STOCK_MOVE_THRESHOLD),
+});
+
+export const SOURCE_TYPES = ["rss", "sec-filings", "stock-move"] as const;
+
+const source = z.discriminatedUnion("type", [rssSource, secFilingsSource, stockMoveSource], {
   // Without this, an unknown or missing type reads "Invalid input".
   error: (issue) =>
     issue.code === "invalid_union" ? `must be one of ${SOURCE_TYPES.map((type) => `"${type}"`).join(", ")}` : undefined,
@@ -181,6 +201,7 @@ export type KeyDate = z.output<typeof keyDate>;
 export type SourceConfig = z.output<typeof source>;
 export type RssSourceConfig = Extract<SourceConfig, { type: "rss" }>;
 export type SecFilingsSourceConfig = Extract<SourceConfig, { type: "sec-filings" }>;
+export type StockMoveSourceConfig = Extract<SourceConfig, { type: "stock-move" }>;
 /** The type of a stored source: a source type of the pack files, or `manual`. */
 export type SourceType = SourceConfig["type"] | "manual";
 export type Pack = { config: PackConfig; sources: SourceConfig[] };
@@ -190,6 +211,11 @@ export function secSubmissionsUrl(cik: string): string {
   return `https://data.sec.gov/submissions/CIK${cik}.json`;
 }
 
+/** Daily prices of a share over the last month, from Yahoo Finance's chart service (free, no key). */
+export function stockChartUrl(symbol: string): string {
+  return `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d`;
+}
+
 /** The address a source is read from: the `url` of a feed, or the one built from the other fields. */
 export function sourceAddress(source: SourceConfig): string {
   switch (source.type) {
@@ -197,6 +223,8 @@ export function sourceAddress(source: SourceConfig): string {
       return source.url;
     case "sec-filings":
       return secSubmissionsUrl(source.cik);
+    case "stock-move":
+      return stockChartUrl(source.symbol);
   }
 }
 

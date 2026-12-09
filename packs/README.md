@@ -96,7 +96,7 @@ The file has a single key, `sources`, holding a list (which may be empty). Sourc
 |---|---|---|---|---|
 | `id` | slug | yes | behaviour | Unique within the pack. The source is stored as `<pack>/<id>`. `manual` is reserved: it is the source of the items members add by hand, which is never fetched. |
 | `name` | string | yes | display | Name of the source, shown on the items and on the sources page. |
-| `type` | `rss` or `sec-filings` | yes | behaviour | What the source is and how it is read. See [Source types](#source-types). |
+| `type` | `rss`, `sec-filings` or `stock-move` | yes | behaviour | What the source is and how it is read. See [Source types](#source-types). |
 | `url` | string | for `rss` only | behaviour | Feed URL, `http` or `https`. Redirects are followed. The other types build their address from their own fields and reject a `url`. |
 | `lang` | `fr` or `en` | yes | descriptive | Language of the source. It is stored on its items and `packs:check` counts the French sources that answered; it does not change how entries are filtered. |
 | `category` | see below | yes | descriptive | Kind of source. `packs:check` counts the distinct categories among the sources that answered. |
@@ -139,6 +139,32 @@ The filings of one company with the US Securities and Exchange Commission (SEC):
 - The SEC asks automated clients to name a contact, so these sources need the setting `SEC_CONTACT` (an e-mail address or an `http(s)` address, never in the repository; see `.env.example`). It is sent in the User-Agent of these requests only, as `Vigie/0.1 (<contact>)`. Without it the source fails with `SEC_CONTACT is not set` and the other sources are not affected. The SEC refuses any User-Agent that mentions GitHub (`HTTP 403`), which is why the project's address is left out and why the contact must not be on `github.com`.
 - With `filter: terms`, a filing passes when a pack term appears in its title or excerpt, for example `results of operations` for earnings. Use `filter: all` to take every filing of the chosen forms.
 
+#### `stock-move`
+
+The daily close of one share listed in the US. A trading day whose close moved by `threshold` percent or more from the previous close, up or down, becomes an item to triage. There is no live price: only sessions that are over are read.
+
+| Field | Type | Required | Effect | Description |
+|---|---|---|---|---|
+| `symbol` | string | yes | behaviour | The ticker, in capitals, as Yahoo Finance writes it: `CRM`, `BRK-B` (a class share takes a hyphen). Up to 12 letters, digits, `-` or `.`. |
+| `threshold` | number | no, default `5` | behaviour | The move, in percent, from which a day becomes an item: more than 0 and at most 50. A move exactly at the threshold counts. |
+
+```yaml
+  - id: salesforce-share
+    name: Salesforce share (CRM)
+    type: stock-move
+    symbol: CRM
+    threshold: 5
+    lang: en
+    category: official
+    method: pull
+    owner: octocat
+    filter: all
+```
+
+- The data comes from Yahoo Finance's chart service, `https://query1.finance.yahoo.com/v8/finance/chart/<symbol>?range=1mo&interval=1d`: free and without a key, but not an official service, so it may change or refuse requests; a failure is reported like any other.
+- Each run looks at the closes of the last 10 trading days whose session is over (16:00 in New York) and compares each with the previous available close. A holiday or a day without a close is skipped, so the day after it is compared with the last close before it. A share listed outside the US is refused (`not a US listing`).
+- The title is neutral, `CRM +5.2 % on 2026-12-08` or `CRM −6.1 % on 2026-12-08` (with a real minus sign); the excerpt is `Close 174.69 (previous 183.38)`. The title does not hold the company's name, so with `filter: terms` a move passes only if a pack term is the ticker: use `filter: all`.
+
 ## How terms match
 
 The same matching is used for `terms` and for axis `keywords`. The text tested is the title followed by the excerpt (both cleaned of HTML tags, entities decoded). The excerpt is the feed's short description, cut to 500 characters, and the title is cut to 300: what comes after is not seen.
@@ -177,6 +203,14 @@ A `sec-filings` source gives one entry per filing of its forms:
 | `<company> files <form> (<day>)`, the day being the report date (the period of a 10-Q, the event of an 8-K), else the filing date; followed by `: <description>` when the primary document's description says more than the form | the filing's index page on `sec.gov`, which lists its documents | for an 8-K, its items with their names (`Item 2.02 Results of Operations and Financial Condition; Item 9.01 ...`); else empty | the time the SEC accepted the filing, else the filing date at midnight UTC |
 
 A row of the index that is malformed (no accession number) is skipped; a body that is not a submissions index is an error (`not a filings index`).
+
+A `stock-move` source gives one entry per trading day that moved enough:
+
+| Title | Link | Excerpt | Date |
+|---|---|---|---|
+| `<symbol> <+x.x %, or −x.x %> on <day>` | the share's daily prices on Yahoo Finance, with the day in the address (`https://finance.yahoo.com/quote/CRM/history?d=2026-12-08`), so that each day is its own item and a day seen again at the next run is a duplicate | `Close <close> (previous <previous close>)` | that day at 16:00 in New York |
+
+An unknown symbol is an error (`HTTP 404 (no quote for this symbol)` or `no quote for this symbol`), and so is an answer that is not a price series (`not a quote series`). A day without a close is skipped without error; fewer than two closes give no entry.
 
 Of an item the collector keeps the title, the link, the date, the source and this short excerpt. The excerpt is private.
 
@@ -240,7 +274,7 @@ garden-news  ok           20  2026-12-08  3/20
 
 - `entries` is how many usable entries the source gave (feed entries, filings), 50 at most; `newest` is the date of the most recent one, or `-` when no entry has a date.
 - `passing` is `passing/entries`: how many of them would be stored as `new` with the source's own `filter`. A `terms` source with `0/50` means the terms do not fit that feed: fix the terms, or use `filter: all` if the feed is wholly on topic. A source with `all` always shows `n/n`.
-- A failed source shows `error: <reason>` instead of `ok`, for example `HTTP 503`, `timeout after 15000 ms`, `not a feed`, `SEC_CONTACT is not set` or `network error: ...`. It reads `.env`, like the collector, so `SEC_CONTACT` can be set there. The command still exits with code 0; it exits with code 1 only when a pack file is invalid or the pack id is unknown.
+- A failed source shows `error: <reason>` instead of `ok`, for example `HTTP 503`, `timeout after 15000 ms`, `not a feed`, `SEC_CONTACT is not set`, `no quote for this symbol` or `network error: ...`. It reads `.env`, like the collector, so `SEC_CONTACT` can be set there. The command still exits with code 0; it exits with code 1 only when a pack file is invalid or the pack id is unknown.
 - The last line counts the sources that answered, how many of them are French, and which categories they cover.
 
 ## Changing packs over time
@@ -249,7 +283,7 @@ The collector copies the pack files into the database before every run, so the f
 
 | Change | What happens |
 |---|---|
-| Edit the `name`, `url`, `cik`, `forms`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with. |
+| Edit the `name`, `url`, `cik`, `forms`, `symbol`, `threshold`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with. |
 | Rename a source `id` | The new id is a new source with no history; the old one is marked removed. Items stay attached to the old source. As both feeds return the same addresses, nothing is stored twice. |
 | Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page. Its items stay in the inbox. |
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |

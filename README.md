@@ -68,6 +68,8 @@ Two related commands need no database: `npm run packs:validate` checks the pack 
 
 Besides feeds, a source can read the filings of a company with the US Securities and Exchange Commission (`type: sec-filings`, see [packs/README.md](packs/README.md#sec-filings)). The SEC asks automated clients to name a contact, so these sources need `SEC_CONTACT`, an e-mail address or a web address where the people who run the collection can be reached; without it they fail with `SEC_CONTACT is not set` and the other sources are collected as usual.
 
+A source can also watch the daily close of a US share (`type: stock-move`, see [packs/README.md](packs/README.md#stock-move)): a day whose close moved by at least a threshold, 5 % by default, becomes an item to triage, with the change and the date. The prices come from Yahoo Finance, free and without a key; there is no live price display.
+
 ### On a schedule
 
 `.github/workflows/collect.yml` runs the collector three times a day (05:17, 11:17 and 17:17 UTC) and can be started by hand from the Actions tab or with `gh workflow run Collect`. It applies pending migrations first, and its run summary lists every source. To use it in your own copy of the repository, add the connection string as a repository secret:
