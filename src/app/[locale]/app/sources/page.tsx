@@ -4,6 +4,16 @@ import { requireUser } from "@/auth/session";
 import { getDb } from "@/db/client";
 import { errorPreview, formatDateTime, localized } from "@/inbox/format";
 import { listPacks, listSourceHealth } from "@/inbox/queries";
+import { pageFrame, pageTitle } from "@/components/ui";
+
+// Cells are left-aligned, except the numbers column, which adds its own alignment.
+const cellBase = "border-b border-line px-3 py-2.5 align-top first:pl-0";
+const cell = `${cellBase} text-left`;
+const numCell = `${cellBase} text-right tabular-nums`;
+const headBase = "border-b-2 border-ink px-3 py-2.5 align-top text-[0.8125rem] font-bold whitespace-nowrap text-muted first:pl-0";
+const headCell = `${headBase} text-left`;
+const numHeadCell = `${headBase} text-right`;
+const status = "inline-flex items-center gap-1.5 whitespace-nowrap before:size-[0.5625rem] before:rounded-full before:bg-current";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -26,47 +36,47 @@ export default async function SourcesPage({ params }: Props) {
   );
 
   return (
-    <main className="main main-app">
-      <h1>{t("title")}</h1>
+    <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
+      <h1 className={pageTitle}>{t("title")}</h1>
       {sections.length === 0 ? <p>{t("noPacks")}</p> : null}
       {sections.map(({ pack, sources }) => (
-        <section key={pack.id} className="sources-pack">
-          <h2>{localized(pack.config.name, locale)}</h2>
-          <div className="table-wrap">
-            <table className="table">
+        <section key={pack.id} className="mt-10 first-of-type:mt-0">
+          <h2 className="mt-7 mb-3 text-[1.875rem]">{localized(pack.config.name, locale)}</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-[0.9375rem]">
               <thead>
                 <tr>
-                  <th scope="col">{t("name")}</th>
-                  <th scope="col">{t("owner")}</th>
-                  <th scope="col">{t("lastRun")}</th>
-                  <th scope="col">{t("status")}</th>
-                  <th scope="col">{t("error")}</th>
-                  <th scope="col" className="num">
+                  <th scope="col" className={headCell}>{t("name")}</th>
+                  <th scope="col" className={headCell}>{t("owner")}</th>
+                  <th scope="col" className={headCell}>{t("lastRun")}</th>
+                  <th scope="col" className={headCell}>{t("status")}</th>
+                  <th scope="col" className={headCell}>{t("error")}</th>
+                  <th scope="col" className={numHeadCell}>
                     {t("newItems")}
                   </th>
-                  <th scope="col">{t("removed")}</th>
+                  <th scope="col" className={headCell}>{t("removed")}</th>
                 </tr>
               </thead>
               <tbody>
                 {sources.map((source) => (
                   <tr key={source.id}>
-                    <th scope="row">{source.name}</th>
-                    <td>{source.owner}</td>
-                    <td className="nowrap">{source.lastRunAt ? formatDateTime(source.lastRunAt, locale) : t("never")}</td>
-                    <td>
+                    <th scope="row" className={`${cell} font-bold`}>{source.name}</th>
+                    <td className={cell}>{source.owner}</td>
+                    <td className={`${cell} whitespace-nowrap`}>{source.lastRunAt ? formatDateTime(source.lastRunAt, locale) : t("never")}</td>
+                    <td className={cell}>
                       {source.lastStatus === "ok" ? (
-                        <span className="status status-ok">{t("statusOk")}</span>
+                        <span className={`${status} text-ok`}>{t("statusOk")}</span>
                       ) : source.lastStatus === "error" ? (
-                        <span className="status status-error">{t("statusError")}</span>
+                        <span className={`${status} font-bold text-error`}>{t("statusError")}</span>
                       ) : (
                         "–"
                       )}
                     </td>
-                    <td className="error-cell">
+                    <td className={`${cell} min-w-48 wrap-anywhere`}>
                       <ErrorText error={source.lastError} />
                     </td>
-                    <td className="num">{source.newCount}</td>
-                    <td>{source.removed ? t("yes") : "–"}</td>
+                    <td className={numCell}>{source.newCount}</td>
+                    <td className={cell}>{source.removed ? t("yes") : "–"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -88,11 +98,11 @@ function ErrorText({ error }: { error: string | null }) {
     return preview;
   }
   return (
-    <details className="error-details">
-      <summary>
-        <span className="error-clamp">{preview}</span>
+    <details>
+      <summary className="cursor-pointer">
+        <span className="line-clamp-2 align-top">{preview}</span>
       </summary>
-      <p>{error}</p>
+      <p className="mt-2 mb-0 whitespace-pre-wrap">{error}</p>
     </details>
   );
 }

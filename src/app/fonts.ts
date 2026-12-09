@@ -2,12 +2,12 @@ import { Atkinson_Hyperlegible_Next, Big_Shoulders, Big_Shoulders_Stencil } from
 
 // Self-hosted at build time by next/font: no request to a font service from the visitor's browser.
 // next/font has no fallback metrics for these families, so the size-adjusted fallback is turned off and the
-// stacks in globals.css apply while the fonts load.
+// font stacks of the theme in globals.css apply while the fonts load.
 
 /** Body text: designed for legibility, including for readers with low vision. */
 export const bodyFont = Atkinson_Hyperlegible_Next({
   subsets: ["latin", "latin-ext"],
-  variable: "--font-body",
+  variable: "--font-atkinson",
   display: "swap",
   adjustFontFallback: false,
 });
@@ -15,7 +15,7 @@ export const bodyFont = Atkinson_Hyperlegible_Next({
 /** Page titles: a condensed face in the spirit of painted signage. */
 export const displayFont = Big_Shoulders({
   subsets: ["latin", "latin-ext"],
-  variable: "--font-display",
+  variable: "--font-big-shoulders",
   display: "swap",
   adjustFontFallback: false,
 });
@@ -23,7 +23,7 @@ export const displayFont = Big_Shoulders({
 /** The wordmark only. */
 export const stencilFont = Big_Shoulders_Stencil({
   subsets: ["latin"],
-  variable: "--font-stencil",
+  variable: "--font-big-shoulders-stencil",
   display: "swap",
   adjustFontFallback: false,
 });

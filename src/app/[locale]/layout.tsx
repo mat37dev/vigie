@@ -38,10 +38,11 @@ export default async function LocaleLayout({ children, params }: Props) {
     <html lang={locale} className={`${bodyFont.variable} ${displayFont.variable} ${stencilFont.variable}`}>
       <body>
         <NextIntlClientProvider>
-          <div className="site">
+          {/* While the undo bar of the inbox is fixed at the bottom, the page keeps room for it. */}
+          <div className="flex min-h-screen flex-col has-[[data-undo-bar]]:pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
             {children}
-            <footer className="footer">
-              <p>{t("disclaimer")}</p>
+            <footer className="mx-auto w-full max-w-page border-t border-line px-6 pt-5 pb-7 text-sm text-muted max-sm:px-4">
+              <p className="m-0">{t("disclaimer")}</p>
             </footer>
           </div>
         </NextIntlClientProvider>

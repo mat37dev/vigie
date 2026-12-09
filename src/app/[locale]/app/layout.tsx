@@ -20,13 +20,16 @@ async function Shell({ locale, children }: { locale: string; children: React.Rea
   return (
     <>
       <SiteHeader locale={locale} homeLabel={header("home")}>
-        <nav className="app-nav" aria-label={t("navigation")}>
+        <nav className="flex flex-wrap gap-x-6" aria-label={t("navigation")}>
           <NavLink href={`/${locale}/app/inbox`}>{t("inbox")}</NavLink>
           <NavLink href={`/${locale}/app/sources`}>{t("sources")}</NavLink>
         </nav>
-        <form action={signOut} className="app-signout">
+        <form action={signOut} className="ml-auto flex items-center">
           <input type="hidden" name="locale" value={locale} />
-          <button type="submit" className="link-button">
+          <button
+            type="submit"
+            className="inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-[0.9375rem] text-muted underline underline-offset-[0.15em] hover:text-ink"
+          >
             {t("signOut")}
           </button>
         </form>

@@ -68,8 +68,8 @@ describe("ItemRow", () => {
   it("omits the axes list and the excerpt when there are none", () => {
     const markup = render({ axes: [], excerpt: "" });
 
-    expect(markup).not.toContain("item-axes");
-    expect(markup).not.toContain("item-excerpt");
+    expect(markup).not.toContain("data-axes");
+    expect(markup).not.toContain("data-excerpt");
   });
 
   it("renders its children after the content", () => {
