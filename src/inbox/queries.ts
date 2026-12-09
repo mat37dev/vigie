@@ -2,6 +2,7 @@ import { and, asc, desc, eq, exists, gte, inArray, isNull, not, sql, type SQL } 
 import type { Db } from "@/db/client";
 import { itemReads, items, packs, readBatches, sources, type SourceStatus } from "@/db/schema";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
+import { matchesSearch } from "./search";
 
 export const INBOX_PAGE_SIZE = 50;
 
@@ -66,13 +67,15 @@ function normalizePage(page: number): number {
  * pack file while handles are stored in lower case, so the comparison ignores case.
  *
  * `readerId` is the member looking at the inbox: each item says whether they have read it, and
- * `unreadOnly` keeps only the ones they have not. `total` counts every item to triage and `unread` the
- * reader's unread ones, both before `unreadOnly` and pagination.
+ * `unreadOnly` keeps only the ones they have not. `search` keeps the items whose title or excerpt holds every
+ * word typed, ignoring case and accents. `total` counts every item to triage and `unread` the reader's unread
+ * ones, both before the search, `unreadOnly` and pagination; `shown` counts the items of the view itself
+ * (search and `unreadOnly` applied), which the pages follow.
  */
 export async function listInbox(
   db: Db,
-  opts: { packId: string; ownerHandle?: string; page: number; readerId?: string; unreadOnly?: boolean },
-): Promise<{ items: InboxItem[]; total: number; unread: number }> {
+  opts: { packId: string; ownerHandle?: string; page: number; readerId?: string; unreadOnly?: boolean; search?: string },
+): Promise<{ items: InboxItem[]; total: number; unread: number; shown: number }> {
   const page = normalizePage(opts.page);
   const toTriage = and(
     eq(items.packId, opts.packId),
@@ -89,7 +92,8 @@ export async function listInbox(
             .where(and(eq(itemReads.itemId, items.id), eq(itemReads.userId, opts.readerId))),
         );
   const unread = and(toTriage, not(readByReader));
-  const shown = opts.unreadOnly ? unread : toTriage;
+  const searched = matchesSearch(opts.search, [items.title, items.excerpt]);
+  const shown = and(opts.unreadOnly ? unread : toTriage, searched);
 
   const count = (where: SQL | undefined) =>
     db
@@ -99,7 +103,7 @@ export async function listInbox(
       .where(where)
       .then(([row]) => row?.total ?? 0);
 
-  const [rows, total, unreadCount] = await Promise.all([
+  const [rows, total, unreadCount, shownCount] = await Promise.all([
     db
       .select({
         id: items.id,
@@ -121,9 +125,16 @@ export async function listInbox(
       .offset((page - 1) * INBOX_PAGE_SIZE),
     count(toTriage),
     count(unread),
+    // Without a search the view is one of the two counts above: no need to count it again.
+    searched === undefined ? undefined : count(shown),
   ]);
 
-  return { items: rows, total, unread: unreadCount };
+  return {
+    items: rows,
+    total,
+    unread: unreadCount,
+    shown: shownCount ?? (opts.unreadOnly ? unreadCount : total),
+  };
 }
 
 /**

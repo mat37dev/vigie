@@ -4,6 +4,7 @@ import { user } from "@/db/auth-schema";
 import type { Db } from "@/db/client";
 import { items, itemSheets, sheetReviews, sources, type Impact } from "@/db/schema";
 import { sourceName } from "@/inbox/queries";
+import { matchesSearch } from "@/inbox/search";
 import { awaitingReviewBy, openReviewOf } from "@/reviews/queries";
 import { sheetScore } from "@/sheets/fields";
 import type { SourceLang } from "./params";
@@ -45,6 +46,8 @@ export type RetainedQuery = {
   since?: Date;
   /** Keeps the items with an open review request made by anyone but this member (a user id). */
   toReviewBy?: string;
+  /** Keeps the items whose title, excerpt or sheet summary holds every word, ignoring case and accents. */
+  search?: string;
 };
 
 /** A member, as the author filter offers them. */
@@ -68,7 +71,7 @@ function normalizePage(page: number): number {
 /**
  * The retained items of a pack with their sheet, the decision most recently made first, 50 per page. The
  * filters combine: the sheet's axis, one of its tags, the language of the item's source, the author of the
- * sheet, the earliest decision date and the open review requests made by others.
+ * sheet, the earliest decision date, the open review requests made by others and a search.
  *
  * `total` counts the items that match the filters, before pagination; `packTotal` counts every retained item
  * of the pack, so the page can tell an empty pack from filters that match nothing.
@@ -87,6 +90,7 @@ export async function listRetained(
     opts.authorHandle === undefined ? undefined : sql`lower(${user.handle}) = lower(${opts.authorHandle})`,
     opts.since === undefined ? undefined : gte(items.decidedAt, opts.since),
     opts.toReviewBy === undefined ? undefined : awaitingReviewBy(opts.toReviewBy),
+    matchesSearch(opts.search, [items.title, items.excerpt, itemSheets.summary]),
   );
 
   const count = (where: SQL | undefined) =>

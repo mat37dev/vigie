@@ -1,5 +1,5 @@
-/** Longest `returnTo` accepted; an inbox address is far shorter. */
-const RETURN_TO_MAX_LENGTH = 512;
+/** Longest `returnTo` accepted; an inbox address is far shorter, even with a search percent-encoded in it. */
+const RETURN_TO_MAX_LENGTH = 1024;
 
 /** Any origin works here: it only serves to check that a path stays on the site. */
 const PROBE_ORIGIN = "https://vigie.invalid";

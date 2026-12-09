@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/auth/session";
 import { LastPageLink, Pagination } from "@/components/pagination";
+import { SearchForm } from "@/components/search-form";
 import { RetainedRow } from "@/components/retained-row";
 import {
   button,
@@ -103,6 +104,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
     authorHandle: filters.author,
     since: periodStart(filters.period, new Date()),
     toReviewBy: filters.review === "todo" ? user.id : undefined,
+    search: filters.q,
   });
   const lastPage = Math.max(1, Math.ceil(total / RETAINED_PAGE_SIZE));
   const view: RetainedView = { pack: pack.id, ...filters };
@@ -170,6 +172,12 @@ export default async function RetainedPage({ params, searchParams }: Props) {
       ) : (
         <>
           <section aria-label={t("filters")} className="mb-2">
+            <SearchForm
+              action={`/${locale}/app/retained`}
+              hidden={{ pack: pack.id, ...filters, q: undefined }}
+              value={filters.q}
+              labels={{ label: t("search"), submit: t("searchSubmit") }}
+            />
             <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span id="filter-lang" className="text-sm font-bold">
@@ -262,6 +270,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
               </label>
               {filters.period ? <input type="hidden" name="period" value={filters.period} /> : null}
               {filters.review ? <input type="hidden" name="review" value={filters.review} /> : null}
+              {filters.q ? <input type="hidden" name="q" value={filters.q} /> : null}
               <button type="submit" className={button}>
                 {t("apply")}
               </button>
@@ -288,6 +297,13 @@ export default async function RetainedPage({ params, searchParams }: Props) {
                   {t("clearFilters")}
                 </Link>
               </div>
+            ) : null}
+
+            {filters.q ? (
+              <p role="status" className="mt-3 mb-1">
+                {t("results", { count: total, q: filters.q })}{" "}
+                <Link href={without("q")}>{t("clearSearch")}</Link>
+              </p>
             ) : null}
           </section>
 
@@ -345,7 +361,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
             <LastPageLink locale={locale} href={retainedPath(locale, { ...view, page: lastPage })} />
           ) : (
             <p>
-              {filters.review && active.length === 1 ? t("emptyToReview") : t("emptyFilters")} <Link href={retainedPath(locale, { pack: pack.id })}>{t("clearFilters")}</Link>
+              {filters.review && active.length === 1 && !filters.q ? t("emptyToReview") : t("emptyFilters")} <Link href={retainedPath(locale, { pack: pack.id })}>{t("clearFilters")}</Link>
             </p>
           )}
 

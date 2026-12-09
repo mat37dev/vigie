@@ -4,9 +4,10 @@ export type FilterResult = { passes: boolean; axes: string[] };
 
 /**
  * Lower-case, strip accents, turn typographic apostrophes and backticks into a straight apostrophe, and
- * collapse every whitespace run (no-break spaces included) to one space.
+ * collapse every whitespace run (no-break spaces included) to one space. The search of the inbox folds the
+ * words typed the same way.
  */
-function fold(value: string): string {
+export function fold(value: string): string {
   return value
     .normalize("NFD")
     .replace(/\p{M}/gu, "")

@@ -1,4 +1,5 @@
 import { firstValue } from "@/inbox/params";
+import { parseSearch } from "@/inbox/search";
 import type { SourceConfig } from "@/packs/schema";
 import { TAG_MAX_LENGTH, TAG_PATTERN } from "@/sheets/fields";
 
@@ -28,6 +29,8 @@ export type RetainedFilters = {
   author?: string;
   period?: RetainedPeriod;
   review?: ReviewFilter;
+  /** Words to find in the title, the excerpt or the sheet's summary. */
+  q?: string;
 };
 
 export type RetainedView = RetainedFilters & { pack?: string; page?: number };
@@ -81,13 +84,16 @@ export function parseRetainedFilters(
     author: parseAuthor(firstValue(query.author), choices.authors),
     period: parsePeriod(firstValue(query.period)),
     review: parseReviewFilter(firstValue(query.review)),
+    q: parseSearch(firstValue(query.q)),
   };
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined)) as RetainedFilters;
 }
 
 /** Whether any filter is set. */
 export function hasFilters(filters: RetainedFilters): boolean {
-  return Boolean(filters.axis || filters.tag || filters.lang || filters.author || filters.period || filters.review);
+  return Boolean(
+    filters.axis || filters.tag || filters.lang || filters.author || filters.period || filters.review || filters.q,
+  );
 }
 
 /** The earliest decision date the period keeps, counted back from `now`; undefined without a period. */
@@ -109,6 +115,7 @@ export function retainedPath(locale: string, view: RetainedView = {}): string {
     ["author", view.author],
     ["period", view.period],
     ["review", view.review],
+    ["q", view.q],
     ["page", view.page && view.page > 1 ? String(view.page) : undefined],
   ];
   for (const [key, value] of entries) {
