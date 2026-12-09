@@ -3,7 +3,7 @@ import type { Impact } from "@/db/schema";
 import { safeHttpUrl } from "@/inbox/params";
 import { LangBadge } from "./lang-badge";
 import { badge, IMPACT_BADGE } from "./retained-row";
-import { button } from "./ui";
+import { button, sectionLabel } from "./ui";
 
 type LinkTo = { name: string; href: string };
 
@@ -46,8 +46,6 @@ export type PublicItemSheetProps = {
     links: string;
   };
 };
-
-const sectionTitle = "mt-0 mb-2 font-sans text-sm font-bold tracking-normal uppercase text-muted";
 
 /**
  * The public page of a retained item: what its sheet says, and nothing private (no excerpt, no member). It
@@ -98,7 +96,7 @@ export function PublicItemSheet(props: PublicItemSheetProps) {
       </dl>
 
       <section aria-labelledby="item-summary" className="mb-8">
-        <h2 id="item-summary" className={sectionTitle}>
+        <h2 id="item-summary" className={sectionLabel}>
           {labels.summary}
         </h2>
         <div className="flex items-start gap-2.5">
@@ -114,9 +112,9 @@ export function PublicItemSheet(props: PublicItemSheetProps) {
       </section>
 
       <section aria-labelledby="item-reliability" className="mb-8">
-        <h2 id="item-reliability" className={`${sectionTitle} flex flex-wrap items-center gap-x-3`}>
+        <h2 id="item-reliability" className={`${sectionLabel} flex flex-wrap items-center gap-x-3`}>
           {labels.reliability}
-          <span data-score className={`${badge} border-line-strong text-[0.8125rem] font-bold tracking-normal text-ink normal-case tabular-nums`}>
+          <span data-score className={`${badge} border-line-strong font-sans text-[0.8125rem] font-bold tracking-normal text-ink tabular-nums`}>
             {props.scoreLabel}
           </span>
         </h2>
@@ -139,7 +137,7 @@ export function PublicItemSheet(props: PublicItemSheetProps) {
       </section>
 
       <section aria-labelledby="item-impact" className="mb-8">
-        <h2 id="item-impact" className={sectionTitle}>
+        <h2 id="item-impact" className={sectionLabel}>
           {labels.impact}
         </h2>
         <p className="m-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -154,7 +152,7 @@ export function PublicItemSheet(props: PublicItemSheetProps) {
 
       {props.tags.length > 0 ? (
         <section aria-labelledby="item-tags" className="mb-8">
-          <h2 id="item-tags" className={sectionTitle}>
+          <h2 id="item-tags" className={sectionLabel}>
             {labels.tags}
           </h2>
           <ul data-tags className="m-0 flex list-none flex-wrap gap-2 p-0">
@@ -174,7 +172,7 @@ export function PublicItemSheet(props: PublicItemSheetProps) {
 
       {links.length > 0 ? (
         <section aria-labelledby="item-links" className="mb-8">
-          <h2 id="item-links" className={sectionTitle}>
+          <h2 id="item-links" className={sectionLabel}>
             {labels.links}
           </h2>
           <ul data-links className="m-0 flex list-none flex-col gap-1.5 p-0">
