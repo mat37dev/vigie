@@ -54,6 +54,13 @@ describe("PublicItemRow", () => {
     expect(markup).toContain('<span class="sr-only"> (opens in a new tab)</span>');
   });
 
+  it("links the item page in the same tab", () => {
+    const markup = render({ link: { href: "/en/items/42" } });
+
+    expect(markup).toMatch(/<a[^>]*href="\/en\/items\/42"[^>]*>A post<\/a>/);
+    expect(markup).not.toContain('target="_blank"');
+  });
+
   it("leaves the title as text without a link", () => {
     const markup = render({ link: null });
 

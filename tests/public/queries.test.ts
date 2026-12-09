@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { itemSheets, type NewItem, type NewItemSheet } from "@/db/schema";
-import { getPublicPack, listPublicItems } from "@/public/queries";
+import { getPublicItem, getPublicPack, listPublicItems } from "@/public/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack, addUser } from "../helpers/inbox";
 
@@ -202,5 +202,65 @@ describe("listPublicItems", () => {
         expect(ids(await listPublicItems(db, { packId: PACK, page }))).toEqual(kept.slice(0, 20));
       }
     });
+  });
+});
+
+describe("getPublicItem", () => {
+  it("returns a retained item with its pack and its sheet, without the excerpt or the author", async () => {
+    const id = await addKept({
+      item: { title: "A kept post", url: "https://example.com/kept", publishedAt: daysAgo(4) },
+      sheet: { tags: ["lwc"], links: ["https://example.org/a"], impactNote: "It changes the build." },
+    });
+
+    const item = await getPublicItem(db, id);
+
+    expect(item).toEqual({
+      id,
+      title: "A kept post",
+      url: "https://example.com/kept",
+      sourceName: "English feed",
+      publishedAt: daysAgo(4),
+      collectedAt: expect.any(Date),
+      decidedAt: daysAgo(1),
+      pack: { id: PACK, config: expect.objectContaining({ id: PACK }) },
+      summary: "What changed.",
+      summaryLang: "en",
+      criteria: {
+        authorIdentity: true,
+        intention: true,
+        freshness: false,
+        evidence: true,
+        crossChecked: false,
+        relevance: true,
+      },
+      score: 4,
+      impact: "medium",
+      impactNote: "It changes the build.",
+      axis: "components",
+      tags: ["lwc"],
+      links: ["https://example.org/a"],
+    });
+    expect(JSON.stringify(item)).not.toContain("PRIVATE-EXCERPT");
+    expect(JSON.stringify(item)).not.toContain("alice");
+  });
+
+  it("shows the source name typed for an item added by hand", async () => {
+    const id = await addKept({ sourceKey: "manual", item: { sourceLabel: "A LinkedIn post" } });
+
+    expect((await getPublicItem(db, id))?.sourceName).toBe("A LinkedIn post");
+  });
+
+  it("returns null for an item that is not retained, even with a sheet, and for an unknown id", async () => {
+    for (const state of ["new", "discarded", "filtered"] as const) {
+      const id = await addKept({ item: { state } });
+      expect(await getPublicItem(db, id), state).toBeNull();
+    }
+    expect(await getPublicItem(db, 999_999)).toBeNull();
+  });
+
+  it("returns null for a retained item without a sheet", async () => {
+    const id = await addItem(db, PACK, { sourceKey: "en-feed", state: "retained", decidedAt: daysAgo(1) });
+
+    expect(await getPublicItem(db, id)).toBeNull();
   });
 });

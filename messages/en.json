@@ -89,6 +89,21 @@
     "emptyPack": "No item of this topic has been published yet.",
     "emptyFilters": "No item matches these filters."
   },
+  "PublicItem": {
+    "back": "Back to {pack}",
+    "readOriginal": "Read the original",
+    "published": "Published on {date}",
+    "kept": "Kept on {date}",
+    "pack": "Topic",
+    "axis": "Axis",
+    "summary": "Summary",
+    "reliability": "Reliability",
+    "met": "Met",
+    "notMet": "Not met",
+    "impact": "Impact",
+    "tags": "Tags",
+    "links": "Cross-check links"
+  },
   "App": {
     "navigation": "Main navigation",
     "inbox": "Inbox",

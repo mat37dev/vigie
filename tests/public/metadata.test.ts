@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { oneLine, publicMetadata, siteOrigin } from "@/public/metadata";
+import { oneLine, publicItemMetadata, publicMetadata, siteOrigin } from "@/public/metadata";
 import { publicPackPath } from "@/public/params";
 
 describe("siteOrigin", () => {
@@ -55,5 +55,30 @@ describe("publicMetadata", () => {
       },
       twitter: { card: "summary", title: "Salesforce · Vigie", description: "What changed in the platform." },
     });
+  });
+});
+
+describe("publicItemMetadata", () => {
+  it("uses the item's title and its summary on one line, as an article at the item's address", () => {
+    const metadata = publicItemMetadata(
+      "fr",
+      { id: 42, title: "A kept post", summary: "What changed.\nWhy it matters." },
+      "https://vigie.example.org",
+    );
+
+    expect(metadata.title).toBe("A kept post · Vigie");
+    expect(metadata.description).toBe("What changed. Why it matters.");
+    expect(metadata.alternates).toEqual({
+      canonical: "https://vigie.example.org/fr/items/42",
+      languages: { fr: "https://vigie.example.org/fr/items/42", en: "https://vigie.example.org/en/items/42" },
+    });
+    expect(metadata.openGraph).toMatchObject({
+      title: "A kept post · Vigie",
+      description: "What changed. Why it matters.",
+      type: "article",
+      locale: "fr_FR",
+      url: "https://vigie.example.org/fr/items/42",
+    });
+    expect(metadata.twitter).toEqual({ card: "summary", title: "A kept post · Vigie", description: "What changed. Why it matters." });
   });
 });

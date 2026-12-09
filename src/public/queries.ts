@@ -5,7 +5,7 @@ import { sourceName } from "@/inbox/queries";
 import type { PackConfig } from "@/packs/schema";
 import type { SourceLang } from "@/retained/params";
 import { sourceLang } from "@/retained/queries";
-import { sheetScore } from "@/sheets/fields";
+import { sheetScore, type Criterion } from "@/sheets/fields";
 
 /*
  * What the public pages read. Only retained items are public, and only what their sheet says about them: the
@@ -128,4 +128,67 @@ export async function listPublicItems(
     }),
   );
   return { items: listed, total, packTotal };
+}
+
+/** A retained item as its public page shows it: the item, its pack and its whole sheet but the author. */
+export type PublicItemDetails = {
+  id: number;
+  title: string;
+  url: string;
+  sourceName: string;
+  publishedAt: Date | null;
+  collectedAt: Date;
+  decidedAt: Date | null;
+  pack: PublicPack;
+  summary: string;
+  summaryLang: SheetLang;
+  /** Each criterion of the reliability grid, met or not. */
+  criteria: Record<Criterion, boolean>;
+  score: number;
+  impact: Impact;
+  impactNote: string;
+  axis: string;
+  tags: string[];
+  /** As stored; the page renders only the http(s) ones as links. */
+  links: string[];
+};
+
+/** A retained item with its sheet; null when it does not exist or is not retained. */
+export async function getPublicItem(db: Db, itemId: number): Promise<PublicItemDetails | null> {
+  const [row] = await db
+    .select({
+      id: items.id,
+      title: items.title,
+      url: items.url,
+      sourceName: sourceName(),
+      publishedAt: items.publishedAt,
+      collectedAt: items.collectedAt,
+      decidedAt: items.decidedAt,
+      packId: packs.id,
+      packConfig: packs.config,
+      summary: itemSheets.summary,
+      summaryLang: itemSheets.summaryLang,
+      authorIdentity: itemSheets.authorIdentity,
+      intention: itemSheets.intention,
+      freshness: itemSheets.freshness,
+      evidence: itemSheets.evidence,
+      crossChecked: itemSheets.crossChecked,
+      relevance: itemSheets.relevance,
+      impact: itemSheets.impact,
+      impactNote: itemSheets.impactNote,
+      axis: itemSheets.axis,
+      tags: itemSheets.tags,
+      links: itemSheets.links,
+    })
+    .from(items)
+    .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
+    .innerJoin(sources, eq(items.sourceId, sources.id))
+    .innerJoin(packs, eq(items.packId, packs.id))
+    .where(and(eq(items.id, itemId), eq(items.state, "retained")));
+  if (!row) {
+    return null;
+  }
+  const { packId, packConfig, authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...rest } = row;
+  const criteria = { authorIdentity, intention, freshness, evidence, crossChecked, relevance };
+  return { ...rest, pack: { id: packId, config: packConfig }, criteria, score: sheetScore(criteria) };
 }

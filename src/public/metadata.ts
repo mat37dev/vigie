@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LOCALES } from "@/i18n/config";
+import { publicItemPath } from "./params";
 
 const FALLBACK_ORIGIN = "http://localhost:3000";
 
@@ -75,4 +76,20 @@ export function publicMetadata({
     },
     twitter: { card: "summary", title, description: text },
   };
+}
+
+/** The metadata of the public page of an item: its title, and its summary as the description. */
+export function publicItemMetadata(
+  locale: string,
+  item: { id: number; title: string; summary: string },
+  origin: string = siteOrigin(),
+): Metadata {
+  return publicMetadata({
+    locale,
+    pathFor: (target) => publicItemPath(target, item.id),
+    title: `${item.title} · Vigie`,
+    description: item.summary,
+    type: "article",
+    origin,
+  });
 }

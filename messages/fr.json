@@ -89,6 +89,21 @@
     "emptyPack": "Aucune info de cette thématique n'est encore publiée.",
     "emptyFilters": "Aucune info ne correspond à ces filtres."
   },
+  "PublicItem": {
+    "back": "Retour à {pack}",
+    "readOriginal": "Lire l'article d'origine",
+    "published": "Publiée le {date}",
+    "kept": "Gardée le {date}",
+    "pack": "Thématique",
+    "axis": "Axe",
+    "summary": "Résumé",
+    "reliability": "Fiabilité",
+    "met": "Rempli",
+    "notMet": "Non rempli",
+    "impact": "Impact",
+    "tags": "Tags",
+    "links": "Liens de recoupement"
+  },
   "App": {
     "navigation": "Navigation principale",
     "inbox": "Boîte à trier",

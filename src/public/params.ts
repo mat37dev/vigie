@@ -65,3 +65,8 @@ export function publicPackPath(locale: string, packId: string, view: PublicPackV
   const query = publicPackQuery(view);
   return `/${locale}/packs/${encodeURIComponent(packId)}${query ? `?${query}` : ""}`;
 }
+
+/** Path of the public page of a retained item, for a locale. */
+export function publicItemPath(locale: string, itemId: number): string {
+  return `/${locale}/items/${itemId}`;
+}
