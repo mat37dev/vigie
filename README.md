@@ -46,6 +46,29 @@ npm test
 npm run build
 ```
 
+## Running the collector
+
+The collector reads the packs in `packs/`, fetches every source and stores what is new. It needs `DATABASE_URL` in the environment and a migrated database:
+
+```
+npm run db:migrate
+npm run collect
+```
+
+It prints one line per source (entries read, new items, errors) and exits with an error only when the run itself failed or every source failed; a source that is down is reported and does not stop the others. Running it twice in a row inserts nothing the second time. On the first run of a source, only the last 14 days are kept.
+
+Two related commands need no database: `npm run packs:validate` checks the pack files, and `npm run packs:check -- <pack>` queries every source of a pack live and shows what the filter would keep.
+
+### On a schedule
+
+`.github/workflows/collect.yml` runs the collector three times a day (05:17, 11:17 and 17:17 UTC) and can be started by hand from the Actions tab or with `gh workflow run Collect`. It applies pending migrations first, and its run summary lists every source. To use it in your own copy of the repository, add the connection string as a repository secret:
+
+```
+gh secret set DATABASE_URL
+```
+
+Any Postgres reachable from GitHub works; the free tier of a hosted Postgres is enough. Use a separate database or branch for local development, so that tests of new sources never reach the data of the live site.
+
 ## Sign in
 
 Sign-up is closed: accounts are created from the command line by someone with access to the database. Set `DATABASE_URL` and `BETTER_AUTH_SECRET` (at least 32 characters), then apply the migrations:
