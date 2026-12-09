@@ -47,14 +47,69 @@ const axis = z.strictObject({
   queries: z.array(text).default([]),
 });
 
-export const packConfigSchema = z.strictObject({
-  id: slug,
-  name: localized,
-  description: localized,
-  terms: z.array(text).min(1, "must contain at least one term"),
-  axes: z.array(axis).superRefine((axes, ctx) => rejectDuplicateIds(axes, "axis", ctx)),
-  tags: z.array(text).default([]),
-});
+/** A calendar day as written in the pack files, `YYYY-MM-DD`; the check rejects days that do not exist. */
+const isoDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "must be a date written YYYY-MM-DD")
+  .refine((value) => {
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  }, "is not a real date");
+
+/**
+ * A key date of the watch: one day (`date`), or several (`start` and `end`, both included). It is kept as
+ * written, so the copy in the database mirrors the file; `keyDateDays` reads both forms.
+ */
+const keyDate = z
+  .strictObject({
+    id: slug,
+    date: isoDay.optional(),
+    start: isoDay.optional(),
+    end: isoDay.optional(),
+    label: localized,
+    link: z.url({ protocol: /^https?$/, message: "must be a valid http or https URL" }).optional(),
+    axis: slug.optional(),
+  })
+  .superRefine((entry, ctx) => {
+    const range = entry.start !== undefined || entry.end !== undefined;
+    if (entry.date !== undefined && range) {
+      ctx.addIssue({ code: "custom", path: ["date"], message: "use either date, or start and end, not both" });
+    } else if (entry.date === undefined && !range) {
+      ctx.addIssue({ code: "custom", path: ["date"], message: "a date, or start and end, is required" });
+    } else if (range && entry.start === undefined) {
+      ctx.addIssue({ code: "custom", path: ["start"], message: "is required with end" });
+    } else if (range && entry.end === undefined) {
+      ctx.addIssue({ code: "custom", path: ["end"], message: "is required with start" });
+    } else if (entry.start !== undefined && entry.end !== undefined && entry.end < entry.start) {
+      // Both are YYYY-MM-DD, so comparing the strings compares the days.
+      ctx.addIssue({ code: "custom", path: ["end"], message: `must be on or after start (${entry.start})` });
+    }
+  });
+
+export const packConfigSchema = z
+  .strictObject({
+    id: slug,
+    name: localized,
+    description: localized,
+    terms: z.array(text).min(1, "must contain at least one term"),
+    axes: z.array(axis).superRefine((axes, ctx) => rejectDuplicateIds(axes, "axis", ctx)),
+    tags: z.array(text).default([]),
+    // Optional rather than defaulted: the packs copied into the database before this field existed have none.
+    dates: z.array(keyDate).superRefine((dates, ctx) => rejectDuplicateIds(dates, "date", ctx)).optional(),
+  })
+  .superRefine((config, ctx) => {
+    const axes = new Set(config.axes.map((entry) => entry.id));
+    config.dates?.forEach((entry, index) => {
+      if (entry.axis !== undefined && !axes.has(entry.axis)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["dates", index, "axis"],
+          message: `unknown axis "${entry.axis}", must be one of the pack axes`,
+        });
+      }
+    });
+  });
 
 /**
  * Key of the source that holds the items members add by hand, one per pack (`<pack>/manual`). It is created
@@ -80,10 +135,18 @@ export const sourcesFileSchema = z.strictObject({
 
 export type AxisConfig = z.output<typeof axis>;
 export type PackConfig = z.output<typeof packConfigSchema>;
+export type KeyDate = z.output<typeof keyDate>;
 export type SourceConfig = z.output<typeof source>;
 /** The type of a stored source: a feed type of the pack files, or `manual`. */
 export type SourceType = SourceConfig["type"] | "manual";
 export type Pack = { config: PackConfig; sources: SourceConfig[] };
+
+/** The first and last day of a key date, both included, as `YYYY-MM-DD`; the same day twice for a one-day date. */
+export function keyDateDays(entry: KeyDate): { start: string; end: string } {
+  // The schema guarantees either `date`, or `start` and `end`.
+  const start = entry.date ?? entry.start ?? "";
+  return { start, end: entry.date ?? entry.end ?? start };
+}
 
 export class PackError extends Error {
   /** Path of the offending file, relative to the packs directory, with forward slashes. */

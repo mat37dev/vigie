@@ -96,7 +96,8 @@
     "clearFilters": "Clear filters",
     "emptyPack": "No item of this topic has been published yet.",
     "emptyFilters": "No item matches these filters.",
-    "methodLink": "How this watch is built: method and sources"
+    "methodLink": "How this watch is built: method and sources",
+    "calendarLink": "Dates to follow: key dates and calendar"
   },
   "PublicItem": {
     "back": "Back to {pack}",
@@ -119,6 +120,7 @@
     "back": "Back to {pack}",
     "title": "Method and sources",
     "intro": "How the {name} watch is built: the question it answers, the axes that sort it and the sources it reads.",
+    "calendarLink": "Dates to follow: key dates and calendar",
     "question": "The question",
     "axes": "Axes",
     "axesIntro": "Each item is labelled with the axes whose keywords appear in its title or excerpt.",
@@ -482,5 +484,25 @@
         "unknown_axis": "Choose one of the pack's axes, or none."
       }
     }
+  },
+  "PublicCalendar": {
+    "metaTitle": "{name}: key dates · Vigie",
+    "metaDescription": "The dates the {name} watch follows: releases, events, end of support. Add them to your calendar.",
+    "back": "Back to {pack}",
+    "title": "Key dates",
+    "intro": "The dates the {name} watch follows: releases, events, end of support.",
+    "subscribe": "Subscribe in your calendar",
+    "download": "Download the .ics file",
+    "subscribeHelp": "Subscribing adds these dates to your calendar app and keeps them up to date. The file adds them once.",
+    "upcoming": "Upcoming",
+    "noUpcoming": "No date coming up for now.",
+    "past": "{count, plural, one {# past date} other {# past dates}}",
+    "empty": "This topic has no key date yet.",
+    "today": "Today",
+    "ongoing": "Ongoing",
+    "moreInfo": "Learn more",
+    "moreInfoLabel": "Learn more: {label}",
+    "feedName": "{name}: key dates · Vigie",
+    "axisLabel": "Axis: {name}"
   }
 }

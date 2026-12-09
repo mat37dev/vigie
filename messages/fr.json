@@ -96,7 +96,8 @@
     "clearFilters": "Effacer les filtres",
     "emptyPack": "Aucune info de cette thématique n'est encore publiée.",
     "emptyFilters": "Aucune info ne correspond à ces filtres.",
-    "methodLink": "Comment cette veille est construite : méthode et sources"
+    "methodLink": "Comment cette veille est construite : méthode et sources",
+    "calendarLink": "Les dates à suivre : dates clés et agenda"
   },
   "PublicItem": {
     "back": "Retour à {pack}",
@@ -119,6 +120,7 @@
     "back": "Retour à {pack}",
     "title": "Méthode et sources",
     "intro": "Comment la veille {name} est construite : la question à laquelle elle répond, les axes qui la classent et les sources qu'elle lit.",
+    "calendarLink": "Les dates à suivre : dates clés et agenda",
     "question": "La question",
     "axes": "Axes",
     "axesIntro": "Chaque article reçoit les axes dont les mots-clés apparaissent dans son titre ou son extrait.",
@@ -482,5 +484,25 @@
         "unknown_axis": "Choisissez un des axes du pack, ou aucun."
       }
     }
+  },
+  "PublicCalendar": {
+    "metaTitle": "{name} : dates clés · Vigie",
+    "metaDescription": "Les dates que suit la veille {name} : sorties, événements, fins de support. À ajouter à votre agenda.",
+    "back": "Retour à {pack}",
+    "title": "Dates clés",
+    "intro": "Les dates que suit la veille {name} : sorties, événements, fins de support.",
+    "subscribe": "S'abonner dans votre agenda",
+    "download": "Télécharger le fichier .ics",
+    "subscribeHelp": "L'abonnement ajoute ces dates à votre application d'agenda et les tient à jour. Le fichier les ajoute une seule fois.",
+    "upcoming": "À venir",
+    "noUpcoming": "Aucune date à venir pour l'instant.",
+    "past": "{count, plural, one {# date passée} other {# dates passées}}",
+    "empty": "Cette thématique n'a pas encore de date clé.",
+    "today": "Aujourd'hui",
+    "ongoing": "En cours",
+    "moreInfo": "En savoir plus",
+    "moreInfoLabel": "En savoir plus : {label}",
+    "feedName": "{name} : dates clés · Vigie",
+    "axisLabel": "Axe : {name}"
   }
 }
