@@ -1,0 +1,256 @@
+id: design-web
+name:
+  fr: Design web
+  en: Web design
+description:
+  fr: Conception d'interfaces web, place de l'IA dans le design, outils et design systems, CSS et normes (accessibilité, éco-conception), pour décider quels outils et pratiques adopter.
+  en: Web interface design, the role of AI in design, tools and design systems, CSS and standards (accessibility, sustainability), to decide which tools and practices to adopt.
+terms:
+  - web design
+  - webdesign
+  - webdesigner*
+  - design web
+  - ux
+  - ui
+  - user experience
+  - user interface*
+  - expérience utilisateur
+  - interface utilisateur
+  - interfaces utilisateur
+  - ergonomie
+  - usability
+  - utilisabilité
+  - design system*
+  - système de design
+  - systèmes de design
+  - design token*
+  - figma
+  - penpot
+  - framer
+  - webflow
+  - canva
+  - wordpress
+  - css
+  - tailwind*
+  - typograph*
+  - responsive
+  - wireframe*
+  - maquette*
+  - dark pattern*
+  - deceptive pattern*
+  - création de site*
+  - site builder*
+  - website builder*
+  - accessibilit*
+  - a11y
+  - wcag
+  - rgaa
+  - éco-conception
+  - écoconception
+  - rgesn
+  - sustainable web design
+  - design-to-code
+  - vibe coding
+axes:
+  - id: ia-design
+    name:
+      fr: IA et design
+      en: AI and design
+    keywords:
+      fr:
+        - ia
+        - ia générative
+        - intelligence artificielle
+        - agent ia
+        - agents ia
+        - modèle de langage
+        - modèles de langage
+        - génération d'interface*
+        - générer une interface
+        - prompt*
+        - vibe coding
+        - figma make
+        - figma ai
+        - v0
+        - lovable
+        - bolt.new
+        - google stitch
+        - midjourney
+        - copilot
+      en:
+        - ai
+        - generative ai
+        - artificial intelligence
+        - ai agent*
+        - agentic
+        - llm*
+        - large language model*
+        - prompt*
+        - vibe coding
+        - design-to-code
+        - text-to-ui
+        - ai-generated
+        - figma make
+        - figma ai
+        - v0
+        - lovable
+        - bolt.new
+        - google stitch
+        - midjourney
+        - copilot
+        - model context protocol
+        - mcp
+    queries:
+      - '("generative AI" OR "AI agents" OR LLM) AND ("UI design" OR "UX design" OR "design system" OR Figma)'
+      - '("IA générative" OR "intelligence artificielle") AND ("design d''interface" OR "UX design" OR maquette OR Figma)'
+  - id: ux-ui
+    name:
+      fr: UX et interfaces
+      en: UX and interfaces
+    keywords:
+      fr:
+        - ux
+        - ui
+        - expérience utilisateur
+        - interface utilisateur
+        - interfaces utilisateur
+        - ergonomie
+        - utilisabilité
+        - recherche utilisateur
+        - test utilisateur
+        - tests utilisateurs
+        - parcours utilisateur
+        - persona*
+        - wireframe*
+        - maquette*
+        - prototype*
+        - dark pattern*
+        - typograph*
+        - design graphique
+        - motion design
+        - micro-interaction*
+      en:
+        - ux
+        - ui
+        - user experience
+        - user interface*
+        - usability
+        - user research
+        - usability test*
+        - user journey*
+        - persona*
+        - wireframe*
+        - prototyp*
+        - dark pattern*
+        - deceptive pattern*
+        - design pattern*
+        - typograph*
+        - graphic design
+        - motion design
+        - micro-interaction*
+        - microinteraction*
+    queries:
+      - '("UX design" OR "UI design" OR usability) AND (research OR pattern OR "case study")'
+      - '("UX design" OR ergonomie OR "expérience utilisateur") AND (méthode OR étude OR "test utilisateur")'
+  - id: outils
+    name:
+      fr: Outils et design systems
+      en: Tools and design systems
+    keywords:
+      fr:
+        - figma
+        - penpot
+        - framer
+        - webflow
+        - canva
+        - wordpress
+        - adobe xd
+        - design system*
+        - système de design
+        - systèmes de design
+        - design token*
+        - dsfr
+        - bibliothèque de composants
+        - storybook
+        - tailwind*
+        - shadcn*
+        - material design
+      en:
+        - figma
+        - penpot
+        - framer
+        - webflow
+        - canva
+        - wordpress
+        - adobe xd
+        - design system*
+        - design token*
+        - component librar*
+        - storybook
+        - tailwind*
+        - shadcn*
+        - material design
+        - fluent design
+        - dev mode
+        - auto layout
+    queries:
+      - '("design system" OR "design tokens") AND (Figma OR Penpot OR Storybook OR Tailwind)'
+      - '("design system" OR "système de design" OR DSFR) AND (composants OR tokens OR Figma)'
+  - id: plateforme
+    name:
+      fr: CSS et normes
+      en: CSS and standards
+    keywords:
+      fr:
+        - css
+        - html
+        - navigateur*
+        - accessibilit*
+        - a11y
+        - wcag
+        - rgaa
+        - aria
+        - lecteur d'écran
+        - lecteurs d'écran
+        - european accessibility act
+        - directive européenne sur l'accessibilité
+        - éco-conception
+        - écoconception
+        - rgesn
+        - sobriété numérique
+        - performance web
+        - core web vitals
+      en:
+        - css
+        - html
+        - browser*
+        - view transition*
+        - container quer*
+        - anchor positioning
+        - subgrid
+        - cascade layer*
+        - scroll-driven
+        - popover
+        - interop 202*
+        - web platform
+        - accessibilit*
+        - a11y
+        - wcag
+        - aria
+        - screen reader*
+        - european accessibility act
+        - sustainable web design
+        - web sustainability guidelines
+        - core web vitals
+    queries:
+      - 'CSS AND ("view transitions" OR "container queries" OR "anchor positioning" OR Baseline OR Interop)'
+      - '(RGAA OR WCAG OR "European Accessibility Act" OR RGESN) AND (site OR web OR obligation)'
+tags:
+  - ai
+  - ux
+  - ui
+  - figma
+  - design-system
+  - css
+  - accessibility
+  - eco-design
