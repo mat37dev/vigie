@@ -57,7 +57,7 @@ The file has a single key, `sources`, holding a list (which may be empty). Sourc
 
 | Field | Type | Required | Effect | Description |
 |---|---|---|---|---|
-| `id` | slug | yes | behaviour | Unique within the pack. The source is stored as `<pack>/<id>`. |
+| `id` | slug | yes | behaviour | Unique within the pack. The source is stored as `<pack>/<id>`. `manual` is reserved: it is the source of the items members add by hand, which is never fetched. |
 | `name` | string | yes | display | Name of the source, shown on the items and on the sources page. |
 | `url` | string | yes | behaviour | Feed URL, `http` or `https`. Redirects are followed. |
 | `type` | `rss` | yes | behaviour | The only value. It covers RSS, Atom, RDF and JSON Feed: the format is detected from the content, and YouTube channel feeds (Atom) work. |

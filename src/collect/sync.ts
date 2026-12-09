@@ -1,11 +1,12 @@
-import { and, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { packs as packsTable, sources as sourcesTable } from "@/db/schema";
-import type { Pack } from "@/packs/schema";
+import { MANUAL_SOURCE_KEY, type Pack } from "@/packs/schema";
 
 /**
  * Mirror the pack files into the database. Packs absent from `packs` are left untouched; within a given
  * pack, a source missing from its file is marked removed (it keeps its data) and comes back when it returns.
+ * The source of the items added by hand is never in a file, so it is left alone.
  */
 export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<void> {
   await db.transaction(async (tx) => {
@@ -49,6 +50,7 @@ export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<void>
           and(
             eq(sourcesTable.packId, config.id),
             isNull(sourcesTable.removedAt),
+            ne(sourcesTable.key, MANUAL_SOURCE_KEY),
             keys.length > 0 ? notInArray(sourcesTable.key, keys) : sql`true`,
           ),
         );

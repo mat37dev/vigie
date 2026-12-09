@@ -1,5 +1,6 @@
 import { and, eq, exists, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
+import { sourceName } from "@/inbox/queries";
 import { items, itemSheets, packs, sources, type ItemSheet, type ItemState } from "@/db/schema";
 import type { PackConfig } from "@/packs/schema";
 import type { SheetInput } from "./input";
@@ -30,7 +31,7 @@ export async function getSheetItem(db: Db, itemId: number): Promise<SheetItem | 
       collectedAt: items.collectedAt,
       state: items.state,
       axes: items.axes,
-      sourceName: sources.name,
+      sourceName: sourceName(),
       packConfig: packs.config,
     })
     .from(items)

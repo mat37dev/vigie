@@ -79,7 +79,10 @@
     "allRead": "Vous avez tout lu dans cette vue.",
     "showAll": "Afficher toutes les infos",
     "keep": "Garder",
-    "keepItem": "Garder : {title}"
+    "keepItem": "Garder : {title}",
+    "addLink": "Ajouter un lien",
+    "added": "Le lien a été ajouté à la boîte à trier.",
+    "addedPromoted": "Le lien a été ajouté à la boîte à trier. Il avait été mis de côté à la collecte, car il ne contient aucun terme du pack."
   },
   "Retained": {
     "title": "Infos retenues",
@@ -257,6 +260,78 @@
     "never": "Jamais",
     "statusOk": "OK",
     "statusError": "Erreur",
-    "yes": "Oui"
+    "yes": "Oui",
+    "manual": "Ajout manuel"
+  },
+  "Add": {
+    "title": "Ajouter un lien",
+    "back": "Retour",
+    "intro": "Pour une source sans flux, comme un post LinkedIn ou un résultat de recherche : l'info entre dans la boîte à trier comme une info collectée. Tous les champs sont obligatoires, sauf mention contraire.",
+    "noPacks": "Aucun pack n'est encore synchronisé.",
+    "optional": "(facultatif)",
+    "url": "Lien",
+    "urlHint": "L'adresse complète, qui commence par http:// ou https://.",
+    "titleField": "Titre",
+    "titleHint": "{max} caractères au plus. Le bouton le lit sur la page ; vous pouvez toujours le modifier.",
+    "readTitle": "Remplir le titre depuis la page",
+    "readingTitle": "Lecture de la page…",
+    "titleRead": "Titre lu sur la page. Vous pouvez le modifier.",
+    "titleFailed": "Le titre n'a pas pu être lu sur cette page. Saisissez-le.",
+    "sourceLabel": "Nom de la source",
+    "sourceLabelHint": "Où vous l'avez trouvée, par exemple LinkedIn. {max} caractères au plus.",
+    "lang": "Langue",
+    "langHint": "La langue dans laquelle l'info est écrite.",
+    "langs": {
+      "fr": "Français",
+      "en": "Anglais"
+    },
+    "pack": "Pack",
+    "packHint": "La veille à laquelle l'info appartient.",
+    "axis": "Axe",
+    "axisHint": "Sans choix, l'info reçoit les axes dont un mot-clé figure dans son titre.",
+    "axisAuto": "Selon les mots-clés du pack",
+    "submit": "Ajouter à la boîte à trier",
+    "adding": "Ajout…",
+    "cancel": "Annuler",
+    "errorPrefix": "Erreur :",
+    "errorSummary": "{count, plural, one {Le formulaire contient une erreur} other {Le formulaire contient # erreurs}}",
+    "duplicate": {
+      "new": "Ce lien est déjà dans la boîte à trier de ce pack.",
+      "retained": "Ce lien fait déjà partie des infos retenues de ce pack.",
+      "discarded": "Ce lien est déjà dans ce pack : il a été écarté.",
+      "filtered": "Ce lien est déjà dans ce pack : il a été mis de côté à la collecte."
+    },
+    "openItem": "Ouvrir l'info",
+    "errors": {
+      "url": {
+        "required": "Collez le lien.",
+        "too_long": "Le lien doit faire {max} caractères au plus.",
+        "unsafe": "Le lien doit être une adresse complète qui commence par http:// ou https://."
+      },
+      "title": {
+        "required": "Écrivez le titre, ou remplissez-le depuis la page.",
+        "too_long": "Le titre doit faire {max} caractères au plus."
+      },
+      "sourceLabel": {
+        "required": "Dites où vous l'avez trouvée.",
+        "too_long": "Le nom de la source doit faire {max} caractères au plus."
+      },
+      "lang": {
+        "invalid": "Choisissez la langue de l'info."
+      },
+      "pack": {
+        "invalid": "Choisissez un des packs."
+      },
+      "axis": {
+        "unknown_axis": "Choisissez un des axes du pack, ou aucun."
+      },
+      "generic": {
+        "required": "Remplissez ce champ.",
+        "too_long": "Cette valeur est trop longue.",
+        "unsafe": "Utilisez une adresse qui commence par http:// ou https://.",
+        "invalid": "Cette valeur n'est pas valide.",
+        "unknown_axis": "Choisissez un des axes du pack, ou aucun."
+      }
+    }
   }
 }

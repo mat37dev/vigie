@@ -254,6 +254,7 @@ describe("listSourceHealth", () => {
         lastError: "HTTP 503",
         newCount: 1,
         removed: false,
+        manual: false,
       },
       {
         id: "health/healthy",
@@ -264,6 +265,7 @@ describe("listSourceHealth", () => {
         lastError: null,
         newCount: 2,
         removed: false,
+        manual: false,
       },
       {
         id: "health/never",
@@ -274,6 +276,7 @@ describe("listSourceHealth", () => {
         lastError: null,
         newCount: 0,
         removed: false,
+        manual: false,
       },
       {
         id: "health/gone",
@@ -284,6 +287,7 @@ describe("listSourceHealth", () => {
         lastError: null,
         newCount: 1,
         removed: true,
+        manual: false,
       },
     ]);
   });

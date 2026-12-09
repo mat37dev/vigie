@@ -21,7 +21,8 @@ export const FETCH_TIMEOUT_MS = 15_000;
 export const MAX_BODY_BYTES = 5 * 1024 * 1024;
 export const MAX_ENTRIES = 50;
 
-const USER_AGENT = "Vigie/0.1 (+https://github.com/mat37dev/vigie)";
+/** How Vigie names itself to the sites it reads. */
+export const USER_AGENT = "Vigie/0.1 (+https://github.com/mat37dev/vigie)";
 const ACCEPT = "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5";
 const FUTURE_TOLERANCE_MS = 24 * 60 * 60 * 1000;
 const TITLE_MAX = 300;

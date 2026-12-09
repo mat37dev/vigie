@@ -7,7 +7,9 @@ import type { Db } from "@/db/client";
 import { collectRuns, items, sourceStats, sources } from "@/db/schema";
 import type { Pack } from "@/packs/schema";
 import { canonicalUrl, urlHash } from "@/collect/normalize";
+import { addManualItem } from "@/manual/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
+import { addUser } from "../helpers/inbox";
 import { makePack, makeSource } from "../helpers/packs";
 
 const NOW = new Date("2026-12-08T12:00:00Z");
@@ -361,6 +363,33 @@ describe("runCollect", () => {
 
     expect(seen).toEqual(["a"]);
     expect(report.sources.map((s) => s.id)).toEqual(["sf/a"]);
+  });
+
+  it("never fetches the source of the items added by hand", async () => {
+    const packs = single();
+    await syncPacks(db, packs, NOW);
+    const added = await addManualItem(
+      db,
+      { url: "https://ex.com/by-hand", title: "LWC by hand", sourceLabel: "LinkedIn", lang: "fr", pack: "sf", axis: null },
+      { userId: await addUser(db, "alice"), now: daysAgo(1) },
+    );
+    expect(added.status).toBe("added");
+    const seen: string[] = [];
+    const connector: Connector = async (source) => {
+      seen.push(source.id);
+      return [];
+    };
+    // Even a pack built in code, which the pack schema would refuse, does not get it fetched.
+    const withManual = [makePack("sf", [makeSource("a"), makeSource("manual")])];
+    const report = await runCollect(db, withManual, { connectors: { rss: connector }, fetch, now: () => NOW });
+
+    expect(seen).toEqual(["a"]);
+    expect(report.sources.map((s) => s.id)).toEqual(["sf/a"]);
+    expect(await sourceRow("sf/manual")).toMatchObject({ lastRunAt: null, lastStatus: null, removedAt: null });
+    // A second sync and run leave its item and its source as they were.
+    await collect(packs, connector);
+    expect(await sourceRow("sf/manual")).toMatchObject({ lastRunAt: null, removedAt: null });
+    expect(await db.select().from(items).where(eq(items.sourceId, "sf/manual"))).toHaveLength(1);
   });
 
   it("runs at most four sources at the same time", async () => {

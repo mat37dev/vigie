@@ -2,6 +2,7 @@ import { and, arrayContains, asc, desc, eq, gte, sql, type SQL } from "drizzle-o
 import { user } from "@/db/auth-schema";
 import type { Db } from "@/db/client";
 import { items, itemSheets, sources, type Impact } from "@/db/schema";
+import { sourceName } from "@/inbox/queries";
 import { sheetScore } from "@/sheets/fields";
 import type { SourceLang } from "./params";
 
@@ -43,6 +44,14 @@ export type RetainedQuery = {
 /** A member, as the author filter offers them. */
 export type Member = { handle: string; name: string };
 
+/**
+ * The language of an item's source. The source of the items added by hand holds items of both languages, so
+ * for it the item's own language is used, as the member chose it.
+ */
+function sourceLang(): SQL<SourceLang> {
+  return sql<SourceLang>`case when ${sources.type} = 'manual' then ${items.lang} else ${sources.lang} end`;
+}
+
 function normalizePage(page: number): number {
   return Number.isSafeInteger(page) && page >= 1 ? page : 1;
 }
@@ -65,7 +74,7 @@ export async function listRetained(
     retained,
     opts.axis === undefined ? undefined : eq(itemSheets.axis, opts.axis),
     opts.tag === undefined ? undefined : arrayContains(itemSheets.tags, [opts.tag]),
-    opts.lang === undefined ? undefined : eq(sources.lang, opts.lang),
+    opts.lang === undefined ? undefined : eq(sourceLang(), opts.lang),
     opts.authorHandle === undefined ? undefined : sql`lower(${user.handle}) = lower(${opts.authorHandle})`,
     opts.since === undefined ? undefined : gte(items.decidedAt, opts.since),
   );
@@ -86,8 +95,8 @@ export async function listRetained(
         id: items.id,
         title: items.title,
         url: items.url,
-        sourceName: sources.name,
-        sourceLang: sources.lang,
+        sourceName: sourceName(),
+        sourceLang: sourceLang(),
         publishedAt: items.publishedAt,
         collectedAt: items.collectedAt,
         decidedAt: items.decidedAt,
