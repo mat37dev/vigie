@@ -78,6 +78,18 @@ The password must be 12 to 128 characters long. The handle is the member's GitHu
 
 Sign-in attempts are limited to 5 per 300 seconds, counted per client address taken from the `X-Forwarded-For` header. That is reliable on a host that overwrites the header (Vercel does). Behind any other proxy, configure the trusted proxy settings of the authentication library before exposing the site. Set `BETTER_AUTH_URL` to the origin the site is served from.
 
+## Deploying
+
+The site runs on any host that can run a Next.js application next to a Postgres database. On Vercel:
+
+1. Import the repository and set the build command to `npm run build:vercel`, which applies pending migrations before building.
+2. Set the environment variables: `DATABASE_URL`, `BETTER_AUTH_SECRET` (a random string of at least 32 characters, different from any other environment) and `BETTER_AUTH_URL` (the origin the site is served from, for instance `https://example.org`).
+3. Give preview deployments their own database, so that a pull request never migrates or reads the production data.
+4. Choose a region for the functions close to the database.
+5. Create the first users with `npm run user:create` (see [Sign in](#sign-in)), with `DATABASE_URL` pointing at the production database.
+
+Never commit a connection string or a secret: they belong in the host's settings and in repository secrets. The scheduled collection (see [Running the collector](#running-the-collector)) writes to the same production database.
+
 ## Not affiliated
 
 Vigie is an independent project, not affiliated with Salesforce.
