@@ -30,6 +30,7 @@ import {
   parsePackId,
   parsePublicFilters,
   publicCalendarPath,
+  publicFeedPath,
   publicItemPath,
   publicMethodPath,
   publicPackPath,
@@ -68,6 +69,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
   const { filters, page } = viewOf(await searchParams, pack.config.axes.map((axis) => axis.id));
   const t = await getTranslations({ locale, namespace: "PublicPack" });
+  const feed = await getTranslations({ locale, namespace: "PublicFeed" });
   return publicMetadata({
     locale,
     // A filtered view is an address of its own, so a shared filter keeps it; unknown values are left out.
@@ -75,6 +77,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     title: t("metaTitle", { name: localized(pack.config.name, locale) }),
     description: localized(pack.config.description, locale),
     type: "website",
+    feed: { path: publicFeedPath(locale, pack.id), title: feed("feedName", { name: localized(pack.config.name, locale) }) },
   });
 }
 
@@ -106,6 +109,7 @@ async function PackContent({ params, searchParams }: Props) {
   const t = await getTranslations({ locale, namespace: "PublicPack" });
   const pub = await getTranslations({ locale, namespace: "Public" });
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
+  const feed = await getTranslations({ locale, namespace: "PublicFeed" });
   const db = getDb();
 
   const axes = pack.config.axes.map((axis) => ({ id: axis.id, name: localized(axis.name, locale) }));
@@ -153,6 +157,12 @@ async function PackContent({ params, searchParams }: Props) {
           </li>
           <li>
             <Link href={publicArticlesPath(locale, pack.id)}>{t("articlesLink")}</Link>
+          </li>
+          <li>
+            {/* A file for feed readers, not a page: a plain link, not a client-side navigation. */}
+            <a href={publicFeedPath(locale, pack.id)} type="application/rss+xml" data-feed-link>
+              {feed("feedLink")}
+            </a>
           </li>
         </ul>
       </div>

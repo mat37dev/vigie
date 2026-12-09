@@ -136,6 +136,8 @@ The pack page also links to its published digests (`/<locale>/packs/<pack>/diges
 
 The pack page also links to its published articles (`/<locale>/packs/<pack>/articles`), the latest first. An article has its own page (`/<locale>/packs/<pack>/articles/<slug>`): its text, the date of its last correction if any, a language badge when it is written in the other language, and the cited items still kept. The page of a cited item lists the published articles and digests that cite it under "Cited in". Drafts are never public, and no author is named.
 
+Each pack has an RSS 2.0 feed, `/<locale>/packs/<pack>/feed.xml`, linked from its page ("RSS feed") and announced with `<link rel="alternate">` for feed readers: its retained items (with their summary, never the excerpt), published digests and published articles, newest first, 50 at most, with links to their public pages in the language of the address.
+
 Each page has a title, a description and Open Graph tags, so a shared link shows a preview. Their absolute addresses use `SITE_URL`, or `BETTER_AUTH_URL` when it is not set.
 
 ## Deploying

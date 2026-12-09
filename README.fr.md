@@ -136,6 +136,8 @@ La page du pack mène aussi à ses synthèses publiées (`/<locale>/packs/<pack>
 
 La page du pack mène aussi à ses articles publiés (`/<locale>/packs/<pack>/articles`), le plus récent en premier. Chaque article a sa page (`/<locale>/packs/<pack>/articles/<identifiant>`) : son texte, la date de sa dernière correction s'il y en a une, un badge de langue quand il est écrit dans l'autre langue, et les éléments cités encore gardés. La page d'un élément cité liste, sous « Citée dans », les articles et synthèses publiés qui le citent. Les brouillons ne sont jamais publics, et aucun auteur n'est nommé.
 
+Chaque pack a un flux RSS 2.0, `/<locale>/packs/<pack>/feed.xml`, avec un lien sur sa page (« flux RSS ») et annoncé par `<link rel="alternate">` pour les lecteurs de flux : ses éléments retenus (avec leur résumé, jamais l'extrait), ses synthèses et ses articles publiés, du plus récent au plus ancien, 50 au plus, avec des liens vers leurs pages publiques dans la langue de l'adresse.
+
 Chaque page a un titre, une description et des balises Open Graph, pour qu'un lien partagé affiche un aperçu. Leurs adresses complètes utilisent `SITE_URL`, ou `BETTER_AUTH_URL` s'il n'est pas défini.
 
 ## Mettre en ligne

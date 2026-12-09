@@ -727,5 +727,12 @@
     "articleDescription": "An article of the {name} watch.",
     "cited": "Cited items",
     "citedCount": "{count, plural, one {# item} other {# items}}"
+  },
+  "PublicFeed": {
+    "title": "{name} · Vigie",
+    "digest": "Digest",
+    "article": "Article",
+    "feedLink": "Follow in a feed reader: RSS feed",
+    "feedName": "{name}: RSS feed"
   }
 }

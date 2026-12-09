@@ -93,3 +93,11 @@ export function publicCalendarFeedPath(locale: string, packId: string): string {
 export function publicHomePath(locale: string): string {
   return `/${locale}`;
 }
+
+/**
+ * Path of the RSS feed of a pack, with its links in the locale. Like the calendar feed, it ends in a file
+ * extension, so the proxy leaves it alone.
+ */
+export function publicFeedPath(locale: string, packId: string): string {
+  return `/${locale}/packs/${encodeURIComponent(packId)}/feed.xml`;
+}
