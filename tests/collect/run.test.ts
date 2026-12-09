@@ -83,17 +83,35 @@ describe("runCollect", () => {
     expect(report.sources[0]).toMatchObject({ inserted: 2, tooOld: 1 });
   });
 
-  it("a later run keeps old entries", async () => {
+  it("a later run still ignores the entries a first run found too old", async () => {
     const packs = single();
-    await collect(packs, fixed([entry("first")]));
+    const feed = fixed([entry("recent", { publishedAt: daysAgo(2) }), entry("old", { publishedAt: daysAgo(20) })]);
+    await collect(packs, feed);
+    const later = new Date(NOW.getTime() + 6 * 60 * 60 * 1000);
+    const report = await runCollect(db, packs, { connectors: { rss: feed }, fetch, now: () => later });
+
+    expect(report.sources[0]).toMatchObject({ inserted: 0, duplicates: 1, tooOld: 1 });
+    expect(await db.select().from(items)).toHaveLength(1);
+  });
+
+  it("a later run measures the age limit from the previous successful run", async () => {
+    const packs = single();
+    await collect(packs, fixed([entry("first")]), daysAgo(21));
+    // The source was unreachable for three weeks: what it published meanwhile is still wanted.
     const report = await runCollect(db, packs, {
-      connectors: { rss: fixed([entry("old", { publishedAt: daysAgo(60) })]) },
+      connectors: {
+        rss: fixed([
+          entry("during-outage", { publishedAt: daysAgo(18) }),
+          entry("at-the-limit", { publishedAt: daysAgo(35) }),
+          entry("before-the-limit", { publishedAt: new Date(daysAgo(35).getTime() - 1) }),
+        ]),
+      },
       fetch,
       now: () => NOW,
     });
 
-    expect(report.sources[0]).toMatchObject({ inserted: 1, tooOld: 0 });
-    expect(await db.select().from(items)).toHaveLength(2);
+    expect(report.sources[0]).toMatchObject({ inserted: 2, tooOld: 1 });
+    expect(await db.select().from(items)).toHaveLength(3);
   });
 
   it("stores the canonical url, hash, lang, dates, state and axes of an item", async () => {
@@ -367,7 +385,7 @@ describe("runCollect", () => {
 describe("buildRows", () => {
   it("sorts the rows by url_hash so concurrent inserts take their locks in the same order", () => {
     const pack = makePack("sf", [makeSource("a")]);
-    const context = { pack, config: pack.sources[0], sourceId: "sf/a", now: NOW, firstRun: false };
+    const context = { pack, config: pack.sources[0], sourceId: "sf/a", now: NOW, since: NOW };
     const paths = ["a", "b", "c", "d", "e", "f", "g", "h"];
     const forward = buildRows(paths.map((p) => entry(p)), context).rows;
     const backward = buildRows(paths.reverse().map((p) => entry(p)), context).rows;

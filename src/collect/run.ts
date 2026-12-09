@@ -13,7 +13,7 @@ import type { Connector, RawEntry } from "./connectors";
 import { matchItem } from "./filter";
 import { canonicalUrl, urlHash } from "./normalize";
 
-export const FIRST_RUN_MAX_AGE_DAYS = 14;
+export const MAX_AGE_DAYS = 14;
 export const FILTERED_RETENTION_DAYS = 90;
 export const SOURCE_CONCURRENCY = 4;
 
@@ -71,15 +71,16 @@ export async function mapWithLimit<T, R>(list: T[], limit: number, task: (item: 
 type BuiltRows = { rows: NewItem[]; tooOld: number; duplicates: number };
 
 /**
- * Turn raw entries into item rows: canonical URL, age limit on a first run, de-duplication inside the
- * batch, filter state. The rows are sorted by `url_hash`.
+ * Turn raw entries into item rows: canonical URL, age limit, de-duplication inside the batch, filter state.
+ * An entry is too old when it was published more than `MAX_AGE_DAYS` before `since`. The rows are sorted by
+ * `url_hash`.
  */
 export function buildRows(
   entries: RawEntry[],
-  context: { pack: Pack; config: SourceConfig; sourceId: string; now: Date; firstRun: boolean },
+  context: { pack: Pack; config: SourceConfig; sourceId: string; now: Date; since: Date },
 ): BuiltRows {
-  const { pack, config, sourceId, now, firstRun } = context;
-  const oldest = now.getTime() - FIRST_RUN_MAX_AGE_DAYS * DAY_MS;
+  const { pack, config, sourceId, now, since } = context;
+  const oldest = since.getTime() - MAX_AGE_DAYS * DAY_MS;
   let tooOld = 0;
   let duplicates = 0;
   const seen = new Set<string>();
@@ -87,7 +88,7 @@ export function buildRows(
   for (const entry of entries) {
     const url = canonicalUrl(entry.url);
     if (url === null) continue;
-    if (firstRun && entry.publishedAt !== null && entry.publishedAt.getTime() < oldest) {
+    if (entry.publishedAt !== null && entry.publishedAt.getTime() < oldest) {
       tooOld += 1;
       continue;
     }
@@ -123,10 +124,12 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
   const connector: Connector | undefined = deps.connectors[config.type];
   if (!connector) throw new Error(`no connector for type ${config.type}`);
 
-  // Decided before the fetch: a source that never succeeded only takes recent entries.
-  const firstRun = row.lastSuccessAt === null;
+  // The age limit counts from the previous successful run, so that what a source published while it was
+  // unreachable is still taken, and from now for a source that never succeeded. Entries skipped as too old
+  // are not stored: counting from a date that only moves forward keeps a later run from taking them.
+  const since = row.lastSuccessAt ?? now;
   const entries = await connector(config, { fetch: deps.fetch, now: deps.now });
-  const built = buildRows(entries, { pack, config, sourceId: row.id, now, firstRun });
+  const built = buildRows(entries, { pack, config, sourceId: row.id, now, since });
   const { rows, tooOld } = built;
   let duplicates = built.duplicates;
 
