@@ -114,6 +114,8 @@ Une fois connecté, chaque membre trie les éléments d'un pack dans la boîte �
 
 Pour garder un élément, on choisit « Garder » : cela ouvre sa fiche de qualification, avec un résumé de trois lignes au plus, les six critères de la grille de fiabilité et leur score sur 6, l'impact et sa raison, l'axe du pack qu'il alimente, des tags et des liens de recoupement. Chaque erreur s'affiche à côté de son champ sans perdre ce qui a été saisi ; une fois la fiche enregistrée, on revient au même endroit de la boîte à trier, et l'élément l'a quittée. La fiche reste à la même adresse (`/<locale>/app/items/<id>`) : on peut l'y modifier, ou remettre l'élément dans la boîte avec sa fiche.
 
+La page « Retenues » liste les éléments gardés d'un pack, le dernier gardé en premier, avec leur score, leur impact, leur axe, leurs tags, leur résumé et qui les a gardés. On peut la filtrer par axe, tag, langue de la source, auteur de la fiche et période (7 ou 30 derniers jours) ; les filtres restent dans l'adresse, ce qui permet de partager une vue. De là, on modifie une fiche ou on remet l'élément dans la boîte à trier, puis on revient à la même vue.
+
 ## Mettre en ligne
 
 Le site tourne chez tout hébergeur capable de faire fonctionner une application Next.js à côté d'une base Postgres. Sur Vercel :
