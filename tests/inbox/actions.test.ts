@@ -3,10 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuth } from "@/auth/auth";
 import { getSessionUser, type SessionUser } from "@/auth/session";
 import type { Db } from "@/db/client";
-import { items } from "@/db/schema";
-import { type CommandDeps, discardCommand, restoreCommand } from "@/inbox/commands";
+import { itemReads, items } from "@/db/schema";
+import {
+  type CommandDeps,
+  discardCommand,
+  markReadCommand,
+  markUnreadCommand,
+  restoreCommand,
+} from "@/inbox/commands";
 import { closeTestDb, createTestDb } from "../helpers/db";
-import { addItem, addPack } from "../helpers/inbox";
+import { addItem, addPack, addUser } from "../helpers/inbox";
 
 const PACK = "salesforce";
 const MEMBER: SessionUser = { id: "user-1", email: "member@example.com", name: "Member", handle: "member" };
@@ -97,5 +103,35 @@ describe("inbox commands", () => {
     }
 
     expect(await rowOf(itemId)).toEqual(before);
+  });
+
+  describe("read status", () => {
+    beforeEach(async () => {
+      await addUser(db, MEMBER.id);
+    });
+
+    it("refuses a caller without a session, for both commands", async () => {
+      for (const command of [markReadCommand, markUnreadCommand]) {
+        const result = await command({ db, getUser: async () => null }, { item: String(itemId) });
+        expect(result).toEqual({ status: "forbidden" });
+      }
+      expect(await db.select().from(itemReads)).toEqual([]);
+    });
+
+    it("marks an item read then unread for the signed-in member", async () => {
+      expect(await markReadCommand(signedIn, { item: String(itemId) })).toEqual({ status: "done", itemId });
+      expect(await db.select({ userId: itemReads.userId }).from(itemReads)).toEqual([{ userId: MEMBER.id }]);
+      expect(await markReadCommand(signedIn, { item: String(itemId) })).toEqual({ status: "unchanged", itemId });
+
+      expect(await markUnreadCommand(signedIn, { item: String(itemId) })).toEqual({ status: "done", itemId });
+      expect(await db.select().from(itemReads)).toEqual([]);
+      expect(await markUnreadCommand(signedIn, { item: String(itemId) })).toEqual({ status: "unchanged", itemId });
+    });
+
+    it("rejects an invalid item id and reports an unknown one as unchanged", async () => {
+      expect(await markReadCommand(signedIn, { item: "abc" })).toEqual({ status: "invalid" });
+      expect(await markReadCommand(signedIn, { item: "999999" })).toEqual({ status: "unchanged", itemId: 999999 });
+      expect(await db.select().from(itemReads)).toEqual([]);
+    });
   });
 });

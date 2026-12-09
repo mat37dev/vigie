@@ -1,7 +1,7 @@
 import type { SessionUser } from "@/auth/session";
 import type { Db } from "@/db/client";
 import { parseItemId } from "./params";
-import { discardItem, restoreItem } from "./queries";
+import { discardItem, markRead, markUnread, restoreItem } from "./queries";
 
 /** What a command needs from its environment, so it can run against a test database. */
 export type CommandDeps = { db: Db; getUser: () => Promise<SessionUser | null> };
@@ -12,7 +12,7 @@ export type CommandInput = { item: unknown };
 export type CommandResult =
   | { status: "forbidden" }
   | { status: "invalid" }
-  /** The item changed state. */
+  /** The item changed state, or the member's read status changed. */
   | { status: "done"; itemId: number }
   /** The item was not in the state the command needs. */
   | { status: "unchanged"; itemId: number };
@@ -42,4 +42,14 @@ export function discardCommand(deps: CommandDeps, input: CommandInput): Promise<
 /** Puts a discarded item back in the inbox for a signed-in member. */
 export function restoreCommand(deps: CommandDeps, input: CommandInput): Promise<CommandResult> {
   return run(deps, input, (itemId) => restoreItem(deps.db, itemId));
+}
+
+/** Marks an item read for the signed-in member only. */
+export function markReadCommand(deps: CommandDeps, input: CommandInput): Promise<CommandResult> {
+  return run(deps, input, (itemId, user) => markRead(deps.db, itemId, user.id));
+}
+
+/** Marks an item unread for the signed-in member only. */
+export function markUnreadCommand(deps: CommandDeps, input: CommandInput): Promise<CommandResult> {
+  return run(deps, input, (itemId, user) => markUnread(deps.db, itemId, user.id));
 }

@@ -31,6 +31,11 @@ export function parseMine(value: unknown): boolean {
   return value === "1";
 }
 
+/** The "unread only" toggle: on only for the exact value `1`. */
+export function parseUnread(value: unknown): boolean {
+  return value === "1";
+}
+
 /** The locale of a submitted form, or the default one when it is not a known locale. */
 export function parseLocale(value: unknown): string {
   return typeof value === "string" && hasLocale(routing.locales, value) ? value : routing.defaultLocale;
@@ -50,7 +55,7 @@ export function pickPack<T extends { id: string }>(
   );
 }
 
-export type InboxView = { pack?: string; page?: number; mine?: boolean };
+export type InboxView = { pack?: string; page?: number; mine?: boolean; unread?: boolean };
 
 /** Path of the inbox for a locale and a view; the query string only carries what differs from the default. */
 export function inboxPath(locale: string, view: InboxView = {}): string {
@@ -63,6 +68,9 @@ export function inboxPath(locale: string, view: InboxView = {}): string {
   }
   if (view.mine) {
     query.set("mine", "1");
+  }
+  if (view.unread) {
+    query.set("unread", "1");
   }
   const suffix = query.size > 0 ? `?${query}` : "";
   return `/${locale}/app/inbox${suffix}`;

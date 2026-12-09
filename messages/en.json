@@ -70,7 +70,18 @@
     "next": "Next page",
     "pageOf": "Page {page} of {total}",
     "discardItem": "Discard: {title}",
-    "signOutFailed": "Signing out failed. Please try again."
+    "signOutFailed": "Signing out failed. Please try again.",
+    "countUnread": "{count, plural, one {# item to triage} other {# items to triage}}, {unread, plural, =0 {all read} other {# unread}}",
+    "unreadLabel": "Unread:",
+    "readFilter": "Reading",
+    "allItems": "All",
+    "unreadOnly": "Unread",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "markReadItem": "Mark as read: {title}",
+    "markUnreadItem": "Mark as unread: {title}",
+    "allRead": "You have read everything in this view.",
+    "showAll": "Show all items"
   },
   "Sources": {
     "title": "Source health",

@@ -1,17 +1,19 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { items } from "@/db/schema";
+import { itemReads, items } from "@/db/schema";
 import {
   discardItem,
   lastDiscard,
   listInbox,
   listOwnedPackIds,
   listSourceHealth,
+  markRead,
+  markUnread,
   restoreItem,
 } from "@/inbox/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
-import { addItem, addPack } from "../helpers/inbox";
+import { addItem, addPack, addUser } from "../helpers/inbox";
 
 const PACK = "salesforce";
 const DAY = 24 * 60 * 60 * 1000;
@@ -340,5 +342,105 @@ describe("lastDiscard", () => {
     const since = new Date(Date.now() - 10 * 60 * 1000);
 
     expect(await lastDiscard(db, { packId: PACK, userId: "user-1", since })).toBeNull();
+  });
+});
+
+describe("read status", () => {
+  it("is per member: an item one member read stays unread for the other", async () => {
+    const alice = await addUser(db, "alice");
+    const bob = await addUser(db, "bob");
+    const read = await addItem(db, PACK, { publishedAt: daysAgo(1) });
+    const unread = await addItem(db, PACK, { publishedAt: daysAgo(2) });
+
+    expect(await markRead(db, read, alice)).toBe(true);
+
+    const forAlice = await listInbox(db, { packId: PACK, page: 1, readerId: alice });
+    expect(forAlice.items.map((item) => [item.id, item.read])).toEqual([
+      [read, true],
+      [unread, false],
+    ]);
+    expect(forAlice.unread).toBe(1);
+
+    const forBob = await listInbox(db, { packId: PACK, page: 1, readerId: bob });
+    expect(forBob.items.map((item) => item.read)).toEqual([false, false]);
+    expect(forBob.unread).toBe(2);
+  });
+
+  it("without a reader every item is unread", async () => {
+    await addItem(db, PACK);
+
+    const { items: rows, total, unread } = await listInbox(db, { packId: PACK, page: 1 });
+
+    expect(rows.map((item) => item.read)).toEqual([false]);
+    expect([total, unread]).toEqual([1, 1]);
+  });
+
+  it("unreadOnly lists only the reader's unread items and keeps both counts", async () => {
+    const alice = await addUser(db, "alice");
+    const read = await addItem(db, PACK);
+    const unread = await addItem(db, PACK);
+    await markRead(db, read, alice);
+
+    const view = await listInbox(db, { packId: PACK, page: 1, readerId: alice, unreadOnly: true });
+
+    expect(view.items.map((item) => item.id)).toEqual([unread]);
+    expect(view.total).toBe(2);
+    expect(view.unread).toBe(1);
+  });
+
+  it("marking read twice succeeds once and keeps the first date", async () => {
+    const alice = await addUser(db, "alice");
+    const itemId = await addItem(db, PACK);
+
+    expect(await markRead(db, itemId, alice)).toBe(true);
+    const [first] = await db.select().from(itemReads);
+    expect(await markRead(db, itemId, alice)).toBe(false);
+    const rows = await db.select().from(itemReads);
+
+    expect(rows).toEqual([first]);
+  });
+
+  it("marking an item that does not exist returns false and stores nothing", async () => {
+    const alice = await addUser(db, "alice");
+
+    expect(await markRead(db, 999_999, alice)).toBe(false);
+    expect(await db.select().from(itemReads)).toEqual([]);
+  });
+
+  it("marking unread removes only that member's status", async () => {
+    const alice = await addUser(db, "alice");
+    const bob = await addUser(db, "bob");
+    const itemId = await addItem(db, PACK);
+    await markRead(db, itemId, alice);
+    await markRead(db, itemId, bob);
+
+    expect(await markUnread(db, itemId, alice)).toBe(true);
+    expect(await markUnread(db, itemId, alice)).toBe(false);
+
+    const rows = await db.select().from(itemReads);
+    expect(rows.map((row) => row.userId)).toEqual([bob]);
+  });
+
+  it("the status goes away with the item", async () => {
+    const alice = await addUser(db, "alice");
+    const itemId = await addItem(db, PACK);
+    await markRead(db, itemId, alice);
+
+    await db.delete(items).where(eq(items.id, itemId));
+
+    expect(await db.select().from(itemReads)).toEqual([]);
+  });
+
+  it("a discarded item keeps its status and shows it again once restored", async () => {
+    const alice = await addUser(db, "alice");
+    const itemId = await addItem(db, PACK);
+    await markRead(db, itemId, alice);
+
+    await discardItem(db, itemId, alice);
+    expect((await listInbox(db, { packId: PACK, page: 1, readerId: alice })).items).toEqual([]);
+    await restoreItem(db, itemId);
+
+    const { items: rows } = await listInbox(db, { packId: PACK, page: 1, readerId: alice });
+    expect(rows.map((item) => item.read)).toEqual([true]);
   });
 });

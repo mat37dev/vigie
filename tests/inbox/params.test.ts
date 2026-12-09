@@ -6,6 +6,7 @@ import {
   parseLocale,
   parseMine,
   parsePage,
+  parseUnread,
   pickPack,
   safeHttpUrl,
 } from "@/inbox/params";
@@ -33,6 +34,13 @@ describe("query-string parsing", () => {
     }
   });
 
+  it("parseUnread is on only for 1", () => {
+    expect(parseUnread("1")).toBe(true);
+    for (const value of ["0", "true", "", undefined, 1]) {
+      expect(parseUnread(value), String(value)).toBe(false);
+    }
+  });
+
   it("parseLocale falls back to the default locale", () => {
     expect(parseLocale("en")).toBe("en");
     expect(parseLocale("fr")).toBe("fr");
@@ -54,6 +62,8 @@ describe("inboxPath", () => {
     expect(inboxPath("en", { pack: "salesforce", page: 3, mine: true })).toBe(
       "/en/app/inbox?pack=salesforce&page=3&mine=1",
     );
+    expect(inboxPath("fr", { pack: "design-web", unread: true })).toBe("/fr/app/inbox?pack=design-web&unread=1");
+    expect(inboxPath("fr", { unread: false })).toBe("/fr/app/inbox");
   });
 });
 

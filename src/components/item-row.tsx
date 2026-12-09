@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { safeHttpUrl } from "@/inbox/params";
+import { ItemLink, type OpenAction } from "./item-link";
 
 export type ItemRowProps = {
   title: string;
@@ -9,6 +10,12 @@ export type ItemRowProps = {
   excerpt: string;
   /** Display names of the axes the item matched. */
   axes: string[];
+  /** Whether the member looking at the inbox has read the item. */
+  read: boolean;
+  /** Announced to screen readers before the title of an unread item, punctuation included, such as "Unread:". */
+  unreadLabel: string;
+  /** Marks the item read when the member opens it from its title. */
+  onOpen?: OpenAction;
   /** Controls shown beside the item (under it on phones), such as the discard button. */
   children?: ReactNode;
 };
@@ -18,24 +25,51 @@ export type ItemRowProps = {
  * rendered as text, and only an http(s) address becomes a link.
  *
  * Items form a list to scan, not cards: the content runs down the left column and the controls sit on the
- * right, so the eye moves from title to title.
+ * right, so the eye moves from title to title. An unread item has a yellow dot and a bold title; a read one
+ * steps back in grey.
  */
-export function ItemRow({ title, url, sourceName, dateLabel, excerpt, axes, children }: ItemRowProps) {
+export function ItemRow({
+  title,
+  url,
+  sourceName,
+  dateLabel,
+  excerpt,
+  axes,
+  read,
+  unreadLabel,
+  onOpen,
+  children,
+}: ItemRowProps) {
   const href = safeHttpUrl(url);
 
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 border-b border-line py-5 max-sm:grid-cols-1">
+    <li
+      data-read={read ? "true" : "false"}
+      className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 border-b border-line py-5 max-sm:grid-cols-1"
+    >
       <div className="min-w-0">
-        <h2 className="mt-0 mb-1 max-w-measure font-sans text-[1.1875rem] leading-[1.3] tracking-normal wrap-anywhere">
+        <h2
+          className={`mt-0 mb-1 max-w-measure font-sans text-[1.1875rem] leading-[1.3] tracking-normal wrap-anywhere ${
+            read ? "font-normal text-muted" : "font-bold text-ink"
+          }`}
+        >
+          {read ? null : (
+            <>
+              <span
+                aria-hidden="true"
+                className="mr-2 inline-block size-2.5 rounded-full bg-signal align-[0.15em] ring-1 ring-ink/40"
+              />
+              <span className="sr-only">{`${unreadLabel} `}</span>
+            </>
+          )}
           {href ? (
-            <a
+            <ItemLink
               href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-ink no-underline decoration-link decoration-2 visited:text-muted hover:underline"
+              onOpen={read ? undefined : onOpen}
+              className="text-inherit no-underline decoration-link decoration-2 hover:underline"
             >
               {title}
-            </a>
+            </ItemLink>
           ) : (
             title
           )}

@@ -108,6 +108,10 @@ The password must be 12 to 128 characters long. The handle is the member's GitHu
 
 Sign-in attempts are limited to 5 per 300 seconds, counted per client address taken from the `X-Forwarded-For` header. That is reliable on a host that overwrites the header (Vercel does). Behind any other proxy, configure the trusted proxy settings of the authentication library before exposing the site. Set `BETTER_AUTH_URL` to the origin the site is served from.
 
+## The inbox
+
+Once signed in, each member sorts the items of a pack in the inbox: open an item from its title, then discard it or leave it for later (a discard can be undone for ten minutes). Each member has their own read status: an item becomes read when you open it from its title, and a button marks it read or unread by hand. Unread items carry a yellow dot, the count says how many are left, and the "Unread" filter shows only those. "My sources" keeps only the sources you own.
+
 ## Deploying
 
 The site runs on any host that can run a Next.js application next to a Postgres database. On Vercel:
