@@ -110,20 +110,22 @@ export function DigestForm({ locale, digestId, published, initial, items }: Dige
       <DigestFields key={round} values={state?.values ?? initial} errors={errors} items={items} message={message} />
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
+        {/* Two buttons send the form, so neither changes its label while it is sent: a line after them says so. */}
         {published ? (
           <button type="submit" name="intent" value="save" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
-            {pending ? t("saving") : t("saveCorrection")}
+            {t("saveCorrection")}
           </button>
         ) : (
           <>
             <button type="submit" name="intent" value="publish" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
-              {pending ? t("saving") : t("publish")}
+              {t("publish")}
             </button>
             <button type="submit" name="intent" value="save" disabled={pending} className={`${button} disabled:cursor-wait`}>
               {t("saveDraft")}
             </button>
           </>
         )}
+        {pending ? <span className="text-[0.9375rem] text-muted">{t("saving")}</span> : null}
       </div>
     </form>
   );
