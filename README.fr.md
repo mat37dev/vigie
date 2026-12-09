@@ -23,7 +23,7 @@ définir -> sources -> collecter -> qualifier -> publier -> réajuster
 
 ## État du projet
 
-Développement initial. La phase 1, la collecte, est en place : la veille Salesforce est collectée trois fois par jour et triée dans la boîte privée. Le site est en ligne sur https://vigie-pied.vercel.app ; ses pages publiques arrivent avec la phase suivante.
+Développement initial. La phase 1, la collecte, est en place : la veille Salesforce est collectée trois fois par jour et triée dans la boîte privée. Le site est en ligne sur https://vigie-tech.vercel.app ; ses pages publiques arrivent avec la phase suivante.
 
 ## Packs
 

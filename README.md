@@ -23,7 +23,7 @@ define -> sources -> collect -> qualify -> publish -> readjust
 
 ## Status
 
-Early development. Phase 1, collection, is in place: the Salesforce watch is collected three times a day and sorted in the private inbox. The site is live at https://vigie-pied.vercel.app; its public pages come with the next phase.
+Early development. Phase 1, collection, is in place: the Salesforce watch is collected three times a day and sorted in the private inbox. The site is live at https://vigie-tech.vercel.app; its public pages come with the next phase.
 
 ## Packs
 
