@@ -32,7 +32,8 @@ export function ItemRow({ title, url, sourceName, dateLabel, excerpt, axes, chil
         )}
       </h2>
       <p className="item-meta">
-        {sourceName} · {dateLabel}
+        <span className="item-source">{sourceName}</span>
+        <span>{dateLabel}</span>
       </p>
       {excerpt ? <p className="item-excerpt">{excerpt}</p> : null}
       {axes.length > 0 ? (

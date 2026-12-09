@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { LOCALES } from "@/i18n/config";
 import { routing } from "@/i18n/routing";
+import { bodyFont, displayFont, stencilFont } from "../fonts";
 import "../globals.css";
 
 export function generateStaticParams() {
@@ -34,7 +35,7 @@ export default async function LocaleLayout({ children, params }: Props) {
   const t = await getTranslations({ locale, namespace: "Footer" });
 
   return (
-    <html lang={locale}>
+    <html lang={locale} className={`${bodyFont.variable} ${displayFont.variable} ${stencilFont.variable}`}>
       <body>
         <NextIntlClientProvider>
           <div className="site">

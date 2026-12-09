@@ -2,7 +2,40 @@
   "Home": {
     "title": "Vigie",
     "description": "Un moteur de veille technologique open source : il collecte, qualifie, publie et réajuste une veille.",
-    "repository": "Code source sur GitHub"
+    "repository": "Code source sur GitHub",
+    "signIn": "Se connecter",
+    "cycleTitle": "Le cycle de veille",
+    "cycleIntro": "Vigie suit une veille de bout en bout, de la question de départ jusqu'au réajustement.",
+    "cycleLoop": "Puis le cycle recommence avec une veille plus juste.",
+    "steps": {
+      "define": {
+        "name": "Définir",
+        "text": "La question à laquelle la veille répond, ses axes et ses mots-clés."
+      },
+      "sources": {
+        "name": "Choisir les sources",
+        "text": "Les flux à suivre, rangés par catégorie et confiés à un responsable."
+      },
+      "collect": {
+        "name": "Collecter",
+        "text": "Trois passages par jour, sans doublon ni vieil article."
+      },
+      "qualify": {
+        "name": "Qualifier",
+        "text": "Chacun trie sa boîte : garder, écarter, noter pourquoi ça compte."
+      },
+      "publish": {
+        "name": "Publier",
+        "text": "Ce qui a été gardé devient lisible par tous."
+      },
+      "readjust": {
+        "name": "Réajuster",
+        "text": "Le bruit de chaque source montre quoi retirer ou ajouter."
+      }
+    }
+  },
+  "Header": {
+    "home": "Vigie, page d'accueil"
   },
   "Login": {
     "title": "Connexion",

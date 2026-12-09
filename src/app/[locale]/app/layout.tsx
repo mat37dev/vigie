@@ -1,7 +1,8 @@
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
+import { NavLink } from "@/components/nav-link";
+import { SiteHeader } from "@/components/site-header";
 import { signOut } from "./actions";
 
 type Props = {
@@ -14,21 +15,22 @@ type Props = {
 async function Shell({ locale, children }: { locale: string; children: React.ReactNode }) {
   await requireUser(locale);
   const t = await getTranslations({ locale, namespace: "App" });
+  const header = await getTranslations({ locale, namespace: "Header" });
 
   return (
     <>
-      <header className="app-header">
+      <SiteHeader locale={locale} homeLabel={header("home")}>
         <nav className="app-nav" aria-label={t("navigation")}>
-          <Link href={`/${locale}/app/inbox`}>{t("inbox")}</Link>
-          <Link href={`/${locale}/app/sources`}>{t("sources")}</Link>
-          <form action={signOut} className="app-signout">
-            <input type="hidden" name="locale" value={locale} />
-            <button type="submit" className="link-button">
-              {t("signOut")}
-            </button>
-          </form>
+          <NavLink href={`/${locale}/app/inbox`}>{t("inbox")}</NavLink>
+          <NavLink href={`/${locale}/app/sources`}>{t("sources")}</NavLink>
         </nav>
-      </header>
+        <form action={signOut} className="app-signout">
+          <input type="hidden" name="locale" value={locale} />
+          <button type="submit" className="link-button">
+            {t("signOut")}
+          </button>
+        </form>
+      </SiteHeader>
       {children}
     </>
   );

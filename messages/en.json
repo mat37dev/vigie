@@ -2,7 +2,40 @@
   "Home": {
     "title": "Vigie",
     "description": "An open-source tech watch engine: it collects, qualifies, publishes and readjusts a watch.",
-    "repository": "Source code on GitHub"
+    "repository": "Source code on GitHub",
+    "signIn": "Sign in",
+    "cycleTitle": "The watch cycle",
+    "cycleIntro": "Vigie follows a watch from end to end, from the starting question to the readjustment.",
+    "cycleLoop": "Then the cycle starts again, with a sharper watch.",
+    "steps": {
+      "define": {
+        "name": "Define",
+        "text": "The question the watch answers, its axes and its keywords."
+      },
+      "sources": {
+        "name": "Pick the sources",
+        "text": "The feeds to follow, sorted by category, each with an owner."
+      },
+      "collect": {
+        "name": "Collect",
+        "text": "Three runs a day, with no duplicates and no old posts."
+      },
+      "qualify": {
+        "name": "Qualify",
+        "text": "Each member sorts their inbox: keep, discard, note why it matters."
+      },
+      "publish": {
+        "name": "Publish",
+        "text": "What was kept becomes readable by everyone."
+      },
+      "readjust": {
+        "name": "Readjust",
+        "text": "The noise of each source shows what to remove or add."
+      }
+    }
+  },
+  "Header": {
+    "home": "Vigie, home page"
   },
   "Login": {
     "title": "Sign in",

@@ -65,7 +65,10 @@ export default async function InboxPage({ params, searchParams }: Props) {
 
   return (
     <main className="main main-app">
-      <h1>{t("title")}</h1>
+      <div className="page-head">
+        <h1>{t("title")}</h1>
+        <p className="count">{t("count", { count: total })}</p>
+      </div>
       {signOutFailed ? <SignOutFailed message={t("signOutFailed")} /> : null}
 
       <nav className="tabs" aria-label={t("packs")}>
@@ -80,7 +83,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
         ))}
       </nav>
 
-      <nav className="tabs tabs-small" aria-label={t("scope")}>
+      <nav className="toggle" aria-label={t("scope")}>
         <Link href={inboxPath(locale, { pack: pack.id })} aria-current={mine ? undefined : "true"}>
           {t("allSources")}
         </Link>
@@ -88,8 +91,6 @@ export default async function InboxPage({ params, searchParams }: Props) {
           {t("mySources")}
         </Link>
       </nav>
-
-      <p className="count">{t("count", { count: total })}</p>
 
       {items.length > 0 ? (
         <ul className="items">
@@ -106,7 +107,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
               <form action={discard} className="item-actions">
                 <input type="hidden" name="locale" value={locale} />
                 <input type="hidden" name="item" value={item.id} />
-                <button type="submit" aria-label={t("discardItem", { title: item.title })}>
+                <button type="submit" className="button" aria-label={t("discardItem", { title: item.title })}>
                   {t("discard")}
                 </button>
               </form>
@@ -146,7 +147,9 @@ export default async function InboxPage({ params, searchParams }: Props) {
           <p role="status" className="undo-text">
             {t("discarded", { title: undoable.title })}
           </p>
-          <button type="submit">{t("undo")}</button>
+          <button type="submit" className="button button-primary">
+            {t("undo")}
+          </button>
         </form>
       ) : null}
     </main>

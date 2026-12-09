@@ -52,12 +52,12 @@ export default async function SourcesPage({ params }: Props) {
                   <tr key={source.id}>
                     <th scope="row">{source.name}</th>
                     <td>{source.owner}</td>
-                    <td>{source.lastRunAt ? formatDateTime(source.lastRunAt, locale) : t("never")}</td>
+                    <td className="nowrap">{source.lastRunAt ? formatDateTime(source.lastRunAt, locale) : t("never")}</td>
                     <td>
                       {source.lastStatus === "ok" ? (
-                        <span className="status-ok">{t("statusOk")}</span>
+                        <span className="status status-ok">{t("statusOk")}</span>
                       ) : source.lastStatus === "error" ? (
-                        <span className="status-error">{t("statusError")}</span>
+                        <span className="status status-error">{t("statusError")}</span>
                       ) : (
                         "–"
                       )}
