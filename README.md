@@ -112,6 +112,8 @@ Sign-in attempts are limited to 5 per 300 seconds, counted per client address ta
 
 Once signed in, each member sorts the items of a pack in the inbox: open an item from its title, then discard it or leave it for later (a discard can be undone for ten minutes). Each member has their own read status: an item becomes read when you open it from its title, and a button marks it read or unread by hand. Unread items carry a yellow dot, the count says how many are left, and the "Unread" filter shows only those. "My sources" keeps only the sources you own.
 
+To keep an item, choose "Keep": it opens the item's qualification sheet, with a summary of three lines at most, the six criteria of the reliability grid and their score out of 6, the impact and why, the pack axis it feeds, tags and cross-check links. Each error is shown next to its field without losing what you typed; once saved, you are back at the same place in the inbox and the item has left it. The sheet stays at the same address (`/<locale>/app/items/<id>`): there you can edit it, or put the item back in the inbox with its sheet.
+
 ## Deploying
 
 The site runs on any host that can run a Next.js application next to a Postgres database. On Vercel:

@@ -112,6 +112,8 @@ Les tentatives de connexion sont limitées à 5 par 300 secondes, comptées par 
 
 Une fois connecté, chaque membre trie les éléments d'un pack dans la boîte à trier : il ouvre un élément depuis son titre, puis l'écarte ou le laisse pour plus tard (un écart peut être annulé pendant dix minutes). Chaque membre a son propre statut de lecture : un élément devient lu quand on l'ouvre depuis son titre, et un bouton le marque lu ou non lu à la main. Les éléments non lus portent une pastille jaune, le compteur dit combien il en reste, et le filtre « Non lues » ne montre qu'eux. « Mes sources » ne garde que les sources dont on est responsable.
 
+Pour garder un élément, on choisit « Garder » : cela ouvre sa fiche de qualification, avec un résumé de trois lignes au plus, les six critères de la grille de fiabilité et leur score sur 6, l'impact et sa raison, l'axe du pack qu'il alimente, des tags et des liens de recoupement. Chaque erreur s'affiche à côté de son champ sans perdre ce qui a été saisi ; une fois la fiche enregistrée, on revient au même endroit de la boîte à trier, et l'élément l'a quittée. La fiche reste à la même adresse (`/<locale>/app/items/<id>`) : on peut l'y modifier, ou remettre l'élément dans la boîte avec sa fiche.
+
 ## Mettre en ligne
 
 Le site tourne chez tout hébergeur capable de faire fonctionner une application Next.js à côté d'une base Postgres. Sur Vercel :
