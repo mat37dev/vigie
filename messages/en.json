@@ -32,7 +32,10 @@
         "name": "Readjust",
         "text": "The noise of each source shows what to remove or add."
       }
-    }
+    },
+    "packsTitle": "Topics",
+    "packsIntro": "What the members kept and qualified, readable by everyone.",
+    "noPacks": "No topic has been published yet."
   },
   "Header": {
     "home": "Vigie, home page"
@@ -46,6 +49,45 @@
   },
   "Footer": {
     "disclaimer": "Vigie is an independent project, not affiliated with Salesforce."
+  },
+  "Public": {
+    "navigation": "Main navigation",
+    "packs": "Topics",
+    "signIn": "Sign in",
+    "newTab": "(opens in a new tab)",
+    "score": "Score {score} / {total}",
+    "impact": "Impact: {impact}",
+    "tags": "Tags",
+    "summaryLang": {
+      "fr": "Summary in French",
+      "en": "Summary in English"
+    }
+  },
+  "PublicPack": {
+    "metaTitle": "{name} · Vigie",
+    "axes": "Axes",
+    "anyAxis": "All axes",
+    "count": "{count, plural, =0 {No item} one {# item} other {# items}}",
+    "countFiltered": "{count, plural, =0 {No item} one {# item} other {# items}} out of {total}",
+    "filters": "Filters",
+    "axis": "Axis",
+    "tag": "Tag",
+    "anyTag": "All tags",
+    "lang": "Source language",
+    "anyLang": "All",
+    "period": "Kept",
+    "periods": {
+      "all": "Any time",
+      "30d": "30 days",
+      "7d": "7 days"
+    },
+    "apply": "Filter",
+    "activeFilters": "Active filters:",
+    "filterChip": "{name}: {value}",
+    "removeFilter": "Remove the filter {name}: {value}",
+    "clearFilters": "Clear filters",
+    "emptyPack": "No item of this topic has been published yet.",
+    "emptyFilters": "No item matches these filters."
   },
   "App": {
     "navigation": "Main navigation",

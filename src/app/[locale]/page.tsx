@@ -1,6 +1,13 @@
 import { useLocale, useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { button, buttonPrimary, pageFrame } from "@/components/ui";
+import { getDb } from "@/db/client";
+import { localized } from "@/inbox/format";
+import { listPacks } from "@/inbox/queries";
+import { publicPackPath } from "@/public/params";
 
 // The six steps of the watch cycle, in order. The last one leads back to the first.
 const STEPS = ["define", "sources", "collect", "qualify", "publish", "readjust"] as const;
@@ -31,6 +38,16 @@ export default function HomePage() {
             {t("repository")}
           </a>
         </p>
+      </section>
+
+      <section id="packs" aria-labelledby="packs-title" className="mb-14 scroll-mt-4">
+        <h2 id="packs-title" className="m-0 text-[2rem]">
+          {t("packsTitle")}
+        </h2>
+        <p className="mt-2 mb-5 max-w-lede text-muted">{t("packsIntro")}</p>
+        <Suspense fallback={null}>
+          <PackLinks locale={locale} />
+        </Suspense>
       </section>
 
       <section aria-labelledby="cycle-title">
@@ -69,5 +86,33 @@ export default function HomePage() {
         </p>
       </section>
     </main>
+  );
+}
+
+/**
+ * A link to the public page of each pack. The packs live in the database, which is read at request time:
+ * the rest of the home page stays static.
+ */
+async function PackLinks({ locale }: { locale: string }) {
+  await connection();
+  const packs = await listPacks(getDb());
+  const t = await getTranslations({ locale, namespace: "Home" });
+  if (packs.length === 0) {
+    return <p className="m-0">{t("noPacks")}</p>;
+  }
+
+  return (
+    <ul className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-5 p-0 max-[52rem]:grid-cols-1">
+      {packs.map((pack) => (
+        <li key={pack.id} className="border-t-2 border-ink pt-3">
+          <h3 className="mt-0 mb-1 text-[1.5rem]">
+            <Link href={publicPackPath(locale, pack.id)}>{localized(pack.config.name, locale)}</Link>
+          </h3>
+          <p className="m-0 max-w-measure text-[0.9375rem] leading-[1.45] text-muted">
+            {localized(pack.config.description, locale)}
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }

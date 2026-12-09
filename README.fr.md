@@ -120,12 +120,18 @@ La page « Retenues » liste les éléments gardés d'un pack, le dernier gardé
 
 Pour un second avis, on demande une relecture en bas de la fiche d'un élément gardé, avec une note facultative : les autres membres voient le nombre dans l'en-tête et la fiche sous « À relire » sur la page « Retenues », marquent la relecture faite avec une note facultative, et l'historique reste sur la fiche.
 
+## Pages publiques
+
+Ce que les membres gardent se lit sans compte. La page d'accueil mène à la page de chaque pack (`/<locale>/packs/<pack>`), qui liste ses éléments gardés, le dernier gardé en premier, 20 par page : titre, source, date de publication, résumé, score sur 6, impact, axe et tags. On peut la filtrer par axe, tag, langue de la source et période (7 ou 30 derniers jours) ; les filtres restent dans l'adresse, ce qui permet de partager une vue filtrée. Un résumé écrit dans l'autre langue que celle de la page porte un petit badge de langue. L'extrait du flux et le nom des membres n'y apparaissent jamais.
+
+Chaque page a un titre, une description et des balises Open Graph, pour qu'un lien partagé affiche un aperçu. Leurs adresses complètes utilisent `SITE_URL`, ou `BETTER_AUTH_URL` s'il n'est pas défini.
+
 ## Mettre en ligne
 
 Le site tourne chez tout hébergeur capable de faire fonctionner une application Next.js à côté d'une base Postgres. Sur Vercel :
 
 1. Importer le dépôt. `vercel.json` fixe la commande de construction à `npm run build:vercel`, qui applique les migrations en attente avant de construire, et fait tourner les fonctions à Francfort (`fra1`) ; changez-y la région pour rester près de votre base.
-2. Définir les variables d'environnement : `DATABASE_URL`, `BETTER_AUTH_SECRET` (une chaîne aléatoire d'au moins 32 caractères, différente de celle des autres environnements) et `BETTER_AUTH_URL` (l'origine à laquelle le site est servi, par exemple `https://example.org`).
+2. Définir les variables d'environnement : `DATABASE_URL`, `BETTER_AUTH_SECRET` (une chaîne aléatoire d'au moins 32 caractères, différente de celle des autres environnements) et `BETTER_AUTH_URL` (l'origine à laquelle le site est servi, par exemple `https://example.org`). `SITE_URL` est facultatif : à définir si les liens partagés doivent utiliser une autre origine.
 3. Donner leur propre base aux déploiements d'aperçu, pour qu'une pull request ne migre ni ne lise jamais les données de production.
 4. Créer les premiers utilisateurs avec `npm run user:create` (voir [Se connecter](#se-connecter)), `DATABASE_URL` pointant vers la base de production.
 

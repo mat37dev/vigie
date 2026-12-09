@@ -52,9 +52,9 @@ export type Member = { handle: string; name: string };
 
 /**
  * The language of an item's source. The source of the items added by hand holds items of both languages, so
- * for it the item's own language is used, as the member chose it.
+ * for it the item's own language is used, as the member chose it. For a query that joins `items` and `sources`.
  */
-function sourceLang(): SQL<SourceLang> {
+export function sourceLang(): SQL<SourceLang> {
   return sql<SourceLang>`case when ${sources.type} = 'manual' then ${items.lang} else ${sources.lang} end`;
 }
 

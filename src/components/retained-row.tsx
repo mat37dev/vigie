@@ -29,13 +29,14 @@ export type RetainedRowProps = {
 };
 
 /** A stronger border as the impact grows, on top of the word that says it. */
-const IMPACT_BADGE: Record<Impact, string> = {
+export const IMPACT_BADGE: Record<Impact, string> = {
   low: "border-line font-normal",
   medium: "border-line-strong font-normal",
   high: "border-ink font-bold",
 };
 
-const badge = "rounded border px-2 py-px";
+/** The shape of the score and impact badges. */
+export const badge = "rounded border px-2 py-px";
 
 /**
  * One retained item, with what its sheet says. It takes plain strings only, so it needs no translation
