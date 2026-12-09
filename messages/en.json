@@ -52,7 +52,6 @@
     "never": "Never",
     "statusOk": "OK",
     "statusError": "Error",
-    "yes": "Yes",
-    "showFullError": "Show the full error"
+    "yes": "Yes"
   }
 }

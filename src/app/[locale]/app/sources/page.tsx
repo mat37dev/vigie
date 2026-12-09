@@ -63,7 +63,7 @@ export default async function SourcesPage({ params }: Props) {
                       )}
                     </td>
                     <td className="error-cell">
-                      <ErrorText error={source.lastError} showAll={t("showFullError")} />
+                      <ErrorText error={source.lastError} />
                     </td>
                     <td className="num">{source.newCount}</td>
                     <td>{source.removed ? t("yes") : "–"}</td>
@@ -78,8 +78,8 @@ export default async function SourcesPage({ params }: Props) {
   );
 }
 
-/** A short first line; a longer error keeps its full text behind a disclosure. Both are plain text. */
-function ErrorText({ error, showAll }: { error: string | null; showAll: string }) {
+/** A short first line; a longer error keeps its full text behind the native disclosure marker. Both are plain text. */
+function ErrorText({ error }: { error: string | null }) {
   if (!error) {
     return "–";
   }
@@ -89,7 +89,9 @@ function ErrorText({ error, showAll }: { error: string | null; showAll: string }
   }
   return (
     <details className="error-details">
-      <summary title={showAll}>{preview}</summary>
+      <summary>
+        <span className="error-clamp">{preview}</span>
+      </summary>
       <p>{error}</p>
     </details>
   );

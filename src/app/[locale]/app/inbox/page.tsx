@@ -55,7 +55,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
   const view = { pack: pack.id, mine };
 
   return (
-    <main className={undoable ? "main main-app has-undo" : "main main-app"}>
+    <main className="main main-app">
       <h1>{t("title")}</h1>
       {signOutFailed ? <SignOutFailed message={t("signOutFailed")} /> : null}
 

@@ -65,7 +65,7 @@ describe("inbox commands", () => {
   it("a signed-in member discards an item and the decision carries their id", async () => {
     const result = await discardCommand(signedIn, { item: String(itemId) });
 
-    expect(result).toEqual({ status: "done", itemId, packId: PACK });
+    expect(result).toEqual({ status: "done", itemId });
     const row = await rowOf(itemId);
     expect(row.state).toBe("discarded");
     expect(row.decidedBy).toBe(MEMBER.id);
@@ -76,7 +76,7 @@ describe("inbox commands", () => {
 
     const result = await restoreCommand(signedIn, { item: String(itemId) });
 
-    expect(result).toEqual({ status: "done", itemId, packId: PACK });
+    expect(result).toEqual({ status: "done", itemId });
     expect((await rowOf(itemId)).state).toBe("new");
   });
 
@@ -86,17 +86,6 @@ describe("inbox commands", () => {
     const again = await discardCommand(signedIn, { item: String(itemId) });
 
     expect(again).toEqual({ status: "unchanged", itemId });
-  });
-
-  it("takes the pack from the item, not from the form", async () => {
-    const other = await addPack(db, "other");
-    const otherItem = await addItem(db, other);
-
-    const forged = { item: String(otherItem), pack: PACK };
-
-    const result = await discardCommand(signedIn, forged);
-
-    expect(result).toEqual({ status: "done", itemId: otherItem, packId: "other" });
   });
 
   it("rejects an item id that is not a positive integer, without touching the database", async () => {

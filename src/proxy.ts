@@ -7,7 +7,7 @@ import { routing } from "./i18n/routing";
 const handleI18nRouting = createMiddleware(routing);
 
 export default function proxy(request: NextRequest) {
-  const login = privateRedirect(request.nextUrl.pathname, getSessionCookie(request) !== null);
+  const login = privateRedirect(request.nextUrl.pathname, getSessionCookie(request) !== null, request.method);
   if (login) {
     return NextResponse.redirect(new URL(login, request.url));
   }

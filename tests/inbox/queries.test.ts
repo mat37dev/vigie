@@ -294,6 +294,12 @@ describe("lastDiscard", () => {
     });
   });
 
+  it("ignores an item that carries a decision but is no longer discarded", async () => {
+    await addItem(db, PACK, { state: "retained", decidedBy: "user-1", decidedAt: new Date() });
+
+    expect(await lastDiscard(db, { packId: PACK, userId: "user-1", since: daysAgo(1) })).toBeNull();
+  });
+
   it("ignores another user's discard, another pack, a restored item and one older than the window", async () => {
     await addPack(db, "other");
     const theirs = await addItem(db, PACK);

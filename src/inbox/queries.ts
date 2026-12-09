@@ -84,34 +84,24 @@ export async function listInbox(
   return { items: rows, total: counted?.total ?? 0 };
 }
 
-/** Moves a new item to `discarded`, recording who and when; returns its pack, or null when it is not new. */
-export async function discardItemInPack(db: Db, itemId: number, userId: string): Promise<{ packId: string } | null> {
-  const [changed] = await db
+/** Moves a new item to `discarded`, recording who and when. False when the item is not new. */
+export async function discardItem(db: Db, itemId: number, userId: string): Promise<boolean> {
+  const changed = await db
     .update(items)
     .set({ state: "discarded", decidedBy: userId, decidedAt: sql`now()` })
     .where(and(eq(items.id, itemId), eq(items.state, "new")))
-    .returning({ packId: items.packId });
-  return changed ?? null;
-}
-
-/** Puts a discarded item back in the inbox and clears who and when; returns its pack, or null when it is not discarded. */
-export async function restoreItemInPack(db: Db, itemId: number): Promise<{ packId: string } | null> {
-  const [changed] = await db
-    .update(items)
-    .set({ state: "new", decidedBy: null, decidedAt: null })
-    .where(and(eq(items.id, itemId), eq(items.state, "discarded")))
-    .returning({ packId: items.packId });
-  return changed ?? null;
-}
-
-/** Moves a new item to `discarded`, recording who and when. False when the item is not new. */
-export async function discardItem(db: Db, itemId: number, userId: string): Promise<boolean> {
-  return (await discardItemInPack(db, itemId, userId)) !== null;
+    .returning({ id: items.id });
+  return changed.length > 0;
 }
 
 /** Puts a discarded item back in the inbox and clears who and when. False when it is not discarded. */
 export async function restoreItem(db: Db, itemId: number): Promise<boolean> {
-  return (await restoreItemInPack(db, itemId)) !== null;
+  const changed = await db
+    .update(items)
+    .set({ state: "new", decidedBy: null, decidedAt: null })
+    .where(and(eq(items.id, itemId), eq(items.state, "discarded")))
+    .returning({ id: items.id });
+  return changed.length > 0;
 }
 
 /** How long after a discard the member is still offered an undo. */

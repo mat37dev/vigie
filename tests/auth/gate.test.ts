@@ -5,31 +5,42 @@ import { privateRedirect, signOutTarget } from "@/auth/gate";
 
 describe("privateRedirect", () => {
   it("sends a private path without a session cookie to the login page of the same locale", () => {
-    expect(privateRedirect("/fr/app/inbox", false)).toBe("/fr/login");
-    expect(privateRedirect("/en/app/sources", false)).toBe("/en/login");
-    expect(privateRedirect("/en/app", false)).toBe("/en/login");
-    expect(privateRedirect("/fr/app/", false)).toBe("/fr/login");
+    expect(privateRedirect("/fr/app/inbox", false, "GET")).toBe("/fr/login");
+    expect(privateRedirect("/en/app/sources", false, "GET")).toBe("/en/login");
+    expect(privateRedirect("/en/app", false, "GET")).toBe("/en/login");
+    expect(privateRedirect("/fr/app/", false, "GET")).toBe("/fr/login");
   });
 
   it("lets a private path through when a session cookie is present", () => {
-    expect(privateRedirect("/fr/app/inbox", true)).toBeNull();
+    expect(privateRedirect("/fr/app/inbox", true, "GET")).toBeNull();
   });
 
   it("leaves public paths and the login page untouched", () => {
     for (const path of ["/", "/fr", "/en", "/fr/login", "/en/login", "/fr/application", "/fr/apps/inbox", "/fr/x/app"]) {
-      expect(privateRedirect(path, false), path).toBeNull();
+      expect(privateRedirect(path, false, "GET"), path).toBeNull();
     }
   });
 
   it("leaves a path with an unknown locale to the locale routing", () => {
     for (const path of ["/de/app/inbox", "/app/inbox", "//app/inbox", "/%2e/app"]) {
-      expect(privateRedirect(path, false), path).toBeNull();
+      expect(privateRedirect(path, false, "GET"), path).toBeNull();
     }
   });
 
   it("is not bypassed by an encoded segment", () => {
-    expect(privateRedirect("/fr/%61pp/inbox", false)).toBe("/fr/login");
-    expect(privateRedirect("/fr/%E0%A4%A/inbox", false)).toBeNull();
+    expect(privateRedirect("/fr/%61pp/inbox", false, "GET")).toBe("/fr/login");
+    expect(privateRedirect("/fr/%E0%A4%A/inbox", false, "GET")).toBeNull();
+  });
+});
+
+describe("privateRedirect methods", () => {
+  it("redirects page loads only, so a form action posted without a session reaches its own check", () => {
+    expect(privateRedirect("/fr/app/inbox", false, "GET")).toBe("/fr/login");
+    expect(privateRedirect("/fr/app/inbox", false, "HEAD")).toBe("/fr/login");
+    expect(privateRedirect("/fr/app/inbox", false, "get")).toBe("/fr/login");
+    for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+      expect(privateRedirect("/fr/app/inbox", false, method), method).toBeNull();
+    }
   });
 });
 

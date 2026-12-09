@@ -191,8 +191,9 @@ a {
   cursor: pointer;
 }
 
-.has-undo {
-  padding-bottom: 7rem;
+/* Keeps the footer clear of the fixed bar while it is shown. */
+.site:has(.undo-bar) {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
 .undo-bar {
@@ -330,11 +331,15 @@ a {
 }
 
 .error-details summary {
+  cursor: pointer;
+}
+
+.error-clamp {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  cursor: pointer;
+  vertical-align: top;
 }
 
 .error-details p {
