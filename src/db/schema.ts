@@ -14,6 +14,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { DIGEST_BODY_MAX_LENGTH, DIGEST_LANGS, DIGEST_STATES } from "@/digests/fields";
 import type { PackConfig, SourceConfig, SourceType } from "@/packs/schema";
 import { REVIEW_NOTE_MAX_LENGTH } from "@/reviews/fields";
 import { user } from "./auth-schema";
@@ -183,6 +184,64 @@ export const sheetReviews = pgTable(
   ],
 );
 
+const digestBodyLimit = sql.raw(String(DIGEST_BODY_MAX_LENGTH));
+
+/**
+ * The digest of a pack for one week, in one language: a Markdown text written by the members from the items
+ * kept that week. A draft stays private; once published it has a public page, and a later edit is a correction,
+ * dated. There is at most one digest per pack, week and language.
+ */
+export const digests = pgTable(
+  "digests",
+  {
+    id: serial("id").primaryKey(),
+    packId: text("pack_id")
+      .notNull()
+      .references(() => packs.id),
+    /** The Monday the week starts on, in Paris time (ISO weeks). */
+    week: date("week").notNull(),
+    title: text("title").notNull(),
+    /** Markdown, rendered without raw HTML. */
+    body: text("body").notNull().default(""),
+    lang: text("lang", { enum: DIGEST_LANGS }).notNull(),
+    state: text("state", { enum: DIGEST_STATES }).notNull().default("draft"),
+    /** The member who started the digest; kept when the account is deleted, as an unknown author. */
+    authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+    updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+    publishedAt: timestamptz("published_at"),
+    /** When a published digest was last edited; null while it is as first published. */
+    correctedAt: timestamptz("corrected_at"),
+  },
+  (table) => [
+    unique("digests_pack_id_week_lang_unique").on(table.packId, table.week, table.lang),
+    check("digests_lang_check", sql`${table.lang} in ('fr', 'en')`),
+    check("digests_state_check", sql`${table.state} in ('draft', 'published')`),
+    check("digests_body_length_check", sql`char_length(${table.body}) <= ${digestBodyLimit}`),
+    // ISO weeks start on Monday: day 1 of the ISO week.
+    check("digests_week_monday_check", sql`extract(isodow from ${table.week}) = 1`),
+    check(
+      "digests_published_at_check",
+      sql`(${table.state} = 'published') = (${table.publishedAt} is not null)`,
+    ),
+  ],
+);
+
+/** The items a digest cites, in the order the members chose. */
+export const digestItems = pgTable(
+  "digest_items",
+  {
+    digestId: integer("digest_id")
+      .notNull()
+      .references(() => digests.id, { onDelete: "cascade" }),
+    itemId: integer("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.digestId, table.itemId] }), index("digest_items_item_id_idx").on(table.itemId)],
+);
+
 export const sourceStats = pgTable(
   "source_stats",
   {
@@ -217,6 +276,8 @@ export type ItemRead = typeof itemReads.$inferSelect;
 export type ItemSheet = typeof itemSheets.$inferSelect;
 export type NewItemSheet = typeof itemSheets.$inferInsert;
 export type SheetReview = typeof sheetReviews.$inferSelect;
+export type Digest = typeof digests.$inferSelect;
+export type DigestItem = typeof digestItems.$inferSelect;
 export type SourceStat = typeof sourceStats.$inferSelect;
 export type NewSourceStat = typeof sourceStats.$inferInsert;
 export type CollectRun = typeof collectRuns.$inferSelect;

@@ -43,6 +43,13 @@
       "when": 1796836466414,
       "tag": "0005_sheet-reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796841147859,
+      "tag": "0006_digests",
+      "breakpoints": true
     }
   ]
 }
