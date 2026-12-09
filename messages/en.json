@@ -81,7 +81,124 @@
     "markReadItem": "Mark as read: {title}",
     "markUnreadItem": "Mark as unread: {title}",
     "allRead": "You have read everything in this view.",
-    "showAll": "Show all items"
+    "showAll": "Show all items",
+    "keep": "Keep",
+    "keepItem": "Keep: {title}"
+  },
+  "Sheet": {
+    "metaTitle": "Item sheet",
+    "titleKeep": "Keep this item",
+    "titleEdit": "Item sheet",
+    "back": "Back",
+    "newTab": "(opens in a new tab)",
+    "introKeep": "Fill in the sheet to keep this item. Every field is required unless marked optional.",
+    "introEdit": "This item is kept. You can update its sheet, or put it back in the inbox.",
+    "stateDiscarded": "This item was discarded, so it has no sheet.",
+    "stateFiltered": "This item was set aside at collection because it contains none of the pack's terms, so it has no sheet.",
+    "optional": "(optional)",
+    "summary": "Summary",
+    "summaryHint": "{lines} lines at most, {max} characters at most.",
+    "summaryCount": "{count} / {max} characters",
+    "summaryLang": "Language of the summary",
+    "summaryLangHint": "The language you wrote the summary in.",
+    "langs": {
+      "fr": "French",
+      "en": "English"
+    },
+    "reliability": "Reliability",
+    "reliabilityHint": "Tick each criterion the item meets.",
+    "score": "Score",
+    "scoreValue": "{score} / {total}",
+    "criteria": {
+      "authorIdentity": {
+        "label": "Identity and legitimacy of the author",
+        "hint": "You know who wrote it, and they are in a position to speak about it."
+      },
+      "intention": {
+        "label": "Intention (to inform, sell, persuade…)",
+        "hint": "The intent is clear and does not bend the content."
+      },
+      "freshness": {
+        "label": "Freshness",
+        "hint": "The information is recent, or still holds."
+      },
+      "evidence": {
+        "label": "Evidence and facts",
+        "hint": "It rests on facts, figures or cited sources."
+      },
+      "crossChecked": {
+        "label": "Cross-checked by two other sources",
+        "hint": "Two other sources say the same; add their links below."
+      },
+      "relevance": {
+        "label": "Relevance to the pack's axes",
+        "hint": "It answers the question the watch asks."
+      }
+    },
+    "impact": "Impact",
+    "impactHint": "How much this item changes things for the team.",
+    "impacts": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "impactNote": "Why this impact",
+    "impactNoteHint": "One sentence, {max} characters at most.",
+    "axis": "Axis",
+    "axisHint": "The axis of the pack this item feeds.",
+    "tags": "Tags",
+    "tagsHint": "Separated by commas or spaces: letters without accents, digits and hyphens, {max} tags at most.",
+    "links": "Cross-check links",
+    "linksHint": "The other sources that say the same, one link per line, {max} at most.",
+    "submitKeep": "Keep",
+    "submitEdit": "Save",
+    "saving": "Saving…",
+    "returnToInbox": "Put back in the inbox",
+    "cancel": "Cancel",
+    "errorPrefix": "Error:",
+    "errorSummary": "{count, plural, one {The sheet has one error} other {The sheet has # errors}}",
+    "unchanged": "This item is no longer in the state this page expects: someone may have sorted it in the meantime. Reload the page.",
+    "failed": "The sheet could not be saved. Reload the page and try again.",
+    "errors": {
+      "summary": {
+        "required": "Write a summary.",
+        "too_long": "The summary must be {max} characters at most.",
+        "too_many_lines": "The summary must fit in {max} lines."
+      },
+      "summaryLang": {
+        "invalid": "Choose the language of the summary."
+      },
+      "impact": {
+        "invalid": "Choose an impact."
+      },
+      "impactNote": {
+        "required": "Say in one sentence why this impact.",
+        "too_long": "This sentence must be {max} characters at most."
+      },
+      "axis": {
+        "required": "Choose an axis.",
+        "unknown_axis": "Choose one of the pack's axes."
+      },
+      "tags": {
+        "invalid": "Tags use letters without accents, digits and single hyphens only.",
+        "too_long": "Each tag must be {max} characters at most.",
+        "too_many": "{max} tags at most."
+      },
+      "links": {
+        "unsafe": "Each link must be a full address starting with http:// or https://.",
+        "too_long": "Each link must be {max} characters at most.",
+        "too_many": "{max} links at most."
+      },
+      "generic": {
+        "required": "Fill in this field.",
+        "too_long": "This value is too long.",
+        "too_many_lines": "This text has too many lines.",
+        "invalid": "This value is not valid.",
+        "unknown_axis": "Choose one of the pack's axes.",
+        "too_many": "There are too many entries.",
+        "unsafe": "Use an address starting with http:// or https://."
+      }
+    }
   },
   "Sources": {
     "title": "Source health",

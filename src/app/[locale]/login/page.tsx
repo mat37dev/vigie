@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
-import { buttonPrimary } from "@/components/ui";
+import { buttonPrimary, textInput } from "@/components/ui";
 import { signIn } from "./actions";
 
 type Props = {
@@ -10,8 +10,6 @@ type Props = {
 };
 
 const field = "flex flex-col gap-1.5 text-[0.9375rem] font-bold";
-const input =
-  "min-h-[2.875rem] rounded-lg border-[1.5px] border-line-strong bg-surface px-3 py-2 text-[1.0625rem] font-normal text-inherit focus-visible:border-focus focus-visible:outline-offset-0";
 
 // Reading the query string is request-time work: it stays out of the static page shell.
 async function LoginError({ locale, searchParams }: Pick<Props, "searchParams"> & { locale: string }) {
@@ -44,11 +42,11 @@ export default async function LoginPage({ params, searchParams }: Props) {
           </Suspense>
           <label className={field}>
             <span>{t("email")}</span>
-            <input type="email" name="email" autoComplete="username" required className={input} />
+            <input type="email" name="email" autoComplete="username" required className={textInput} />
           </label>
           <label className={field}>
             <span>{t("password")}</span>
-            <input type="password" name="password" autoComplete="current-password" required className={input} />
+            <input type="password" name="password" autoComplete="current-password" required className={textInput} />
           </label>
           <button type="submit" className={`${buttonPrimary} mt-1 w-full`}>
             {t("submit")}

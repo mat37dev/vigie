@@ -22,7 +22,12 @@ import {
   type SheetCommandInput,
   type SheetCommandResult,
 } from "@/sheets/commands";
+import { type SheetFormValues, sheetFormFromData } from "@/sheets/form";
 import { readSheetForm } from "@/sheets/input";
+import { safeReturnTo } from "@/sheets/paths";
+
+/** What a sheet action gives back to its form: the result, and on failure the values the member typed. */
+export type SheetActionState = SheetCommandResult & { values?: SheetFormValues };
 
 function deps(): CommandDeps {
   return { db: getDb(), getUser: async () => getSessionUser(await headers()) };
@@ -50,17 +55,31 @@ async function finish(
 }
 
 /**
- * Runs a sheet command and returns its result, so the form can show the error codes next to the fields.
- * Shaped for `useActionState`: the previous result is not needed.
+ * After a change that takes the item off the page, a form that sends a `returnTo` goes back there (to the
+ * inbox when the value is not a safe path of the private area). The redirect is made on the server, so the
+ * form needs no navigation code of its own.
+ */
+function goBack(result: { status: string }, formData: FormData, locale: string): void {
+  if (result.status === "done" && formData.has("returnTo")) {
+    redirect(safeReturnTo(formData.get("returnTo"), locale));
+  }
+}
+
+/**
+ * Runs a sheet command. A saved sheet goes back to the form's `returnTo`, when it sends one; otherwise the
+ * result is returned, with the submitted values when the sheet was not saved, so the form can show the
+ * error codes next to the fields without losing what was typed. Shaped for `useActionState`: the previous
+ * state is not needed.
  */
 async function finishSheet(
   command: (deps: CommandDeps, input: SheetCommandInput) => Promise<SheetCommandResult>,
   formData: FormData,
-): Promise<SheetCommandResult> {
+): Promise<SheetActionState> {
   const locale = parseLocale(formData.get("locale"));
   const result = await command(deps(), { item: formData.get("item"), sheet: readSheetForm(formData) });
   settle(result, locale);
-  return result;
+  goBack(result, formData, locale);
+  return result.status === "done" ? result : { ...result, values: sheetFormFromData(formData) };
 }
 
 /** Discards an item of the inbox. */
@@ -84,19 +103,19 @@ export async function markUnread(formData: FormData): Promise<void> {
 }
 
 /** Keeps a new item with its qualification sheet. */
-export async function keep(_previous: SheetCommandResult | null, formData: FormData): Promise<SheetCommandResult> {
+export async function keep(_previous: SheetActionState | null, formData: FormData): Promise<SheetActionState> {
   return finishSheet(keepCommand, formData);
 }
 
 /** Rewrites the qualification sheet of a retained item. */
-export async function updateSheet(
-  _previous: SheetCommandResult | null,
-  formData: FormData,
-): Promise<SheetCommandResult> {
+export async function updateSheet(_previous: SheetActionState | null, formData: FormData): Promise<SheetActionState> {
   return finishSheet(editSheetCommand, formData);
 }
 
-/** Puts a retained item back in the inbox; its sheet is kept. */
+/** Puts a retained item back in the inbox; its sheet is kept. Goes back to the form's `returnTo`, if any. */
 export async function returnToInbox(formData: FormData): Promise<void> {
-  await finish(returnToInboxCommand, formData);
+  const locale = parseLocale(formData.get("locale"));
+  const result = await returnToInboxCommand(deps(), { item: formData.get("item") });
+  settle(result, locale);
+  goBack(result, formData, locale);
 }

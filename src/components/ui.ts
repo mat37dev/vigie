@@ -17,3 +17,7 @@ export const button = `${buttonShape} border-ink bg-transparent text-ink hover:b
 
 /** The main action of a screen, in signal yellow. */
 export const buttonPrimary = `${buttonShape} border-signal bg-signal text-on-signal hover:border-signal-hover hover:bg-signal-hover`;
+
+/** A text field or a text area, with a red border when it is marked invalid. */
+export const textInput =
+  "min-h-[2.875rem] rounded-lg border-[1.5px] border-line-strong bg-surface px-3 py-2 text-[1.0625rem] font-normal text-inherit focus-visible:border-focus focus-visible:outline-offset-0 aria-[invalid=true]:border-error";

@@ -15,6 +15,7 @@ import {
   listPacks,
   undoWindowStart,
 } from "@/inbox/queries";
+import { sheetPath } from "@/sheets/paths";
 import { discard, markRead, markUnread, restore } from "./actions";
 
 /** A pack tab; the current one is marked in yellow like the header. */
@@ -87,6 +88,8 @@ export default async function InboxPage({ params, searchParams }: Props) {
   const lastPage = Math.max(1, Math.ceil(shown / INBOX_PAGE_SIZE));
   const axisNames = new Map(pack.config.axes.map((axis) => [axis.id, localized(axis.name, locale)]));
   const view = { pack: pack.id, mine, unread: unreadOnly };
+  // The sheet page comes back to this exact view once the item is kept.
+  const here = inboxPath(locale, { ...view, page });
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
@@ -161,14 +164,23 @@ export default async function InboxPage({ params, searchParams }: Props) {
               unreadLabel={t("unreadLabel")}
               onOpen={{ action: markRead, itemId: item.id, locale }}
             >
-              <div className="flex flex-col items-end gap-1 max-sm:flex-row max-sm:items-center max-sm:gap-4">
-                <form action={discard} className="m-0">
-                  <input type="hidden" name="locale" value={locale} />
-                  <input type="hidden" name="item" value={item.id} />
-                  <button type="submit" className={button} aria-label={t("discardItem", { title: item.title })}>
-                    {t("discard")}
-                  </button>
-                </form>
+              <div className="flex flex-col items-end gap-1 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:gap-x-4">
+                <div className="flex gap-2">
+                  <Link
+                    href={sheetPath(locale, item.id, here)}
+                    className={buttonPrimary}
+                    aria-label={t("keepItem", { title: item.title })}
+                  >
+                    {t("keep")}
+                  </Link>
+                  <form action={discard} className="m-0">
+                    <input type="hidden" name="locale" value={locale} />
+                    <input type="hidden" name="item" value={item.id} />
+                    <button type="submit" className={button} aria-label={t("discardItem", { title: item.title })}>
+                      {t("discard")}
+                    </button>
+                  </form>
+                </div>
                 <form action={item.read ? markUnread : markRead} className="m-0">
                   <input type="hidden" name="locale" value={locale} />
                   <input type="hidden" name="item" value={item.id} />
