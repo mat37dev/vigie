@@ -10,6 +10,8 @@ export const SUMMARY_MAX_LINES = 3;
 export const IMPACT_NOTE_MAX_LENGTH = 200;
 export const MAX_TAGS = 10;
 export const TAG_MAX_LENGTH = 40;
+/** A tag is a lowercase slug, like the ids of a pack. */
+export const TAG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const MAX_LINKS = 5;
 export const LINK_MAX_LENGTH = 2048;
 

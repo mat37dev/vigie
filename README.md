@@ -114,6 +114,8 @@ Once signed in, each member sorts the items of a pack in the inbox: open an item
 
 To keep an item, choose "Keep": it opens the item's qualification sheet, with a summary of three lines at most, the six criteria of the reliability grid and their score out of 6, the impact and why, the pack axis it feeds, tags and cross-check links. Each error is shown next to its field without losing what you typed; once saved, you are back at the same place in the inbox and the item has left it. The sheet stays at the same address (`/<locale>/app/items/<id>`): there you can edit it, or put the item back in the inbox with its sheet.
 
+The "Retained" page lists the kept items of a pack, the last kept first, with their score, impact, axis, tags, summary and who kept them. It filters by axis, tag, source language, sheet author and period (last 7 or 30 days); the filters stay in the address, so a view can be shared. From there you can edit a sheet, or put the item back in the inbox, and come back to the same view.
+
 ## Deploying
 
 The site runs on any host that can run a Next.js application next to a Postgres database. On Vercel:
