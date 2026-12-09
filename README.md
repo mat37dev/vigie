@@ -122,6 +122,8 @@ For a second opinion, ask for a review at the bottom of a kept item's sheet, wit
 
 The "Digests" page writes the weekly digest of a pack. "Start this week's digest" creates a draft in the chosen language, prefilled with the items kept during the current week (Monday to Sunday, Paris time), grouped by axis: each with its title, linking to its public page, and its summary. Members rewrite the Markdown text (with a preview), reorder or remove the cited items, then publish. A week has one digest per language. Editing a published digest is a correction: the public page shows its date.
 
+To announce digests on Discord, create a webhook in the channel's settings (Integrations, Webhooks) and set its address in `DISCORD_WEBHOOK_URL_<PACK>`, the pack id in capitals with underscores (`DISCORD_WEBHOOK_URL_DESIGN_WEB` for `design-web`). When a digest of that pack is published (not when it is corrected), Vigie posts its title, the pack's name and the link to its public page, with mentions disabled. Only `https://discord.com/api/webhooks/…` (or `discordapp.com`) addresses are used. The post comes after publishing and gives up after 5 seconds: if it fails, the digest stays published, the member sees a notice, and the server log says why without the address. The address is a secret: put it in the host's settings, never in the repository.
+
 The "Articles" page is for long-form articles, in French or in English. Start one with a title and a language: its slug, the end of its public address, is made from the title (numbered if the pack already has it) and can be changed until it is published, then stays fixed. On its page, write the Markdown text (with the same preview as digests) and cite retained items of the pack: search them by title, then reorder or remove them. A draft is saved or published; editing a published article is a correction, dated on its public page.
 
 ## Public pages
@@ -145,7 +147,7 @@ Each page has a title, a description and Open Graph tags, so a shared link shows
 The site runs on any host that can run a Next.js application next to a Postgres database. On Vercel:
 
 1. Import the repository. `vercel.json` sets the build command to `npm run build:vercel`, which applies pending migrations before building, and runs the functions in Frankfurt (`fra1`); change the region there to stay close to your database.
-2. Set the environment variables: `DATABASE_URL`, `BETTER_AUTH_SECRET` (a random string of at least 32 characters, different from any other environment) and `BETTER_AUTH_URL` (the origin the site is served from, for instance `https://example.org`). `SITE_URL` is optional: set it when shared links should use another origin.
+2. Set the environment variables: `DATABASE_URL`, `BETTER_AUTH_SECRET` (a random string of at least 32 characters, different from any other environment) and `BETTER_AUTH_URL` (the origin the site is served from, for instance `https://example.org`). `SITE_URL` is optional: set it when shared links should use another origin. `DISCORD_WEBHOOK_URL_<PACK>` is optional too (see [The inbox](#the-inbox)).
 3. Give preview deployments their own database, so that a pull request never migrates or reads the production data.
 4. Create the first users with `npm run user:create` (see [Sign in](#sign-in)), with `DATABASE_URL` pointing at the production database.
 

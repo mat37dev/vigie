@@ -539,7 +539,8 @@
     "publicPage": "Page publique",
     "publicPageOf": "Page publique : {title}",
     "draftTitle": "{pack} : semaine du {date}",
-    "draftEmpty": "Aucune info n'a été gardée cette semaine."
+    "draftEmpty": "Aucune info n'a été gardée cette semaine.",
+    "discordMessage": "Nouvelle synthèse {pack} : **{title}**\n{url}"
   },
   "DigestForm": {
     "metaTitle": "Synthèse",
@@ -584,7 +585,8 @@
       "items": {
         "invalid": "Les infos citées ont changé entre-temps. Rechargez la page."
       }
-    }
+    },
+    "discordFailed": "Le message Discord n'a pas pu être envoyé : partagez le lien à la main si besoin."
   },
   "PublicDigests": {
     "metaTitle": "{name} : synthèses de la semaine · Vigie",

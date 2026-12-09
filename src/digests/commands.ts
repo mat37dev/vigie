@@ -3,10 +3,12 @@ import { localized } from "@/inbox/format";
 import { parseItemId } from "@/inbox/params";
 import { parsePackId, publicItemPath } from "@/public/params";
 import { getPublicPack } from "@/public/queries";
+import type { AnnounceOutcome, DigestAnnouncement } from "./discord";
 import type { DigestErrors, DigestLang } from "./fields";
 import { parseDigest, parseDigestLang, type RawDigestInput } from "./input";
 import { groupByAxis, prefillBody, prefillItemIds, type PrefillTexts } from "./prefill";
-import { createDigest, type DigestOutcome, findDigest, listWeekItems, saveDigest } from "./queries";
+import { publicDigestPath } from "./paths";
+import { createDigest, type DigestOutcome, findDigest, getDigest, listWeekItems, saveDigest } from "./queries";
 import { currentWeek, weekBounds } from "./week";
 
 /** The texts a new draft is written with, in its language: its title and the line shown when nothing was kept. */
@@ -77,14 +79,19 @@ export async function startDigestCommand(
   return raced === null ? { status: "invalid" } : { status: "done", digestId: raced, created: false };
 }
 
-export type SaveDigestDeps = CommandDeps & { now: () => Date };
+export type SaveDigestDeps = CommandDeps & {
+  now: () => Date;
+  /** Tells the pack's Discord that a digest was just published; called once it is, never for a correction. */
+  announce?: (digest: DigestAnnouncement) => Promise<AnnounceOutcome>;
+};
 
 export type SaveDigestResult =
   | { status: "forbidden" }
   | { status: "invalid"; errors?: DigestErrors }
   | { status: "missing" }
   | { status: "unchanged"; digestId: number }
-  | { status: "done"; digestId: number; outcome: DigestOutcome };
+  /** `discord` says, for a digest just published, whether its Discord message went out. */
+  | { status: "done"; digestId: number; outcome: DigestOutcome; discord?: AnnounceOutcome };
 
 /**
  * Saves a digest for a signed-in member, and publishes it with `publish`. Any member may edit any digest.
@@ -109,6 +116,10 @@ export async function saveDigestCommand(
   const result = await saveDigest(deps.db, digestId, parsed.digest, input.publish, deps.now());
   switch (result.status) {
     case "done":
+      if (result.outcome === "published" && deps.announce) {
+        // The digest is published and committed: the message comes after, so its failure cannot undo it.
+        return { status: "done", digestId, outcome: result.outcome, discord: await announcePublished(deps, digestId, deps.announce) };
+      }
       return { status: "done", digestId, outcome: result.outcome };
     case "unchanged":
       return { status: "unchanged", digestId };
@@ -119,4 +130,24 @@ export async function saveDigestCommand(
     case "taken":
       return { status: "invalid", errors: { lang: "taken" } };
   }
+}
+
+/** Announces a digest that was just published, from what is saved; `off` if it vanished meanwhile. */
+async function announcePublished(
+  deps: CommandDeps,
+  digestId: number,
+  announce: (digest: DigestAnnouncement) => Promise<AnnounceOutcome>,
+): Promise<AnnounceOutcome> {
+  const digest = await getDigest(deps.db, digestId);
+  if (!digest) {
+    return "off";
+  }
+  return announce({
+    packId: digest.pack.id,
+    packName: localized(digest.pack.config.name, digest.lang),
+    title: digest.title,
+    lang: digest.lang,
+    // The page in the digest's own language, the one its readers on that server read.
+    path: publicDigestPath(digest.lang, digest.pack.id, digest.week, digest.lang),
+  });
 }
