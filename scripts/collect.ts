@@ -1,3 +1,4 @@
+import "./load-env";
 import { appendFile } from "node:fs/promises";
 import path from "node:path";
 import { connectors } from "../src/collect/connectors";

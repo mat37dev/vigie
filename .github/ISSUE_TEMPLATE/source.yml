@@ -28,14 +28,21 @@ body:
       options:
         - English
         - French
-        - Other
     validations:
       required: true
-  - type: input
+  - type: dropdown
     id: category
     attributes:
       label: Category
-      description: For example release notes, security, community, blog.
+      description: The kind of source, as in `sources.yml` (see packs/README.md).
+      options:
+        - press
+        - experts
+        - video-podcast
+        - events
+        - communities
+        - official
+        - search
     validations:
       required: true
   - type: textarea

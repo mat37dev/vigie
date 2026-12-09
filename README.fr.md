@@ -35,6 +35,8 @@ cp .env.example .env
 npm run dev
 ```
 
+Renseigner d'abord `.env` (voir les commentaires de `.env.example`). Next.js le lit, et les scripts en ligne de commande (`db:migrate`, `collect`, `user:create`) aussi : ils chargent le `.env` du dossier courant quand il existe. Une variable déjà définie dans l'environnement l'emporte sur le fichier. En CI et chez un hébergeur il n'y a pas de `.env` et les variables viennent de l'environnement.
+
 Le site est alors disponible sur http://localhost:3000, qui redirige vers `/fr`. La version anglaise est sur `/en`.
 
 Vérifications :
@@ -48,7 +50,7 @@ npm run build
 
 ## Lancer la collecte
 
-La collecte lit les packs du dossier `packs/`, interroge chaque source et enregistre ce qui est nouveau. Il lui faut `DATABASE_URL` dans l'environnement et une base à jour :
+La collecte lit les packs du dossier `packs/`, interroge chaque source et enregistre ce qui est nouveau. Il lui faut `DATABASE_URL`, dans l'environnement ou dans `.env`, et une base à jour. Pour un Postgres hébergé qui le permet, mettre `sslmode=verify-full` dans l'adresse de connexion : le pilote `pg` prévient que le sens de `sslmode=require` va changer.
 
 ```
 npm run db:migrate
@@ -71,7 +73,7 @@ N'importe quelle base Postgres joignable depuis GitHub convient ; l'offre gratui
 
 ## Se connecter
 
-Les inscriptions sont fermées : les comptes se créent en ligne de commande, par une personne qui a accès à la base. Définir `DATABASE_URL` et `BETTER_AUTH_SECRET` (au moins 32 caractères), puis appliquer les migrations :
+Les inscriptions sont fermées : les comptes se créent en ligne de commande, par une personne qui a accès à la base. Définir `DATABASE_URL` et `BETTER_AUTH_SECRET` (au moins 32 caractères) dans `.env` ou dans l'environnement, puis appliquer les migrations :
 
 ```
 npm run db:migrate
@@ -87,7 +89,7 @@ export PASSWORD_FILE=~/vigie-password.txt
 npm run user:create
 ```
 
-Dans PowerShell :
+Ces variables peuvent aussi aller dans `.env`. Dans PowerShell :
 
 ```
 $env:USER_EMAIL = "vous@example.com"
