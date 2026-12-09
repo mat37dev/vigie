@@ -126,6 +126,8 @@ What the members keep is readable without an account. The home page shows each p
 
 Each pack page links to its method page (`/<locale>/packs/<pack>/method`): the question of the pack, its axes with their keywords, and its sources grouped by category, with their language, push or pull, and their retention rate, the share of their sorted items that was kept (kept divided by kept and discarded, all time; items not sorted yet or filtered out do not count). The items added by hand appear as one source among the searches. Sources removed from the pack are listed apart with the date. Owners, errors and runs stay on the private sources page.
 
+The pack page and the method page also link to the key dates of the pack (`/<locale>/packs/<pack>/calendar`), written in its `pack.yml` (see [packs/README.md](packs/README.md#key-dates)): the upcoming ones first, from today in Paris time, with their axis and link, then the past ones, folded. "Subscribe in your calendar" opens the feed `/<locale>/packs/<pack>/calendar.ics` with the `webcal://` scheme, so a calendar app keeps the dates up to date; the same address downloads the file. Each date is an all-day event, labelled in the language of the address.
+
 Each page has a title, a description and Open Graph tags, so a shared link shows a preview. Their absolute addresses use `SITE_URL`, or `BETTER_AUTH_URL` when it is not set.
 
 ## Deploying

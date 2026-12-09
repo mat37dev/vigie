@@ -126,6 +126,8 @@ Ce que les membres gardent se lit sans compte. La page d'accueil présente chaqu
 
 Chaque page de pack mène à sa page de méthode (`/<locale>/packs/<pack>/method`) : la question du pack, ses axes avec leurs mots-clés, et ses sources regroupées par catégorie, avec leur langue, push ou pull, et leur taux de rétention, la part de leurs éléments triés qui a été gardée (gardés divisés par gardés et écartés, depuis le début ; les éléments pas encore triés ou filtrés ne comptent pas). Les éléments ajoutés à la main forment une source parmi les recherches. Les sources retirées du pack sont listées à part avec leur date. Les responsables, les erreurs et les passages restent sur la page privée des sources.
 
+La page du pack et la page de méthode mènent aussi aux dates clés du pack (`/<locale>/packs/<pack>/calendar`), écrites dans son `pack.yml` (voir [packs/README.md](packs/README.md#key-dates), en anglais) : d'abord celles à venir, à partir d'aujourd'hui à l'heure de Paris, avec leur axe et leur lien, puis les dates passées, repliées. « S'abonner dans votre agenda » ouvre le flux `/<locale>/packs/<pack>/calendar.ics` avec le schéma `webcal://`, pour qu'une application d'agenda tienne les dates à jour ; la même adresse télécharge le fichier. Chaque date est un événement sur la journée entière, avec son libellé dans la langue de l'adresse.
+
 Chaque page a un titre, une description et des balises Open Graph, pour qu'un lien partagé affiche un aperçu. Leurs adresses complètes utilisent `SITE_URL`, ou `BETTER_AUTH_URL` s'il n'est pas défini.
 
 ## Mettre en ligne
