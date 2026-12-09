@@ -78,6 +78,18 @@ Le mot de passe fait de 12 à 128 caractères. L'identifiant est celui du membre
 
 Les tentatives de connexion sont limitées à 5 par 300 secondes, comptées par adresse client lue dans l'en-tête `X-Forwarded-For`. C'est fiable chez un hébergeur qui réécrit cet en-tête (Vercel le fait). Derrière un autre proxy, configurer les proxys de confiance de la bibliothèque d'authentification avant d'exposer le site. Définir `BETTER_AUTH_URL` avec l'origine à laquelle le site est servi.
 
+## Mettre en ligne
+
+Le site tourne chez tout hébergeur capable de faire fonctionner une application Next.js à côté d'une base Postgres. Sur Vercel :
+
+1. Importer le dépôt et choisir `npm run build:vercel` comme commande de construction : elle applique les migrations en attente avant de construire.
+2. Définir les variables d'environnement : `DATABASE_URL`, `BETTER_AUTH_SECRET` (une chaîne aléatoire d'au moins 32 caractères, différente de celle des autres environnements) et `BETTER_AUTH_URL` (l'origine à laquelle le site est servi, par exemple `https://example.org`).
+3. Donner leur propre base aux déploiements d'aperçu, pour qu'une pull request ne migre ni ne lise jamais les données de production.
+4. Choisir pour les fonctions une région proche de la base.
+5. Créer les premiers utilisateurs avec `npm run user:create` (voir [Se connecter](#se-connecter)), `DATABASE_URL` pointant vers la base de production.
+
+Ne jamais enregistrer une adresse de connexion ou un secret dans le dépôt : ils vont dans les réglages de l'hébergeur et dans les secrets du dépôt. La collecte planifiée (voir [Lancer la collecte](#lancer-la-collecte)) écrit dans la même base de production.
+
 ## Non affilié
 
 Vigie est un projet indépendant, non affilié à Salesforce.
