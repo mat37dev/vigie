@@ -96,8 +96,8 @@ The file has a single key, `sources`, holding a list (which may be empty). Sourc
 |---|---|---|---|---|
 | `id` | slug | yes | behaviour | Unique within the pack. The source is stored as `<pack>/<id>`. `manual` is reserved: it is the source of the items members add by hand, which is never fetched. |
 | `name` | string | yes | display | Name of the source, shown on the items and on the sources page. |
-| `url` | string | yes | behaviour | Feed URL, `http` or `https`. Redirects are followed. |
-| `type` | `rss` | yes | behaviour | The only value. It covers RSS, Atom, RDF and JSON Feed: the format is detected from the content, and YouTube channel feeds (Atom) work. |
+| `type` | `rss` or `sec-filings` | yes | behaviour | What the source is and how it is read. See [Source types](#source-types). |
+| `url` | string | for `rss` only | behaviour | Feed URL, `http` or `https`. Redirects are followed. The other types build their address from their own fields and reject a `url`. |
 | `lang` | `fr` or `en` | yes | descriptive | Language of the source. It is stored on its items and `packs:check` counts the French sources that answered; it does not change how entries are filtered. |
 | `category` | see below | yes | descriptive | Kind of source. `packs:check` counts the distinct categories among the sources that answered. |
 | `method` | `push` or `pull` | yes | descriptive | How the source reaches you. It does not change how the feed is fetched. |
@@ -105,6 +105,39 @@ The file has a single key, `sources`, holding a list (which may be empty). Sourc
 | `filter` | `terms` or `all` | no, default `terms` | behaviour | `terms` stores an entry as `new` only if it matches the pack `terms`; `all` stores every entry as `new`. |
 
 Categories: `press`, `experts`, `video-podcast`, `events`, `communities`, `official`, `search`.
+
+### Source types
+
+Every type takes the fields above; the fields of one type are rejected on another (`sources[0].cik: unknown field` on a feed).
+
+#### `rss`
+
+A feed, at its `url`. It covers RSS, Atom, RDF and JSON Feed: the format is detected from the content, and YouTube channel feeds (Atom) work.
+
+#### `sec-filings`
+
+The filings of one company with the US Securities and Exchange Commission (SEC): earnings, buybacks and changes of officers appear there first. Each filing of a chosen form becomes an entry.
+
+| Field | Type | Required | Effect | Description |
+|---|---|---|---|---|
+| `cik` | digits | yes | behaviour | The company's Central Index Key, found on its EDGAR page: `0001108524` for Salesforce. Leading zeros may be written or left out (`1108524`); it is kept as 10 digits. |
+| `forms` | list of strings | no, default `[8-K, 10-Q, 10-K]` | behaviour | The forms to keep, compared ignoring case. An amendment is a form of its own: add `8-K/A` to get the amended 8-Ks. |
+
+```yaml
+  - id: salesforce-filings
+    name: Salesforce at the SEC
+    type: sec-filings
+    cik: "0001108524"
+    forms: [8-K, 10-Q, 10-K]
+    lang: en
+    category: official
+    method: pull
+    owner: octocat
+```
+
+- The collector reads the company's submissions index, `https://data.sec.gov/submissions/CIK<cik>.json`, once per run: well within the SEC's fair-access rate.
+- The SEC asks automated clients to name a contact, so these sources need the setting `SEC_CONTACT` (an e-mail address or an `http(s)` address, never in the repository; see `.env.example`). It is sent in the User-Agent of these requests only, as `Vigie/0.1 (<contact>)`. Without it the source fails with `SEC_CONTACT is not set` and the other sources are not affected. The SEC refuses any User-Agent that mentions GitHub (`HTTP 403`), which is why the project's address is left out and why the contact must not be on `github.com`.
+- With `filter: terms`, a filing passes when a pack term appears in its title or excerpt, for example `results of operations` for earnings. Use `filter: all` to take every filing of the chosen forms.
 
 ## How terms match
 
@@ -137,6 +170,14 @@ The same matching is used for `terms` and for axis `keywords`. The text tested i
 
 An entry without a title or without a link is skipped. A date that cannot be read, or that is more than 24 hours in the future, is treated as no date.
 
+A `sec-filings` source gives one entry per filing of its forms:
+
+| Title | Link | Excerpt | Date |
+|---|---|---|---|
+| `<company> files <form> (<day>)`, the day being the report date (the period of a 10-Q, the event of an 8-K), else the filing date; followed by `: <description>` when the primary document's description says more than the form | the filing's index page on `sec.gov`, which lists its documents | for an 8-K, its items with their names (`Item 2.02 Results of Operations and Financial Condition; Item 9.01 ...`); else empty | the time the SEC accepted the filing, else the filing date at midnight UTC |
+
+A row of the index that is malformed (no accession number) is skipped; a body that is not a submissions index is an error (`not a filings index`).
+
 Of an item the collector keeps the title, the link, the date, the source and this short excerpt. The excerpt is private.
 
 ### Limits
@@ -145,7 +186,7 @@ Of an item the collector keeps the title, the link, the date, the source and thi
 |---|---|
 | Entries taken per source and per run | the 50 most recent; entries without a date come after the dated ones |
 | Time allowed for one feed | 15 seconds, for the request and the download together |
-| Size of a feed | 5 MiB; a larger one is an error (`body larger than 5 MB`) |
+| Size of a feed | 5 MiB; a larger one is an error (`body larger than 5 MB`). A SEC submissions index may weigh 20 MiB, as those of large companies exceed 4 MiB. |
 | Age | An entry is ignored when it was published more than 14 days before the previous successful run of its source, or before now on the source's first run. Exactly 14 days is kept. Entries with no date are never too old. Ignored entries are not stored. |
 | Duplicates | An entry whose canonical URL is already stored in the pack is a duplicate and is not stored again, whichever source it comes from (see below). |
 | Filtered items | Deleted 90 days after they were collected. The daily counts of each source stay. |
@@ -153,7 +194,7 @@ Of an item the collector keeps the title, the link, the date, the source and thi
 
 The canonical URL drops the fragment (`#...`), the parameters `utm_*`, `fbclid`, `gclid`, `mc_cid`, `mc_eid` and `igshid`, and trailing slashes, and unwraps Google redirect links (`google.com/url?...`, as in Google Alerts feeds). The host is compared in lower case. `http` and `https` are different addresses, and so are a host with and without `www.`. The same address in two packs is stored once in each.
 
-A source that fails (HTTP error, timeout, not a feed, ...) is reported and retried at the next run; the other sources are not affected.
+A source that fails (HTTP error, timeout, not a feed, missing setting, ...) is reported and retried at the next run; the other sources are not affected.
 
 ### An item seen again
 
@@ -197,9 +238,9 @@ garden-news  ok           20  2026-12-08  3/20
 2 sources: 2 ok, 0 French ok; categories among ok sources: 2 (experts, press)
 ```
 
-- `entries` is how many usable entries the feed gave, 50 at most; `newest` is the date of the most recent one, or `-` when no entry has a date.
+- `entries` is how many usable entries the source gave (feed entries, filings), 50 at most; `newest` is the date of the most recent one, or `-` when no entry has a date.
 - `passing` is `passing/entries`: how many of them would be stored as `new` with the source's own `filter`. A `terms` source with `0/50` means the terms do not fit that feed: fix the terms, or use `filter: all` if the feed is wholly on topic. A source with `all` always shows `n/n`.
-- A failed source shows `error: <reason>` instead of `ok`, for example `HTTP 503`, `timeout after 15000 ms`, `not a feed` or `network error: ...`. The command still exits with code 0; it exits with code 1 only when a pack file is invalid or the pack id is unknown.
+- A failed source shows `error: <reason>` instead of `ok`, for example `HTTP 503`, `timeout after 15000 ms`, `not a feed`, `SEC_CONTACT is not set` or `network error: ...`. It reads `.env`, like the collector, so `SEC_CONTACT` can be set there. The command still exits with code 0; it exits with code 1 only when a pack file is invalid or the pack id is unknown.
 - The last line counts the sources that answered, how many of them are French, and which categories they cover.
 
 ## Changing packs over time
@@ -208,7 +249,7 @@ The collector copies the pack files into the database before every run, so the f
 
 | Change | What happens |
 |---|---|
-| Edit the `name`, `url`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with. |
+| Edit the `name`, `url`, `cik`, `forms`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with. |
 | Rename a source `id` | The new id is a new source with no history; the old one is marked removed. Items stay attached to the old source. As both feeds return the same addresses, nothing is stored twice. |
 | Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page. Its items stay in the inbox. |
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |

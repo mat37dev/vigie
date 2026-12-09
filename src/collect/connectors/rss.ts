@@ -1,103 +1,12 @@
 import { parseFeed } from "feedsmith";
 import type { AnyFeed } from "feedsmith";
 import { cleanExcerpt } from "@/collect/normalize";
-import type { SourceConfig } from "@/packs/schema";
+import { sourceAddress } from "@/packs/schema";
+import { type Connector, ConnectorError, download, MAX_ENTRIES, type RawEntry, USER_AGENT } from "./http";
 
-export type RawEntry = { url: string; title: string; excerpt: string; publishedAt: Date | null };
-export type ConnectorDeps = { fetch: typeof fetch; now: () => Date };
-export type Connector = (source: SourceConfig, deps: ConnectorDeps) => Promise<RawEntry[]>;
-
-export class ConnectorError extends Error {
-  readonly sourceId: string;
-
-  constructor(sourceId: string, message: string) {
-    super(message);
-    this.name = "ConnectorError";
-    this.sourceId = sourceId;
-  }
-}
-
-export const FETCH_TIMEOUT_MS = 15_000;
-export const MAX_BODY_BYTES = 5 * 1024 * 1024;
-export const MAX_ENTRIES = 50;
-
-/** How Vigie names itself to the sites it reads. */
-export const USER_AGENT = "Vigie/0.1 (+https://github.com/mat37dev/vigie)";
 const ACCEPT = "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5";
 const FUTURE_TOLERANCE_MS = 24 * 60 * 60 * 1000;
 const TITLE_MAX = 300;
-
-class BodyTooLargeError extends Error {}
-
-/** Short, single-line description of a failed request, taken from the root cause. */
-function describeFailure(error: unknown): string {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  const message = cause instanceof Error ? cause.message : String(cause);
-  return message.replace(/\s+/g, " ").trim().slice(0, 200) || "unknown error";
-}
-
-async function readBody(response: Response): Promise<string> {
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_BODY_BYTES) {
-        await reader.cancel().catch(() => undefined);
-        throw new BodyTooLargeError();
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return new TextDecoder("utf-8").decode(Buffer.concat(chunks));
-}
-
-async function fetchAndRead(source: SourceConfig, deps: ConnectorDeps, signal: AbortSignal): Promise<string> {
-  try {
-    const response = await deps.fetch(source.url, {
-      headers: { "User-Agent": USER_AGENT, Accept: ACCEPT },
-      redirect: "follow",
-      signal,
-    });
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new ConnectorError(source.id, `HTTP ${response.status}`);
-    }
-    return await readBody(response);
-  } catch (error) {
-    if (error instanceof ConnectorError) throw error;
-    if (error instanceof BodyTooLargeError) throw new ConnectorError(source.id, "body larger than 5 MB");
-    throw new ConnectorError(source.id, `network error: ${describeFailure(error)}`);
-  }
-}
-
-/** Fetch and read the body, rejecting after the timeout even when `fetch` ignores its abort signal. */
-async function download(source: SourceConfig, deps: ConnectorDeps): Promise<string> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new ConnectorError(source.id, `timeout after ${FETCH_TIMEOUT_MS} ms`));
-    }, FETCH_TIMEOUT_MS);
-  });
-
-  const work = fetchAndRead(source, deps, controller.signal);
-  // After a timeout the read may still fail on its own; that failure is no longer of interest.
-  work.catch(() => undefined);
-
-  try {
-    return await Promise.race([work, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 type Candidate = { link?: string; title?: string; excerpt?: string; date?: string };
 
@@ -173,7 +82,9 @@ function newestFirst(a: Dated, b: Dated): number {
 }
 
 export const rssConnector: Connector = async (source, deps) => {
-  const body = await download(source, deps);
+  const body = await download(source.id, sourceAddress(source), deps, {
+    headers: { "User-Agent": USER_AGENT, Accept: ACCEPT },
+  });
 
   let parsed: AnyFeed<string>;
   try {

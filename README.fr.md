@@ -39,7 +39,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Renseigner d'abord `.env` (voir les commentaires de `.env.example`). Next.js le lit, et les scripts en ligne de commande (`db:migrate`, `collect`, `user:create`) aussi : ils chargent le `.env` du dossier courant quand il existe. Une variable déjà définie dans l'environnement l'emporte sur le fichier. En CI et chez un hébergeur il n'y a pas de `.env` et les variables viennent de l'environnement.
+Renseigner d'abord `.env` (voir les commentaires de `.env.example`). Next.js le lit, et les scripts en ligne de commande (`db:migrate`, `collect`, `packs:check`, `user:create`) aussi : ils chargent le `.env` du dossier courant quand il existe. Une variable déjà définie dans l'environnement l'emporte sur le fichier. En CI et chez un hébergeur il n'y a pas de `.env` et les variables viennent de l'environnement.
 
 Le site est alors disponible sur http://localhost:3000, qui redirige vers `/fr`. La version anglaise est sur `/en`.
 
@@ -66,6 +66,8 @@ Elle affiche une ligne par source (entrées lues, nouveautés, erreurs) et ne so
 
 Deux commandes voisines se passent de base : `npm run packs:validate` vérifie les fichiers des packs, et `npm run packs:check -- <pack>` interroge en direct chaque source d'un pack et montre ce que le filtre garderait.
 
+Outre les flux, une source peut lire les dépôts d'une société auprès de l'autorité boursière américaine, la SEC (`type: sec-filings`, voir [packs/README.md](packs/README.md#sec-filings)). La SEC demande aux clients automatisés de donner un contact : ces sources ont besoin de `SEC_CONTACT`, une adresse e-mail ou web où joindre les personnes qui font tourner la collecte ; sans elle, elles échouent avec `SEC_CONTACT is not set` et les autres sources sont collectées comme d'habitude.
+
 ### Collecte planifiée
 
 `.github/workflows/collect.yml` lance la collecte trois fois par jour (05 h 17, 11 h 17 et 17 h 17 UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. Pour l'utiliser dans votre copie du dépôt, ajoutez l'adresse de connexion comme secret du dépôt :
@@ -73,6 +75,8 @@ Deux commandes voisines se passent de base : `npm run packs:validate` vérifie l
 ```
 gh secret set DATABASE_URL
 ```
+
+Si un pack a une source `sec-filings`, ajoutez le contact de la même façon (`gh secret set SEC_CONTACT`) : en secret, il reste hors des journaux publics des exécutions.
 
 N'importe quelle base Postgres joignable depuis GitHub convient ; l'offre gratuite d'un Postgres hébergé suffit. Gardez une base ou une branche à part pour le développement local, afin que les essais de nouvelles sources n'atteignent jamais les données du site en ligne.
 

@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 15
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Optional: the contact the SEC asks for, used by the sec-filings sources only.
+      SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
     steps:
       - name: Check the database secret
         run: |

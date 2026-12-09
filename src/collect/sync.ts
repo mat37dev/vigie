@@ -1,7 +1,7 @@
 import { and, eq, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { packs as packsTable, sources as sourcesTable } from "@/db/schema";
-import { MANUAL_SOURCE_KEY, type Pack } from "@/packs/schema";
+import { MANUAL_SOURCE_KEY, type Pack, sourceAddress } from "@/packs/schema";
 
 /**
  * Mirror the pack files into the database. Packs absent from `packs` are left untouched; within a given
@@ -19,7 +19,7 @@ export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<void>
       for (const source of sources) {
         const fields = {
           name: source.name,
-          url: source.url,
+          url: sourceAddress(source),
           type: source.type,
           lang: source.lang,
           category: source.category,
