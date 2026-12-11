@@ -1,6 +1,7 @@
 import "./load-env";
 import { appendFile } from "node:fs/promises";
 import path from "node:path";
+import { purgeAuthRows } from "../src/auth/purge";
 import { connectors } from "../src/collect/connectors";
 import { renderReport } from "../src/collect/report";
 import { describeError, exitCodeFor, runCollect } from "../src/collect/run";
@@ -34,6 +35,14 @@ async function main(): Promise<void> {
       await appendFile(summaryFile, `${renderReport(report, "markdown")}\n`);
     }
     process.exitCode = exitCodeFor(report);
+
+    // Housekeeping that rides on the scheduled run. A failure here must not hide the result of the collection.
+    try {
+      const purged = await purgeAuthRows(db, new Date());
+      console.log(`Purged ${purged.sessions} expired sessions and ${purged.rateLimits} old rate-limit rows`);
+    } catch (error) {
+      console.error(`Could not purge the sign-in tables: ${describeError(error)}`);
+    }
   } catch (error) {
     console.error(describeError(error));
     process.exitCode = 1;

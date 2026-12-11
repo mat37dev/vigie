@@ -64,6 +64,8 @@ npm run collect
 
 It prints one line per source (entries read, new items, links another source of the pack had already given (duplicates), entries already known, entries dropped because they cannot be used, errors) and exits with an error only when the run itself failed or every source failed; a source that is down is reported and does not stop the others. Running it twice in a row inserts nothing the second time. Entries published more than 14 days before the previous successful run of their source (before now, on a first run) are ignored.
 
+Each run also tidies the database: items the terms set aside are deleted after 90 days, and so are the sessions past their expiry and the sign-in counters left untouched for a day.
+
 Two related commands need no database: `npm run packs:validate` checks the pack files, and `npm run packs:check -- <pack>` queries every source of a pack live and shows what a first collection would store.
 
 Besides feeds, a source can read the filings of a company with the US Securities and Exchange Commission (`type: sec-filings`, see [packs/README.md](packs/README.md#sec-filings)). The SEC asks automated clients to name a contact, so these sources need `SEC_CONTACT`, an e-mail address or a web address where the people who run the collection can be reached; without it they fail with `SEC_CONTACT is not set` and the other sources are collected as usual.
