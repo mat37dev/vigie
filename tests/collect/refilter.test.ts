@@ -354,6 +354,7 @@ describe("renderRefilter", () => {
 
     expect(lines.slice(0, 3)).toEqual(["filtered → new (0)", "  none", ""]);
     expect(lines).toContain("sf: 3 items examined, 0 would become new, 0 would be set aside, 0 would change axes");
+    expect(renderRefilter(planOf({ examined: 1 }), "dry-run")).toContain("sf: 1 item examined, ");
   });
 
   it("prints at most 50 rows per section, then how many more there are", () => {

@@ -168,7 +168,7 @@ export function renderRefilter(plan: RefilterPlan, mode: "dry-run" | "applied"):
     "",
     ...section("axes changed", plan.axesChanged, true),
     "",
-    `${packId}: ${plan.examined} items examined, ` +
+    `${packId}: ${plan.examined} ${plan.examined === 1 ? "item" : "items"} examined, ` +
       `${plan.becomeNew.length} ${applied ? "became" : "would become"} new, ` +
       `${plan.setAside.length} ${applied ? "were" : "would be"} set aside, ` +
       `${plan.axesChanged.length} ${applied ? "changed" : "would change"} axes`,
