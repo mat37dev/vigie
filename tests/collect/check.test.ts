@@ -6,6 +6,7 @@ import { syncPacks } from "@/collect/sync";
 import type { Db } from "@/db/client";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { makePack, makeSource } from "../helpers/packs";
+import type { SourceConfig } from "@/packs/schema";
 
 const NOW = new Date("2026-12-08T12:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -152,6 +153,33 @@ describe("checkPack", () => {
 
     it("is not a source whose most recent entry is exactly 90 days old", async () => {
       expect(await statusOf([entry("LWC a", daysAgo(90))])).toBe("ok");
+    });
+
+    it("is a feed without any entry", async () => {
+      expect(await statusOf([])).toBe("stale");
+    });
+
+    it("is never a source of events, which is quiet by nature", async () => {
+      const moves: SourceConfig = {
+        id: "moves",
+        name: "Share",
+        type: "stock-move",
+        symbol: "CRM",
+        threshold: 4,
+        lang: "en",
+        category: "official",
+        method: "pull",
+        owner: "octocat",
+        filter: "all",
+      };
+      const pack = makePack("demo", [moves]);
+      const quiet = await checkPack(pack, { ...deps, connectors: { "stock-move": async () => found([]) } });
+      const old = await checkPack(pack, {
+        ...deps,
+        connectors: { "stock-move": async () => found([entry("LWC move", daysAgo(200))]) },
+      });
+      expect(quiet[0]?.status).toBe("ok");
+      expect(old[0]?.status).toBe("ok");
     });
 
     it("keeps the counts of the entries it has", async () => {

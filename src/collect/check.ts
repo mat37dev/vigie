@@ -36,8 +36,12 @@ export type CheckDeps = {
   now: () => Date;
 };
 
-/** Stale when no entry has a date, or the most recent one is more than `STALE_DAYS` old. */
-function isStale(newest: Date | null, now: Date): boolean {
+/**
+ * Stale when no entry has a date, or the most recent one is more than `STALE_DAYS` old. Only a feed can look
+ * dead: a source of events, such as filings or stock moves, is quiet by nature.
+ */
+function isStale(source: SourceConfig, newest: Date | null, now: Date): boolean {
+  if (source.type !== "rss") return false;
   return newest === null || now.getTime() - newest.getTime() > STALE_DAYS * DAY_MS;
 }
 
@@ -52,7 +56,7 @@ async function checkSource(pack: Pack, source: SourceConfig, deps: CheckDeps): P
     const newItems = built.rows.filter((row) => row.state === "new").length;
     return {
       source,
-      status: isStale(newest, now) ? "stale" : "ok",
+      status: isStale(source, newest, now) ? "stale" : "ok",
       entries: entries.length,
       newest,
       newItems,
