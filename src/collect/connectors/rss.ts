@@ -81,8 +81,23 @@ function newestFirst(a: Dated, b: Dated): number {
   return b.publishedAt.getTime() - a.publishedAt.getTime();
 }
 
+/**
+ * A link given relative to the feed (`/posts/a`, `posts/a`, `//host/a`, `?id=3`) read against the feed's own
+ * address. An absolute link is returned as it is, and so is one that cannot be read at all: the collector
+ * counts it as dropped.
+ */
+function resolveLink(link: string, base: string): string {
+  if (URL.canParse(link)) return link;
+  try {
+    return new URL(link, base).href;
+  } catch {
+    return link;
+  }
+}
+
 export const rssConnector: Connector = async (source, deps) => {
-  const body = await download(source.id, sourceAddress(source), deps, {
+  const address = sourceAddress(source);
+  const body = await download(source.id, address, deps, {
     headers: { "User-Agent": USER_AGENT, Accept: ACCEPT },
   });
 
@@ -94,12 +109,16 @@ export const rssConnector: Connector = async (source, deps) => {
   }
 
   const now = deps.now();
+  let dropped = 0;
   // Cheap checks and the sort come first, so the text cleaning only runs for the entries that are kept.
   const dated = candidates(parsed)
     .flatMap((candidate): Dated[] => {
-      const url = candidate.link?.trim();
-      if (!url || !candidate.title?.trim()) return [];
-      return [{ candidate, url, publishedAt: readDate(candidate.date, now) }];
+      const link = candidate.link?.trim();
+      if (!link || !candidate.title?.trim()) {
+        dropped += 1;
+        return [];
+      }
+      return [{ candidate, url: resolveLink(link, address), publishedAt: readDate(candidate.date, now) }];
     })
     .sort(newestFirst);
 
@@ -108,8 +127,11 @@ export const rssConnector: Connector = async (source, deps) => {
     if (entries.length >= MAX_ENTRIES) break;
     // A title that is only markup cleans to nothing: skip it and take the next candidate.
     const title = cleanExcerpt(candidate.title ?? "", TITLE_MAX);
-    if (!title) continue;
+    if (!title) {
+      dropped += 1;
+      continue;
+    }
     entries.push({ url, title, excerpt: cleanExcerpt(candidate.excerpt ?? ""), publishedAt });
   }
-  return entries;
+  return { entries, dropped };
 };

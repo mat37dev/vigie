@@ -39,8 +39,12 @@ function entry(path: string, overrides: Partial<RawEntry> = {}): RawEntry {
   };
 }
 
-function fixed(entries: RawEntry[]): Connector {
-  return async () => entries;
+function found(entries: RawEntry[], dropped = 0): { entries: RawEntry[]; dropped: number } {
+  return { entries, dropped };
+}
+
+function fixed(entries: RawEntry[], dropped = 0): Connector {
+  return async () => found(entries, dropped);
 }
 
 async function collect(packs: Pack[], connector: Connector, now: Date = NOW): Promise<CollectReport> {
@@ -145,8 +149,33 @@ describe("runCollect", () => {
 
   it("ignores an entry whose address cannot be made canonical", async () => {
     const report = await collect(single(), fixed([entry("ok"), entry("x", { url: "ftp://ex.com/file" })]));
-    expect(report.sources[0]).toMatchObject({ fetched: 2, inserted: 1, duplicates: 0 });
+    expect(report.sources[0]).toMatchObject({ fetched: 2, inserted: 1, duplicates: 0, dropped: 1 });
     expect(await db.select().from(items)).toHaveLength(1);
+  });
+
+  it("counts the entries with an unusable link as dropped, with those the connector dropped", async () => {
+    const report = await collect(
+      single(),
+      fixed(
+        [
+          entry("ok"),
+          entry("script", { url: "javascript:void(0)" }),
+          entry("mail", { url: "mailto:someone@ex.com" }),
+          entry("relative", { url: "/posts/a" }),
+        ],
+        2,
+      ),
+    );
+    expect(report.sources[0]).toMatchObject({ fetched: 4, inserted: 1, filtered: 0, duplicates: 0, tooOld: 0, dropped: 5 });
+    expect((await db.select().from(items)).map((row) => row.url)).toEqual(["https://ex.com/ok"]);
+  });
+
+  it("reports no dropped entry for a source that failed", async () => {
+    const failing: Connector = async () => {
+      throw new ConnectorError("a", "HTTP 503");
+    };
+    const report = await collect(single(), failing);
+    expect(report.sources[0]).toMatchObject({ status: "error", dropped: 0 });
   });
 
   it("counts two entries with the same canonical address in one batch as one insert and one duplicate", async () => {
@@ -161,7 +190,7 @@ describe("runCollect", () => {
     const packs = [makePack("sf", [makeSource("first"), makeSource("second")])];
     await syncPacks(db, packs, NOW);
     const connector: Connector = async (source) =>
-      source.id === "first" ? [entry("a?utm_source=rss")] : [entry("a/")];
+      found(source.id === "first" ? [entry("a?utm_source=rss")] : [entry("a/")]);
     const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
 
     expect(await db.select().from(items)).toHaveLength(1);
@@ -176,7 +205,7 @@ describe("runCollect", () => {
     await syncPacks(db, packs, NOW);
     const connector: Connector = async (source) => {
       if (source.id === "bad") throw new ConnectorError("bad", "HTTP 503");
-      return [entry("a")];
+      return found([entry("a")]);
     };
     const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
 
@@ -196,7 +225,7 @@ describe("runCollect", () => {
     const packs = [makePack("sf", [makeSource("bad"), makeSource("good")])];
     await syncPacks(db, packs, NOW);
     const connector: Connector = async (source) =>
-      source.id === "bad" ? [entry("x", { title: null as unknown as string })] : [entry("a")];
+      found(source.id === "bad" ? [entry("x", { title: null as unknown as string })] : [entry("a")]);
     const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
 
     expect(report.sources.map((s) => [s.id, s.status])).toEqual([
@@ -254,7 +283,8 @@ describe("runCollect", () => {
   it("two overlapping runs neither fail nor duplicate", async () => {
     const packs = [makePack("sf", [makeSource("a"), makeSource("b")])];
     await syncPacks(db, packs, NOW);
-    const connector: Connector = async (source) => [entry(`${source.id}-1`), entry(`${source.id}-2`), entry("shared")];
+    const connector: Connector = async (source) =>
+      found([entry(`${source.id}-1`), entry(`${source.id}-2`), entry("shared")]);
     const deps = { connectors: { rss: connector }, fetch, now: () => NOW };
 
     const [one, two] = await Promise.all([runCollect(db, packs, deps), runCollect(db, packs, deps)]);
@@ -333,7 +363,7 @@ describe("runCollect", () => {
     await syncPacks(db, packs, NOW);
     const connector: Connector = async (source) => {
       if (source.id === "bad") throw new ConnectorError("bad", "HTTP 500");
-      return [entry("a"), entry("off", { title: "Unrelated", excerpt: "" })];
+      return found([entry("a"), entry("off", { title: "Unrelated", excerpt: "" })]);
     };
     await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
 
@@ -357,7 +387,7 @@ describe("runCollect", () => {
     const seen: string[] = [];
     const connector: Connector = async (source) => {
       seen.push(source.id);
-      return [];
+      return found([]);
     };
     const report = await runCollect(db, current, { connectors: { rss: connector }, fetch, now: () => NOW });
 
@@ -377,7 +407,7 @@ describe("runCollect", () => {
     const seen: string[] = [];
     const connector: Connector = async (source) => {
       seen.push(source.id);
-      return [];
+      return found([]);
     };
     // Even a pack built in code, which the pack schema would refuse, does not get it fetched.
     const withManual = [makePack("sf", [makeSource("a"), makeSource("manual")])];
@@ -402,7 +432,7 @@ describe("runCollect", () => {
       peak = Math.max(peak, active);
       await new Promise((resolve) => setTimeout(resolve, 5));
       active -= 1;
-      return [];
+      return found([]);
     };
     const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
 
@@ -418,7 +448,7 @@ describe("a filtered item seen again", () => {
   const twoSources = () => [makePack("sf", [makeSource("press"), makeSource("all", { filter: "all", lang: "fr" })])];
 
   async function runOnly(packs: Pack[], sourceKey: string, entries: RawEntry[], now: Date = NOW) {
-    const connector: Connector = async (source) => (source.id === sourceKey ? entries : []);
+    const connector: Connector = async (source) => found(source.id === sourceKey ? entries : []);
     const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => now });
     return report.sources.find((s) => s.id === `sf/${sourceKey}`)!;
   }
@@ -527,7 +557,7 @@ describe("a filtered item seen again", () => {
     const packs = twoSources();
     await syncPacks(db, packs, NOW);
     const connector: Connector = async (source) =>
-      source.id === "press" ? [entry("a", OFF), entry("b")] : [entry("a", OFF)];
+      found(source.id === "press" ? [entry("a", OFF), entry("b")] : [entry("a", OFF)]);
     const deps = { connectors: { rss: connector }, fetch, now: () => NOW };
 
     const first = await runCollect(db, packs, deps);
@@ -543,6 +573,17 @@ describe("a filtered item seen again", () => {
 });
 
 describe("buildRows", () => {
+  it("counts the entries whose address is not a usable http(s) address", () => {
+    const pack = makePack("sf", [makeSource("a")]);
+    const context = { pack, config: pack.sources[0], sourceId: "sf/a", now: NOW, since: NOW };
+    const built = buildRows(
+      [entry("ok"), entry("a", { url: "javascript:void(0)" }), entry("b", { url: "" }), entry("c", { url: "ftp://ex.com/f" })],
+      context,
+    );
+    expect(built.rows).toHaveLength(1);
+    expect(built).toMatchObject({ dropped: 3, tooOld: 0, duplicates: 0 });
+  });
+
   it("sorts the rows by url_hash so concurrent inserts take their locks in the same order", () => {
     const pack = makePack("sf", [makeSource("a")]);
     const context = { pack, config: pack.sources[0], sourceId: "sf/a", now: NOW, since: NOW };
@@ -571,6 +612,7 @@ describe("exitCodeFor", () => {
       filtered: 0,
       duplicates: 0,
       tooOld: 0,
+      dropped: 0,
     })),
   });
 

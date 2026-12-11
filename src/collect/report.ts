@@ -1,8 +1,8 @@
 import type { CollectReport } from "./run";
 
-const HEADERS = ["source", "status", "fetched", "new", "filtered", "duplicates", "too old", "error"];
-const MARKDOWN_HEADERS = ["Source", "Status", "Fetched", "New", "Filtered", "Duplicates", "Too old", "Error"];
-const NUMERIC_COLUMNS = new Set([2, 3, 4, 5, 6]);
+const HEADERS = ["source", "status", "fetched", "new", "filtered", "duplicates", "too old", "dropped", "error"];
+const MARKDOWN_HEADERS = ["Source", "Status", "Fetched", "New", "Filtered", "Duplicates", "Too old", "Dropped", "Error"];
+const NUMERIC_COLUMNS = new Set([2, 3, 4, 5, 6, 7]);
 
 function rowOf(source: CollectReport["sources"][number]): string[] {
   return [
@@ -13,6 +13,7 @@ function rowOf(source: CollectReport["sources"][number]): string[] {
     String(source.filtered),
     String(source.duplicates),
     String(source.tooOld),
+    String(source.dropped),
     source.error ?? "",
   ];
 }
@@ -25,7 +26,7 @@ function totalsLine(report: CollectReport): string {
   return (
     `${sources.length} ${sources.length === 1 ? "source" : "sources"}: ${sources.length - failed} ok, ${failed} failed; ` +
     `fetched ${sum((s) => s.fetched)}, new ${sum((s) => s.inserted)}, filtered ${sum((s) => s.filtered)}, ` +
-    `duplicates ${sum((s) => s.duplicates)}, too old ${sum((s) => s.tooOld)}`
+    `duplicates ${sum((s) => s.duplicates)}, too old ${sum((s) => s.tooOld)}, dropped ${sum((s) => s.dropped)}`
   );
 }
 

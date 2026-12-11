@@ -129,5 +129,5 @@ export const stockMoveConnector: Connector = async (source, deps) => {
 
   const decimals = decimalsOf(result.meta?.priceHint);
   const closes = readCloses(result.timestamp ?? [], result.indicators?.quote[0]?.close ?? [], decimals, deps.now());
-  return movesOf(source, closes, decimals);
+  return { entries: movesOf(source, closes, decimals), dropped: 0 };
 };

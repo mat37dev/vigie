@@ -7,7 +7,13 @@ export type ConnectorDeps = {
   /** Settings read by some connectors (`SEC_CONTACT`); `process.env` when absent. */
   env?: Readonly<Record<string, string | undefined>>;
 };
-export type Connector = (source: SourceConfig, deps: ConnectorDeps) => Promise<RawEntry[]>;
+/**
+ * What a connector read: the entries it kept (50 at most, newest first) and how many it had to leave out
+ * because they cannot be used, such as a feed item without a link or a title. Entries that are only past the
+ * limit of `MAX_ENTRIES` are not counted.
+ */
+export type ConnectorResult = { entries: RawEntry[]; dropped: number };
+export type Connector = (source: SourceConfig, deps: ConnectorDeps) => Promise<ConnectorResult>;
 
 export class ConnectorError extends Error {
   readonly sourceId: string;
