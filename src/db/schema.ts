@@ -38,6 +38,11 @@ export const packs = pgTable("packs", {
   id: text("id").primaryKey(),
   config: jsonb("config").$type<PackConfig>().notNull(),
   syncedAt: timestamptz("synced_at").notNull().defaultNow(),
+  /**
+   * When the pack left the pack files; null while it is in them. An archived pack keeps its data and its public
+   * pages, is no longer collected and leaves the private area. It comes back if its folder returns.
+   */
+  archivedAt: timestamptz("archived_at"),
 });
 
 export const sources = pgTable("sources", {

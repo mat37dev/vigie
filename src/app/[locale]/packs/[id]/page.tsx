@@ -145,6 +145,11 @@ async function PackContent({ params, searchParams }: Props) {
       <div className="mb-6">
         <h1 className={pageTitle}>{localized(pack.config.name, locale)}</h1>
         <p className="mt-2 mb-0 max-w-lede text-[1.0625rem] leading-normal">{localized(pack.config.description, locale)}</p>
+        {pack.archivedAt ? (
+          <p role="note" className="mt-3 mb-0 max-w-lede border-l-4 border-line bg-surface px-3.5 py-2.5">
+            {t("archived")}
+          </p>
+        ) : null}
         <ul className="mt-2 mb-0 flex list-none flex-col gap-1 p-0 text-[0.9375rem]">
           <li>
             <Link href={publicMethodPath(locale, pack.id)}>{t("methodLink")}</Link>

@@ -73,6 +73,7 @@
   },
   "PublicPack": {
     "metaTitle": "{name} · Vigie",
+    "archived": "This watch is archived: it is no longer updated. What it kept stays here.",
     "axes": "Axes",
     "anyAxis": "All axes",
     "count": "{count, plural, =0 {No item} one {# item} other {# items}}",

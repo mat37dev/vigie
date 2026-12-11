@@ -71,6 +71,13 @@
       "when": 1796981392797,
       "tag": "0009_also-seen-in",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796984689436,
+      "tag": "0010_archived-packs",
+      "breakpoints": true
     }
   ]
 }

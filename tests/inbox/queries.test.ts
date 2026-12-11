@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { itemReads, items } from "@/db/schema";
+import { itemReads, items, packs } from "@/db/schema";
 import {
   discardItem,
   lastDiscard,
@@ -11,6 +11,7 @@ import {
   markRead,
   markUnread,
   restoreItem,
+  listPacks,
 } from "@/inbox/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack, addUser } from "../helpers/inbox";
@@ -447,5 +448,16 @@ describe("read status", () => {
 
     const { items: rows } = await listInbox(db, { packId: PACK, page: 1, readerId: alice });
     expect(rows.map((item) => item.read)).toEqual([true]);
+  });
+});
+
+describe("listPacks", () => {
+  it("lists the packs in the files, not the archived ones", async () => {
+    await addPack(db, "active");
+    await addPack(db, "gone");
+    await db.update(packs).set({ archivedAt: new Date("2026-12-10T08:00:00Z") }).where(eq(packs.id, "gone"));
+
+    expect((await listPacks(db)).map((pack) => pack.id)).toContain("active");
+    expect((await listPacks(db)).map((pack) => pack.id)).not.toContain("gone");
   });
 });

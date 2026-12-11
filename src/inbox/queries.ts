@@ -43,9 +43,13 @@ export function sourceName(): SQL<string> {
   return sql<string>`coalesce(${items.sourceLabel}, ${sources.name})`;
 }
 
-/** The packs known to the database, in a stable order. */
+/** The packs of the pack files, in a stable order. An archived pack has left the private area. */
 export async function listPacks(db: Db): Promise<PackSummary[]> {
-  return db.select({ id: packs.id, config: packs.config }).from(packs).orderBy(asc(packs.id));
+  return db
+    .select({ id: packs.id, config: packs.config })
+    .from(packs)
+    .where(isNull(packs.archivedAt))
+    .orderBy(asc(packs.id));
 }
 
 /** The ids of the packs where the member owns a source that is not removed; owners are compared ignoring case. */

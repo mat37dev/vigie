@@ -73,6 +73,7 @@
   },
   "PublicPack": {
     "metaTitle": "{name} · Vigie",
+    "archived": "Cette veille est archivée : elle n'est plus mise à jour. Ce qu'elle a retenu reste consultable ici.",
     "axes": "Axes",
     "anyAxis": "Tous les axes",
     "count": "{count, plural, =0 {Aucune info} one {# info} other {# infos}}",

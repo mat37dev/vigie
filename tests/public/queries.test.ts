@@ -1,6 +1,7 @@
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { itemSheets, type NewItem, type NewItemSheet } from "@/db/schema";
+import { itemSheets, type NewItem, type NewItemSheet, packs } from "@/db/schema";
 import { getPublicItem, getPublicPack, listPublicItems } from "@/public/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack, addUser } from "../helpers/inbox";
@@ -70,6 +71,14 @@ describe("getPublicPack", () => {
     expect(pack?.id).toBe(PACK);
     expect(pack?.config.axes.map((axis) => axis.id)).toEqual(["components"]);
     expect(await getPublicPack(db, "unknown")).toBeNull();
+  });
+
+  it("still returns an archived pack, with the date it was archived", async () => {
+    expect((await getPublicPack(db, PACK))?.archivedAt).toBeNull();
+    const when = new Date("2026-12-10T08:00:00Z");
+    await db.update(packs).set({ archivedAt: when }).where(eq(packs.id, PACK));
+
+    expect((await getPublicPack(db, PACK))?.archivedAt).toEqual(when);
   });
 });
 
@@ -222,7 +231,7 @@ describe("getPublicItem", () => {
       publishedAt: daysAgo(4),
       collectedAt: expect.any(Date),
       decidedAt: daysAgo(1),
-      pack: { id: PACK, config: expect.objectContaining({ id: PACK }) },
+      pack: { id: PACK, config: expect.objectContaining({ id: PACK }), archivedAt: null },
       summary: "What changed.",
       summaryLang: "en",
       criteria: {
