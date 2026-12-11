@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ConnectorError, type Connector, type RawEntry } from "@/collect/connectors";
-import { buildRows, exitCodeFor, runCollect, type CollectReport } from "@/collect/run";
+import { buildRows, exitCodeFor, runCollect, type CollectReport, type SourceReport } from "@/collect/run";
 import { syncPacks } from "@/collect/sync";
 import type { Db } from "@/db/client";
 import { collectRuns, items, sourceStats, sources } from "@/db/schema";
@@ -96,7 +96,7 @@ describe("runCollect", () => {
     const later = new Date(NOW.getTime() + 6 * 60 * 60 * 1000);
     const report = await runCollect(db, packs, { connectors: { rss: feed }, fetch, now: () => later });
 
-    expect(report.sources[0]).toMatchObject({ inserted: 0, duplicates: 1, tooOld: 1 });
+    expect(report.sources[0]).toMatchObject({ inserted: 0, duplicates: 0, known: 1, tooOld: 1 });
     expect(await db.select().from(items)).toHaveLength(1);
   });
 
@@ -178,12 +178,12 @@ describe("runCollect", () => {
     expect(report.sources[0]).toMatchObject({ status: "error", dropped: 0 });
   });
 
-  it("counts two entries with the same canonical address in one batch as one insert and one duplicate", async () => {
+  it("counts two entries with the same canonical address in one batch as one insert and one known entry", async () => {
     const report = await collect(
       single(),
       fixed([entry("a?utm_source=rss"), entry("a/")]),
     );
-    expect(report.sources[0]).toMatchObject({ inserted: 1, duplicates: 1 });
+    expect(report.sources[0]).toMatchObject({ inserted: 1, duplicates: 0, known: 1 });
   });
 
   it("the same article from two sources is stored once", async () => {
@@ -275,8 +275,8 @@ describe("runCollect", () => {
     const first = await collect(packs, connector);
     const second = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => NOW });
 
-    expect(first.sources[0]).toMatchObject({ inserted: 2, duplicates: 0 });
-    expect(second.sources[0]).toMatchObject({ inserted: 0, filtered: 0, duplicates: 2 });
+    expect(first.sources[0]).toMatchObject({ inserted: 2, duplicates: 0, known: 0 });
+    expect(second.sources[0]).toMatchObject({ inserted: 0, filtered: 0, duplicates: 0, known: 2 });
     expect(await db.select().from(items)).toHaveLength(2);
   });
 
@@ -293,10 +293,13 @@ describe("runCollect", () => {
     const reports = [...one.sources, ...two.sources];
     expect(reports.every((s) => s.status === "ok")).toBe(true);
     expect(reports.reduce((sum, s) => sum + s.inserted, 0)).toBe(5);
-    expect(reports.reduce((sum, s) => sum + s.duplicates, 0)).toBe(4 * 3 - 5);
+    // Of the 12 entries: 5 stored, 1 link that the second source saw after the first (counted once, whatever
+    // the order and however many runs), and 6 that a source gave again.
+    expect(reports.reduce((sum, s) => sum + s.duplicates, 0)).toBe(1);
+    expect(reports.reduce((sum, s) => sum + s.known, 0)).toBe(6);
     const stats = await db.select().from(sourceStats);
     expect(stats.reduce((sum, s) => sum + s.newCount, 0)).toBe(5);
-    expect(stats.reduce((sum, s) => sum + s.duplicateCount, 0)).toBe(7);
+    expect(stats.reduce((sum, s) => sum + s.duplicateCount, 0)).toBe(1);
   });
 
   it("an item that matches no pack term is stored as filtered", async () => {
@@ -354,7 +357,7 @@ describe("runCollect", () => {
       day: "2026-12-08",
       newCount: 2,
       filteredCount: 1,
-      duplicateCount: 1,
+      duplicateCount: 0,
     });
   });
 
@@ -479,7 +482,9 @@ describe("a filtered item seen again", () => {
       collectedAt: later,
       axes: ["components"],
     });
-    expect(report).toMatchObject({ inserted: 1, filtered: 0, duplicates: 0 });
+    expect(report).toMatchObject({ inserted: 1, filtered: 0, duplicates: 0, known: 0 });
+    // The item moved to the source that promoted it; the one that first stored it is now the other source.
+    expect(rows[0].alsoSeenIn).toEqual(["sf/press"]);
   });
 
   it("is promoted when the pack terms change and the same source returns it again", async () => {
@@ -490,11 +495,11 @@ describe("a filtered item seen again", () => {
     await syncPacks(db, widened, NOW);
     const report = await runCollect(db, widened, { connectors: { rss: fixed([entry("a", OFF)]) }, fetch, now: () => NOW });
 
-    expect(report.sources[0]).toMatchObject({ inserted: 1, filtered: 0, duplicates: 0 });
-    expect((await db.select().from(items))[0].state).toBe("new");
+    expect(report.sources[0]).toMatchObject({ inserted: 1, filtered: 0, duplicates: 0, known: 0 });
+    expect((await db.select().from(items))[0]).toMatchObject({ state: "new", alsoSeenIn: [] });
   });
 
-  it("counts a promotion as new and an item left untouched as a duplicate, in the report and in source_stats", async () => {
+  it("counts a promotion as new and an item the same source gives again as known, in the report and in source_stats", async () => {
     const packs = twoSources();
     await syncPacks(db, packs, NOW);
     await runOnly(packs, "press", [entry("promote", OFF), entry("stay", OFF)]);
@@ -504,7 +509,7 @@ describe("a filtered item seen again", () => {
 
     // "stay" is returned again as filtered by the first source: nothing changes.
     const again = await runOnly(packs, "press", [entry("stay", OFF)]);
-    expect(again).toMatchObject({ inserted: 0, filtered: 0, duplicates: 1 });
+    expect(again).toMatchObject({ inserted: 0, filtered: 0, duplicates: 0, known: 1 });
 
     const states = (await db.select().from(items)).map((row) => [row.url, row.state]).sort();
     expect(states).toEqual([
@@ -514,7 +519,7 @@ describe("a filtered item seen again", () => {
     ]);
     const stats = await db.select().from(sourceStats);
     const of = (sourceId: string) => stats.find((stat) => stat.sourceId === sourceId)!;
-    expect(of("sf/press")).toMatchObject({ newCount: 0, filteredCount: 2, duplicateCount: 1 });
+    expect(of("sf/press")).toMatchObject({ newCount: 0, filteredCount: 2, duplicateCount: 0 });
     expect(of("sf/all")).toMatchObject({ newCount: 2, filteredCount: 0, duplicateCount: 0 });
   });
 
@@ -527,7 +532,7 @@ describe("a filtered item seen again", () => {
     const later = new Date(NOW.getTime() + 60 * 60 * 1000);
     const report = await runOnly(packs, "press", [entry("a", { ...OFF, title: "Second title" })], later);
 
-    expect(report).toMatchObject({ inserted: 0, filtered: 0, duplicates: 1 });
+    expect(report).toMatchObject({ inserted: 0, filtered: 0, duplicates: 0, known: 1 });
     expect((await db.select().from(items))[0]).toEqual(before);
   });
 
@@ -549,8 +554,9 @@ describe("a filtered item seen again", () => {
       later,
     );
 
-    expect(report).toMatchObject({ inserted: 0, filtered: 0, duplicates: 1 });
-    expect((await db.select().from(items))[0]).toEqual(before);
+    // Another source of the pack gave it: one duplicate, the only change to the item is the sighting.
+    expect(report).toMatchObject({ inserted: 0, filtered: 0, duplicates: 1, known: 0 });
+    expect((await db.select().from(items))[0]).toEqual({ ...before, alsoSeenIn: ["sf/press"] });
   });
 
   it("a second run over the same feeds inserts nothing", async () => {
@@ -572,6 +578,192 @@ describe("a filtered item seen again", () => {
   });
 });
 
+describe("what a duplicate is", () => {
+  const twoFeeds = () => [makePack("sf", [makeSource("a"), makeSource("b")])];
+
+  /** Run the pack with only one of its sources giving entries; runs of two sources are then ordered. */
+  async function runOnly(packs: Pack[], sourceKey: string, entries: RawEntry[], now: Date = NOW) {
+    const connector: Connector = async (source) => found(source.id === sourceKey ? entries : []);
+    const report = await runCollect(db, packs, { connectors: { rss: connector }, fetch, now: () => now });
+    return report.sources.find((s) => s.id === `sf/${sourceKey}`)!;
+  }
+
+  const statsOf = async (sourceId: string) =>
+    (await db.select().from(sourceStats).where(eq(sourceStats.sourceId, sourceId)))[0];
+
+  /** Every entry of a source is counted once: fetched = new + filtered + duplicates + known + too old + dropped. */
+  const accounted = (report: SourceReport) =>
+    report.inserted + report.filtered + report.duplicates + report.known + report.tooOld + report.dropped;
+
+  it("is a link another source of the pack already gave, counted once", async () => {
+    const packs = twoFeeds();
+    await syncPacks(db, packs, NOW);
+    expect(await runOnly(packs, "a", [entry("x")])).toMatchObject({ inserted: 1, duplicates: 0, known: 0 });
+
+    const second = await runOnly(packs, "b", [entry("x")]);
+    expect(second).toMatchObject({ inserted: 0, filtered: 0, duplicates: 1, known: 0 });
+    expect(await db.select().from(items)).toMatchObject([{ sourceId: "sf/a", state: "new", alsoSeenIn: ["sf/b"] }]);
+    expect(await statsOf("sf/b")).toMatchObject({ newCount: 0, filteredCount: 0, duplicateCount: 1 });
+    expect(await statsOf("sf/a")).toMatchObject({ newCount: 1, duplicateCount: 0 });
+  });
+
+  it("is known, not a duplicate, when the other source gives the link again on a later run", async () => {
+    const packs = twoFeeds();
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "a", [entry("x")]);
+    await runOnly(packs, "b", [entry("x")]);
+    const [before] = await db.select().from(items);
+
+    const later = new Date(NOW.getTime() + 6 * 60 * 60 * 1000);
+    expect(await runOnly(packs, "b", [entry("x")], later)).toMatchObject({ duplicates: 0, known: 1 });
+    expect(await runOnly(packs, "a", [entry("x")], later)).toMatchObject({ duplicates: 0, known: 1 });
+
+    expect((await db.select().from(items))[0]).toEqual(before);
+    expect(before.alsoSeenIn).toEqual(["sf/b"]);
+    expect(await statsOf("sf/b")).toMatchObject({ duplicateCount: 1 });
+    expect(await statsOf("sf/a")).toMatchObject({ duplicateCount: 0 });
+  });
+
+  it("is known when the source gives its own link again", async () => {
+    const packs = twoFeeds();
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "a", [entry("x")]);
+
+    expect(await runOnly(packs, "a", [entry("x")])).toMatchObject({ inserted: 0, duplicates: 0, known: 1 });
+    expect((await db.select().from(items))[0].alsoSeenIn).toEqual([]);
+  });
+
+  it("is recorded for each other source that gives the link, in the order they came", async () => {
+    const packs = [makePack("sf", [makeSource("a"), makeSource("b"), makeSource("c")])];
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "a", [entry("x")]);
+    await runOnly(packs, "c", [entry("x")]);
+    await runOnly(packs, "b", [entry("x")]);
+
+    expect((await db.select().from(items))[0].alsoSeenIn).toEqual(["sf/c", "sf/b"]);
+  });
+
+  it("is not counted when the pack is another one", async () => {
+    const packs = [makePack("sf", [makeSource("a")]), makePack("other", [makeSource("a")])];
+    await syncPacks(db, packs, NOW);
+    const report = await runCollect(db, packs, { connectors: { rss: fixed([entry("x")]) }, fetch, now: () => NOW });
+
+    expect(report.sources.map((s) => [s.inserted, s.duplicates, s.known])).toEqual([
+      [1, 0, 0],
+      [1, 0, 0],
+    ]);
+  });
+
+  it("is not counted for a promotion: the entry is new, and the sighting is recorded", async () => {
+    const off = { title: "Unrelated news", excerpt: "nothing" };
+    const packs = [makePack("sf", [makeSource("press"), makeSource("all", { filter: "all" })])];
+    await syncPacks(db, packs, NOW);
+    const first = await runOnly(packs, "press", [entry("x", off)]);
+    expect(first).toMatchObject({ inserted: 0, filtered: 1 });
+
+    const promoted = await runOnly(packs, "all", [entry("x", off)]);
+    expect(promoted).toMatchObject({ inserted: 1, filtered: 0, duplicates: 0, known: 0 });
+    expect(await db.select().from(items)).toMatchObject([{ state: "new", sourceId: "sf/all", alsoSeenIn: ["sf/press"] }]);
+    expect(await statsOf("sf/all")).toMatchObject({ newCount: 1, filteredCount: 0, duplicateCount: 0 });
+    // The first source counted it as filtered, the second as new: counters are events of a source, not distinct items.
+    expect(await statsOf("sf/press")).toMatchObject({ newCount: 0, filteredCount: 1, duplicateCount: 0 });
+  });
+
+  it("after a promotion, neither source counts the link as a duplicate when it gives it again", async () => {
+    const off = { title: "Unrelated news", excerpt: "nothing" };
+    const packs = [makePack("sf", [makeSource("press"), makeSource("all", { filter: "all" })])];
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "press", [entry("x", off)]);
+    await runOnly(packs, "all", [entry("x", off)]);
+
+    expect(await runOnly(packs, "press", [entry("x", off)])).toMatchObject({ inserted: 0, filtered: 0, duplicates: 0, known: 1 });
+    expect(await runOnly(packs, "all", [entry("x", off)])).toMatchObject({ inserted: 0, filtered: 0, duplicates: 0, known: 1 });
+    expect(await db.select().from(items)).toMatchObject([{ state: "new", sourceId: "sf/all", alsoSeenIn: ["sf/press"] }]);
+  });
+
+  it("a source that had sighted a filtered item and later promotes it is no longer listed as the other source", async () => {
+    const off = { title: "Unrelated news", excerpt: "nothing" };
+    const packs = [makePack("sf", [makeSource("press"), makeSource("blog")])];
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "press", [entry("x", off)]);
+    await runOnly(packs, "blog", [entry("x", off)]);
+    expect(await db.select().from(items)).toMatchObject([{ state: "filtered", sourceId: "sf/press", alsoSeenIn: ["sf/blog"] }]);
+
+    // The same link, now with a title that passes the terms of the pack.
+    const promoted = await runOnly(packs, "blog", [entry("x", { title: "LWC news", excerpt: "" })]);
+    expect(promoted).toMatchObject({ inserted: 1, duplicates: 0, known: 0 });
+    expect(await db.select().from(items)).toMatchObject([{ state: "new", sourceId: "sf/blog", alsoSeenIn: ["sf/press"] }]);
+  });
+
+  it("accounts for every fetched entry of a mixed batch exactly once", async () => {
+    const off = { title: "Unrelated news", excerpt: "nothing" };
+    const packs = [makePack("sf", [makeSource("press"), makeSource("all", { filter: "all" })])];
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "press", [entry("kept"), entry("off-a", off), entry("off-b", off)]);
+
+    const report = await runOnly(packs, "all", [
+      entry("kept"), // given by the other source: a duplicate
+      entry("off-a", off), // filtered by the other source, passing here: promoted, counted new
+      entry("fresh"), // stored
+      entry("fresh/"), // the same link in the batch: known
+      entry("old", { publishedAt: daysAgo(30) }), // too old
+      entry("ftp", { url: "ftp://ex.com/file" }), // unusable link: dropped
+    ]);
+
+    expect(report).toMatchObject({ fetched: 6, inserted: 2, filtered: 0, duplicates: 1, known: 1, tooOld: 1, dropped: 1 });
+    expect(accounted(report)).toBe(report.fetched);
+    const again = await runOnly(packs, "press", [entry("kept"), entry("off-b", off), entry("fresh")]);
+    expect(again).toMatchObject({ fetched: 3, inserted: 0, filtered: 0, duplicates: 1, known: 2 });
+    expect(accounted(again)).toBe(again.fetched);
+  });
+});
+
+describe("one transaction per source", () => {
+  // A trigger of the test database refuses the write: a real constraint failure, with no mock of the driver.
+  async function refuseWrite(table: "source_stats" | "sources", condition: string): Promise<void> {
+    await db.execute(
+      sql.raw(`create function refuse_write() returns trigger language plpgsql as $$
+        begin raise exception 'write refused'; end $$`),
+    );
+    await db.execute(
+      sql.raw(`create trigger refuse_write before insert or update on ${table}
+        for each row when (${condition}) execute function refuse_write()`),
+    );
+  }
+
+  const packs = () => [makePack("sf", [makeSource("bad"), makeSource("good")])];
+  const connector: Connector = async (source) =>
+    found(source.id === "bad" ? [entry("bad-1"), entry("bad-2")] : [entry("good-1")]);
+  const deps = { connectors: { rss: connector }, fetch, now: () => NOW };
+
+  it.each([
+    ["the statistics of the source", "source_stats", "new.source_id = 'sf/bad'"],
+    ["the status of the source", "sources", "new.id = 'sf/bad' and new.last_status = 'ok'"],
+  ] as const)("a failed write of %s rolls back its items and leaves the other sources alone", async (_, table, when) => {
+    await syncPacks(db, packs(), NOW);
+    await refuseWrite(table, when);
+
+    const report = await runCollect(db, packs(), deps);
+
+    expect(report.sources.map((s) => [s.id, s.status, s.inserted])).toEqual([
+      ["sf/bad", "error", 0],
+      ["sf/good", "ok", 1],
+    ]);
+    expect(report.sources[0].error).toBe("write refused");
+    expect((await db.select().from(items)).map((row) => row.sourceId)).toEqual(["sf/good"]);
+    expect((await db.select().from(sourceStats)).map((row) => row.sourceId)).toEqual(["sf/good"]);
+    expect(await sourceRow("sf/bad")).toMatchObject({ lastStatus: "error", lastError: "write refused", lastSuccessAt: null });
+    expect(await sourceRow("sf/good")).toMatchObject({ lastStatus: "ok", lastSuccessAt: NOW });
+    expect(await db.select().from(collectRuns)).toMatchObject([{ sourcesOk: 1, sourcesFailed: 1, itemsNew: 1 }]);
+
+    // Nothing of the failed run was kept, so the next run stores the items as new ones.
+    await db.execute(sql`drop trigger refuse_write on ${sql.raw(table)}`);
+    const next = await runCollect(db, packs(), deps);
+    expect(next.sources[0]).toMatchObject({ status: "ok", inserted: 2, known: 0 });
+    expect(await db.select().from(items)).toHaveLength(3);
+  });
+});
+
 describe("buildRows", () => {
   it("counts the entries whose address is not a usable http(s) address", () => {
     const pack = makePack("sf", [makeSource("a")]);
@@ -581,7 +773,7 @@ describe("buildRows", () => {
       context,
     );
     expect(built.rows).toHaveLength(1);
-    expect(built).toMatchObject({ dropped: 3, tooOld: 0, duplicates: 0 });
+    expect(built).toMatchObject({ dropped: 3, tooOld: 0, known: 0 });
   });
 
   it("sorts the rows by url_hash so concurrent inserts take their locks in the same order", () => {
@@ -611,6 +803,7 @@ describe("exitCodeFor", () => {
       inserted: 0,
       filtered: 0,
       duplicates: 0,
+      known: 0,
       tooOld: 0,
       dropped: 0,
     })),

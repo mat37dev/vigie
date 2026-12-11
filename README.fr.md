@@ -62,7 +62,7 @@ npm run db:migrate
 npm run collect
 ```
 
-Elle affiche une ligne par source (entrées lues, nouveautés, entrées écartées car inutilisables, erreurs) et ne sort en erreur que si l'exécution elle-même a échoué ou si toutes les sources ont échoué ; une source en panne est signalée sans arrêter les autres. Deux lancements de suite n'insèrent rien la seconde fois. Les entrées publiées plus de 14 jours avant le dernier passage réussi sur leur source (avant maintenant, au premier passage) sont ignorées.
+Elle affiche une ligne par source (entrées lues, nouveautés, liens qu'une autre source du pack avait déjà apportés (doublons), entrées déjà connues, entrées écartées car inutilisables, erreurs) et ne sort en erreur que si l'exécution elle-même a échoué ou si toutes les sources ont échoué ; une source en panne est signalée sans arrêter les autres. Deux lancements de suite n'insèrent rien la seconde fois. Les entrées publiées plus de 14 jours avant le dernier passage réussi sur leur source (avant maintenant, au premier passage) sont ignorées.
 
 Deux commandes voisines se passent de base : `npm run packs:validate` vérifie les fichiers des packs, et `npm run packs:check -- <pack>` interroge en direct chaque source d'un pack et montre ce qu'un premier passage de collecte enregistrerait.
 

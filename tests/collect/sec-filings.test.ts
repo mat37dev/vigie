@@ -298,7 +298,7 @@ describe("collecting a sec-filings source", () => {
       const first = await runCollect(db, [pack], deps);
       // Four filings are older than 14 days; of the others, the S-8 matches no term.
       expect(first.sources).toEqual([
-        { id: "crm/salesforce-filings", status: "ok", fetched: 7, inserted: 2, filtered: 1, duplicates: 0, tooOld: 4, dropped: 0 },
+        { id: "crm/salesforce-filings", status: "ok", fetched: 7, inserted: 2, filtered: 1, duplicates: 0, known: 0, tooOld: 4, dropped: 0 },
       ]);
       const stored = await db
         .select({ url: items.url, title: items.title, state: items.state, publishedAt: items.publishedAt })
@@ -328,7 +328,7 @@ describe("collecting a sec-filings source", () => {
       expect(row).toMatchObject({ type: "sec-filings", url: "https://data.sec.gov/submissions/CIK0001108524.json" });
 
       const second = await runCollect(db, [pack], deps);
-      expect(second.sources[0]).toMatchObject({ status: "ok", inserted: 0, filtered: 0, duplicates: 3 });
+      expect(second.sources[0]).toMatchObject({ status: "ok", inserted: 0, filtered: 0, duplicates: 0, known: 3 });
 
       vi.stubEnv("SEC_CONTACT", "");
       const failed = await runCollect(db, [pack], deps);

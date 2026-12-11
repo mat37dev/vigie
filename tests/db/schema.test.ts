@@ -103,12 +103,13 @@ describe("database schema", () => {
     expect(rows).toHaveLength(2);
   });
 
-  it("default values: a new item has axes [] and no decision", async () => {
+  it("default values: a new item has axes [], no other source and no decision", async () => {
     await addPack(db, "salesforce");
     await db.insert(items).values(item("salesforce", "hash-1"));
 
     const [row] = await db.select().from(items);
     expect(row.axes).toEqual([]);
+    expect(row.alsoSeenIn).toEqual([]);
     expect(row.decidedBy).toBeNull();
     expect(row.decidedAt).toBeNull();
     expect(row.publishedAt).toBeNull();

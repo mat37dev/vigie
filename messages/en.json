@@ -479,7 +479,7 @@
     "noSources": "This topic has no source yet.",
     "definitions": "How the columns are counted",
     "defWindow": "The window is the last {days} days, today included, from midnight UTC.",
-    "defCollected": "Collected: the entries the collector took from the source at each run (new items, those the terms set aside, and those already known, which count again at each run where the feed still lists them). A link added by hand counts as collected on the day it is added.",
+    "defCollected": "Collected: the entries the collector took from the source: new items, those the terms set aside, and duplicates, which are links another source of the pack had already brought (counted once per link). A link the source gives again at a later run is not counted again. A link added by hand counts as collected on the day it is added.",
     "defFiltered": "Set aside: the entries the pack's terms set aside at collection.",
     "defDecisions": "Discarded and Kept: the items a member discarded or kept during the window, by the date of the decision. An item put back in the inbox no longer counts.",
     "defRate": "Retention rate: kept divided by kept and discarded; “—” when nothing was decided.",

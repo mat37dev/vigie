@@ -84,6 +84,11 @@ export const items = pgTable(
     collectedAt: timestamptz("collected_at").notNull().defaultNow(),
     state: text("state", { enum: ITEM_STATES }).notNull().default("new"),
     axes: text("axes").array().notNull().default(sql`'{}'::text[]`),
+    /**
+     * The ids of the other sources that returned the same link after the item was stored, each once. It is what
+     * tells a duplicate (a link the pack already had from another source) from an entry already known.
+     */
+    alsoSeenIn: text("also_seen_in").array().notNull().default(sql`'{}'::text[]`),
     decidedBy: text("decided_by"),
     decidedAt: timestamptz("decided_at"),
     /** Name of the source typed by the member who added the item by hand, shown instead of the source's. */
