@@ -24,3 +24,47 @@ jobs:
       - run: npm test
       - run: npm run packs:validate
       - run: npm run build
+
+  # The whole path on a real Postgres and in a real browser: migrations, the account script, a collection from
+  # a local feed, sign-in, the inbox, sign-out. Not a required check: `checks` stays the gate.
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          # A throwaway database that lives for the job: these are test values, not secrets.
+          POSTGRES_PASSWORD: vigie-e2e
+          POSTGRES_DB: vigie_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:vigie-e2e@127.0.0.1:5432/vigie_e2e
+      # A test value, used only by this job.
+      BETTER_AUTH_SECRET: e2e-only-secret-with-at-least-32-characters
+      BETTER_AUTH_URL: http://127.0.0.1:3100
+      PACKS_DIR: e2e/fixtures/packs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
+      - name: Keep the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7

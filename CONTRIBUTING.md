@@ -27,6 +27,20 @@ npm run build
 
 CI runs the same commands. Run them before opening a pull request.
 
+CI also runs an end-to-end smoke test (`npm run test:e2e`, in `e2e/`) on a real Postgres and in a real browser: migrations, the account script, a collection from a local feed, sign-in, the inbox, sign-out. To run it yourself you need an empty Postgres and a build; it never reaches the network:
+
+```
+docker run -d --name vigie-e2e-pg -e POSTGRES_PASSWORD=vigie-e2e -e POSTGRES_DB=vigie_e2e -p 127.0.0.1:54329:5432 postgres:18
+export DATABASE_URL=postgres://postgres:vigie-e2e@127.0.0.1:54329/vigie_e2e
+export BETTER_AUTH_SECRET=e2e-only-secret-with-at-least-32-characters
+export BETTER_AUTH_URL=http://127.0.0.1:3100
+export PACKS_DIR=e2e/fixtures/packs
+npx playwright install chromium
+npm run build
+npm run test:e2e
+docker rm -f vigie-e2e-pg
+```
+
 When the database schema changes, generate the migration with `npm run db:generate -- --name <short-name>` and commit the files it creates in `drizzle/`. Migrations are additive: never edit one that has been merged.
 
 ## What the project keeps
