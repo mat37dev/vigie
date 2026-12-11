@@ -29,6 +29,7 @@ const TEXTS: ReadjustmentCsvTexts = {
   source: "Source",
   collected: "Collected",
   filtered: "Set aside",
+  shared: "Shared",
   discarded: "Discarded",
   retained: "Kept",
   rate: "Retention rate",
@@ -73,6 +74,7 @@ function row(overrides: Partial<ReadjustmentRow> & { id: string }): Readjustment
     removedAt: null,
     collected: 0,
     filtered: 0,
+    shared: 0,
     discarded: 0,
     retained: 0,
     rate: null,
@@ -149,6 +151,26 @@ describe("listReadjustment", () => {
       rate: null,
       lowYield: false,
     });
+  });
+
+  it("counts per source the links of the window another source of the pack also brought", async () => {
+    // Blog brought it first, Forum gave it again: both count it once.
+    await addItem(db, PACK, { sourceKey: "blog", collectedAt: new Date("2026-12-01T00:00:00Z"), alsoSeenIn: [`${PACK}/forum`] });
+    // Forum's own link, also seen by Blog and by the removed feed.
+    await addItem(db, PACK, {
+      sourceKey: "forum",
+      collectedAt: new Date("2026-12-02T00:00:00Z"),
+      alsoSeenIn: [`${PACK}/blog`, `${PACK}/old`],
+    });
+    // A link only Blog brought, one before the window, and one of another pack: not counted.
+    await addItem(db, PACK, { sourceKey: "blog", collectedAt: new Date("2026-12-03T00:00:00Z") });
+    await addItem(db, PACK, { sourceKey: "blog", collectedAt: new Date("2026-11-01T00:00:00Z"), alsoSeenIn: [`${PACK}/forum`] });
+    await addItem(db, "other", { sourceKey: "blog", collectedAt: new Date("2026-12-01T00:00:00Z"), alsoSeenIn: [`${PACK}/blog`] });
+
+    const rows = await listReadjustment(db, PACK, { days: 30, now: NOW });
+
+    const shared = Object.fromEntries(rows.map((candidate) => [candidate.id, candidate.shared]));
+    expect(shared).toEqual({ [`${PACK}/blog`]: 2, [`${PACK}/forum`]: 2, [`${PACK}/old`]: 1, [`${PACK}/manual`]: 0 });
   });
 
   it("flags a source with enough entries and a low rate", async () => {
@@ -253,7 +275,7 @@ describe("CSV", () => {
   it("writes the shown table: names, counts, rate, flags", () => {
     const csv = readjustmentCsv(
       [
-        row({ id: "x/a", name: "=evil, \"feed\"", collected: 20, filtered: 3, discarded: 9, retained: 0, rate: 0, lowYield: true }),
+        row({ id: "x/a", name: "=evil, \"feed\"", collected: 20, filtered: 3, shared: 5, discarded: 9, retained: 0, rate: 0, lowYield: true }),
         row({ id: "x/m", name: "manual", manual: true, collected: 2, retained: 1, rate: 1 }),
         row({ id: "x/o", name: "Old", removedAt: new Date("2026-10-01T10:00:00Z") }),
       ],
@@ -261,10 +283,10 @@ describe("CSV", () => {
       "en",
     );
     expect(csv.split("\r\n")).toEqual([
-      "﻿Source,Collected,Set aside,Discarded,Kept,Retention rate,Low yield,Removed",
-      "\"'=evil, \"\"feed\"\"\",20,3,9,0,0%,Yes,",
-      "Added by hand,2,0,0,1,100%,,",
-      "Old,0,0,0,0,—,,2026-10-01",
+      "﻿Source,Collected,Set aside,Shared,Discarded,Kept,Retention rate,Low yield,Removed",
+      "\"'=evil, \"\"feed\"\"\",20,3,5,9,0,0%,Yes,",
+      "Added by hand,2,0,0,0,1,100%,,",
+      "Old,0,0,0,0,0,—,,2026-10-01",
       "",
     ]);
   });
@@ -322,6 +344,6 @@ describe("readjustmentCsvResponse", () => {
     const lines = new TextDecoder().decode(bytes).split("\r\n");
     // Sorted by name as asked: Added by hand, Blog, Forum, Old feed.
     expect(lines.slice(1, 5).map((line) => line.split(",")[0])).toEqual(["Added by hand", "Blog", "Forum", "Old feed"]);
-    expect(lines[2]).toBe("Blog,12,0,4,0,0%,Yes,");
+    expect(lines[2]).toBe("Blog,12,0,0,4,0,0%,Yes,");
   });
 });

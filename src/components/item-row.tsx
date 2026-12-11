@@ -10,6 +10,8 @@ export type ItemRowProps = {
   excerpt: string;
   /** Display names of the axes the item matched. */
   axes: string[];
+  /** "Also seen in: …", when other sources of the pack brought the same link. */
+  alsoSeenIn?: string;
   /** Whether the member looking at the inbox has read the item. */
   read: boolean;
   /** Announced to screen readers before the title of an unread item, punctuation included, such as "Unread:". */
@@ -40,6 +42,7 @@ export function ItemRow({
   dateLabel,
   excerpt,
   axes,
+  alsoSeenIn,
   read,
   unreadLabel,
   onOpen,
@@ -88,6 +91,7 @@ export function ItemRow({
         <p className="mt-0 mb-2 flex flex-wrap gap-x-3.5 text-sm text-muted">
           <span className="font-bold text-ink">{sourceName}</span>
           <span>{dateLabel}</span>
+          {alsoSeenIn ? <span data-also-seen-in>{alsoSeenIn}</span> : null}
         </p>
         {excerpt ? (
           <p data-excerpt className="mt-0 mb-2.5 line-clamp-3 max-w-measure text-[0.9375rem] leading-normal wrap-anywhere">

@@ -79,6 +79,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
     { key: "source", name: t("source"), numeric: false },
     { key: "collected", name: t("collected"), numeric: true },
     { key: "filtered", name: t("filtered"), numeric: true },
+    { key: "shared", name: t("shared"), numeric: true },
     { key: "discarded", name: t("discarded"), numeric: true },
     { key: "retained", name: t("retained"), numeric: true },
     { key: "rate", name: t("rate"), numeric: true },
@@ -174,6 +175,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
                   </th>
                   <td className={numCell}>{row.collected}</td>
                   <td className={numCell}>{row.filtered}</td>
+                  <td className={numCell}>{row.shared}</td>
                   <td className={numCell}>{row.discarded}</td>
                   <td className={numCell}>{row.retained}</td>
                   <td className={`${numCell} ${row.lowYield ? "font-bold text-error" : ""}`}>{formatRate(row.rate, locale)}</td>
@@ -190,6 +192,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
           <li>{t("defWindow", { days })}</li>
           <li>{t("defCollected")}</li>
           <li>{t("defFiltered")}</li>
+          <li>{t("defShared")}</li>
           <li>{t("defDecisions")}</li>
           <li>{t("defRate")}</li>
           <li>{t("defLowYield", { min: LOW_YIELD_MIN_COLLECTED, rate: formatRate(LOW_YIELD_MAX_RATE, locale) })}</li>

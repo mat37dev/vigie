@@ -18,6 +18,8 @@ export type InboxItem = {
   axes: string[];
   /** Whether the reader of the inbox has read the item; always false when there is no reader. */
   read: boolean;
+  /** The names of the other sources of the pack that brought the same link, in name order. */
+  alsoSeenIn: string[];
 };
 
 export type SourceHealth = {
@@ -41,6 +43,16 @@ export type PackSummary = { id: string; config: PackConfig };
  */
 export function sourceName(): SQL<string> {
   return sql<string>`coalesce(${items.sourceLabel}, ${sources.name})`;
+}
+
+/** The names of the other sources that brought the item's link, in name order; an empty list when none did. */
+export function alsoSeenInNames(): SQL<string[]> {
+  return sql<string[]>`array(select other.name from ${sources} as other where other.id = any(${items.alsoSeenIn}) order by other.name, other.id)`;
+}
+
+/** The items another source of the pack also brought. */
+export function relayedOnly(): SQL {
+  return sql`cardinality(${items.alsoSeenIn}) > 0`;
 }
 
 /** The packs of the pack files, in a stable order. An archived pack has left the private area. */
@@ -78,7 +90,15 @@ function normalizePage(page: number): number {
  */
 export async function listInbox(
   db: Db,
-  opts: { packId: string; ownerHandle?: string; page: number; readerId?: string; unreadOnly?: boolean; search?: string },
+  opts: {
+    packId: string;
+    ownerHandle?: string;
+    page: number;
+    readerId?: string;
+    unreadOnly?: boolean;
+    relayedOnly?: boolean;
+    search?: string;
+  },
 ): Promise<{ items: InboxItem[]; total: number; unread: number; shown: number }> {
   const page = normalizePage(opts.page);
   const toTriage = and(
@@ -97,7 +117,9 @@ export async function listInbox(
         );
   const unread = and(toTriage, not(readByReader));
   const searched = matchesSearch(opts.search, [items.title, items.excerpt]);
-  const shown = and(opts.unreadOnly ? unread : toTriage, searched);
+  const relayed = opts.relayedOnly ? relayedOnly() : undefined;
+  const narrowed = searched === undefined && relayed === undefined ? undefined : and(searched, relayed);
+  const shown = and(opts.unreadOnly ? unread : toTriage, narrowed);
 
   const count = (where: SQL | undefined) =>
     db
@@ -120,6 +142,7 @@ export async function listInbox(
         sourceName: sourceName(),
         axes: items.axes,
         read: sql<boolean>`${readByReader}`,
+        alsoSeenIn: alsoSeenInNames(),
       })
       .from(items)
       .innerJoin(sources, eq(items.sourceId, sources.id))
@@ -129,8 +152,8 @@ export async function listInbox(
       .offset((page - 1) * INBOX_PAGE_SIZE),
     count(toTriage),
     count(unread),
-    // Without a search the view is one of the two counts above: no need to count it again.
-    searched === undefined ? undefined : count(shown),
+    // Without a search or the relayed filter the view is one of the two counts above: no need to count it again.
+    narrowed === undefined ? undefined : count(shown),
   ]);
 
   return {

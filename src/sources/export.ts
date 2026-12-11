@@ -11,6 +11,7 @@ export type ReadjustmentCsvTexts = {
   source: string;
   collected: string;
   filtered: string;
+  shared: string;
   discarded: string;
   retained: string;
   rate: string;
@@ -37,6 +38,7 @@ export function readjustmentCsv(rows: readonly ReadjustmentRow[], texts: Readjus
     texts.source,
     texts.collected,
     texts.filtered,
+    texts.shared,
     texts.discarded,
     texts.retained,
     texts.rate,
@@ -49,6 +51,7 @@ export function readjustmentCsv(rows: readonly ReadjustmentRow[], texts: Readjus
       row.manual ? texts.manual : row.name,
       row.collected,
       row.filtered,
+      row.shared,
       row.discarded,
       row.retained,
       formatRate(row.rate, locale),

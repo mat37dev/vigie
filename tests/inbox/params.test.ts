@@ -64,6 +64,10 @@ describe("inboxPath", () => {
     );
     expect(inboxPath("fr", { pack: "design-web", unread: true })).toBe("/fr/app/inbox?pack=design-web&unread=1");
     expect(inboxPath("fr", { unread: false })).toBe("/fr/app/inbox");
+    expect(inboxPath("fr", { pack: "salesforce", unread: true, relayed: true, q: "flow" })).toBe(
+      "/fr/app/inbox?pack=salesforce&unread=1&relayed=1&q=flow",
+    );
+    expect(inboxPath("fr", { relayed: false })).toBe("/fr/app/inbox");
   });
 });
 

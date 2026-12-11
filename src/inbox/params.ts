@@ -36,6 +36,11 @@ export function parseUnread(value: unknown): boolean {
   return value === "1";
 }
 
+/** The "relayed" filter, the items another source of the pack also brought: on only for the exact value `1`. */
+export function parseRelayed(value: unknown): boolean {
+  return value === "1";
+}
+
 /** The locale of a submitted form, or the default one when it is not a known locale. */
 export function parseLocale(value: unknown): string {
   return typeof value === "string" && hasLocale(routing.locales, value) ? value : routing.defaultLocale;
@@ -55,7 +60,7 @@ export function pickPack<T extends { id: string }>(
   );
 }
 
-export type InboxView = { pack?: string; page?: number; mine?: boolean; unread?: boolean; q?: string };
+export type InboxView = { pack?: string; page?: number; mine?: boolean; unread?: boolean; relayed?: boolean; q?: string };
 
 /** Path of the inbox for a locale and a view; the query string only carries what differs from the default. */
 export function inboxPath(locale: string, view: InboxView = {}): string {
@@ -71,6 +76,9 @@ export function inboxPath(locale: string, view: InboxView = {}): string {
   }
   if (view.unread) {
     query.set("unread", "1");
+  }
+  if (view.relayed) {
+    query.set("relayed", "1");
   }
   if (view.q) {
     query.set("q", view.q);

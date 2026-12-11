@@ -34,6 +34,18 @@ describe("getSheetItem", () => {
     }
   });
 
+  it("names the other sources that brought the same link", async () => {
+    await addPack(db, "other", [
+      { key: "blog", name: "Blog" },
+      { key: "news", name: "News" },
+    ]);
+    const relayed = await addItem(db, "other", { sourceKey: "blog", alsoSeenIn: ["other/news"] });
+    const alone = await addItem(db, "other", { sourceKey: "blog" });
+
+    expect((await getSheetItem(db, relayed))?.alsoSeenIn).toEqual(["News"]);
+    expect((await getSheetItem(db, alone))?.alsoSeenIn).toEqual([]);
+  });
+
   it("is null for an unknown item", async () => {
     expect(await getSheetItem(db, 999_999)).toBeNull();
   });
