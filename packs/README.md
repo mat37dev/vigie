@@ -222,7 +222,7 @@ Of an item the collector keeps the title, the link, the date, the source and thi
 | Time allowed for one feed | 15 seconds, for the request and the download together |
 | Size of a feed | 5 MiB; a larger one is an error (`body larger than 5 MB`). A SEC submissions index may weigh 20 MiB, as those of large companies exceed 4 MiB. |
 | Age | An entry is ignored when it was published more than 14 days before the previous successful run of its source, or before now on the source's first run. Exactly 14 days is kept. Entries with no date are never too old. Ignored entries are not stored. |
-| Duplicates | An entry whose canonical URL is already stored in the pack is a duplicate and is not stored again, whichever source it comes from (see below). |
+| Duplicates | An entry whose canonical URL is already stored in the pack is not stored again, whichever source it comes from (see below). It is a *duplicate* when another source of the pack stored it first, and is counted once for each source that gives it afterwards. It is *known* when the same source gave it before, when another source gives it again at a later run, or when it repeats inside the batch. |
 | Filtered items | Deleted 90 days after they were collected. The daily counts of each source stay. |
 | Schedule | The scheduled workflow runs three times a day (05:17, 11:17 and 17:17 UTC), so a new source or term takes effect at the next run. |
 
@@ -235,6 +235,10 @@ A source that fails (HTTP error, timeout, not a feed, missing setting, ...) is r
 ### An item seen again
 
 The first source to store an address keeps it. The one exception is a `filtered` item: when a later fetch returns the same address as passing, from another source of the pack with `filter: all` or from the same source after the pack terms changed, the item is promoted to `new` and takes the axes, source, title, excerpt, language and dates of the passing copy. Items that are `new`, `discarded` or `retained` are never changed by the collector.
+
+When a source returns an address that another source of the pack stored, the item keeps its content and the source is added to the item's `also_seen_in` list, once. That entry is a *duplicate* in the run report and in the daily statistics of the source (`duplicate_count`). Every other entry that matches a stored address is *known*: it appears in the `known` column of the run report and is not stored in the statistics.
+
+The run report adds up for each source: `fetched` = `new` + `filtered` + `duplicates` + `known` + `too old` + the entries `dropped` for an unusable link (`dropped` also counts what the connector left out, which is not in `fetched`). The counters are events of a source, not distinct items: an address that one source stored as filtered and another then promoted counts as filtered for the first and as new for the second.
 
 ## Owners
 

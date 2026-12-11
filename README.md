@@ -62,7 +62,7 @@ npm run db:migrate
 npm run collect
 ```
 
-It prints one line per source (entries read, new items, entries dropped because they cannot be used, errors) and exits with an error only when the run itself failed or every source failed; a source that is down is reported and does not stop the others. Running it twice in a row inserts nothing the second time. Entries published more than 14 days before the previous successful run of their source (before now, on a first run) are ignored.
+It prints one line per source (entries read, new items, links another source of the pack had already given (duplicates), entries already known, entries dropped because they cannot be used, errors) and exits with an error only when the run itself failed or every source failed; a source that is down is reported and does not stop the others. Running it twice in a row inserts nothing the second time. Entries published more than 14 days before the previous successful run of their source (before now, on a first run) are ignored.
 
 Two related commands need no database: `npm run packs:validate` checks the pack files, and `npm run packs:check -- <pack>` queries every source of a pack live and shows what a first collection would store.
 

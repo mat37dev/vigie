@@ -476,7 +476,7 @@
     "noSources": "Cette thématique n'a pas encore de source.",
     "definitions": "Comment les colonnes sont comptées",
     "defWindow": "La période couvre les {days} derniers jours, aujourd'hui compris, à partir de minuit UTC.",
-    "defCollected": "Collectées : les entrées que la collecte a prises dans la source à chaque passage (les nouvelles infos, celles que les termes ont mises de côté, et celles déjà connues, qui comptent à nouveau à chaque passage où le flux les liste encore). Un lien ajouté à la main compte comme collecté le jour de son ajout.",
+    "defCollected": "Collectées : les entrées que la collecte a prises dans la source : les nouvelles infos, celles que les termes ont mises de côté, et les doublons : liens qu'une autre source du pack avait déjà apportés, comptés une seule fois par lien. Un lien que la source redonne à un passage suivant n'est pas recompté. Un lien ajouté à la main compte comme collecté le jour de son ajout.",
     "defFiltered": "Mises de côté : les entrées que les termes du pack ont mises de côté à la collecte.",
     "defDecisions": "Écartées et Gardées : les infos qu'un membre a écartées ou gardées pendant la période, à la date de la décision. Une info remise dans la boîte à trier ne compte plus.",
     "defRate": "Taux de rétention : les gardées divisées par les gardées et les écartées ; « — » quand rien n'a été décidé.",

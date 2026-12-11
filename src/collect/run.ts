@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import {
   collectRuns,
@@ -20,14 +20,29 @@ export const SOURCE_CONCURRENCY = 4;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 const ERROR_MAX = 300;
 
+/**
+ * What one source gave in one run. For a source that did not fail and whose connector dropped nothing,
+ * `fetched = inserted + filtered + duplicates + known + tooOld + dropped`: each entry is counted once.
+ *
+ * The counters are events of a source, not distinct items: a link that one source stored as filtered and
+ * another source of the pack later promoted counts as filtered for the first and as new for the second.
+ */
 export type SourceReport = {
   id: string;
   status: "ok" | "error";
   error?: string;
   fetched: number;
+  /** Entries stored as new items, among them the filtered items this source promoted. */
   inserted: number;
+  /** Entries stored as filtered. */
   filtered: number;
+  /**
+   * Links the pack already had from another source, which this source gave for the first time. Counted once
+   * per item and per source, not at every run.
+   */
   duplicates: number;
+  /** Entries already known: the same source gave the link before, another source gave it again at a later run, or it is repeated in the batch. */
+  known: number;
   tooOld: number;
   /** Entries lost because they cannot be used: left out by the connector, or with a link that is no http(s) address. */
   dropped: number;
@@ -82,12 +97,13 @@ export async function mapWithLimit<T, R>(list: T[], limit: number, task: (item: 
   return results;
 }
 
-type BuiltRows = { rows: NewItem[]; tooOld: number; duplicates: number; dropped: number };
+type BuiltRows = { rows: NewItem[]; tooOld: number; known: number; dropped: number };
 
 /**
  * Turn raw entries into item rows: canonical URL, age limit, de-duplication inside the batch, filter state.
  * An entry is too old when it was published more than `MAX_AGE_DAYS` before `since`. An entry whose link is not
- * an http(s) address is dropped. The rows are sorted by `url_hash`.
+ * an http(s) address is dropped. A link repeated inside the batch gives one row and counts the others as known.
+ * The rows are sorted by `url_hash`.
  */
 export function buildRows(
   entries: RawEntry[],
@@ -96,7 +112,7 @@ export function buildRows(
   const { pack, config, sourceId, now, since } = context;
   const oldest = since.getTime() - MAX_AGE_DAYS * DAY_MS;
   let tooOld = 0;
-  let duplicates = 0;
+  let known = 0;
   let dropped = 0;
   const seen = new Set<string>();
   const rows: NewItem[] = [];
@@ -112,7 +128,7 @@ export function buildRows(
     }
     const hash = urlHash(url);
     if (seen.has(hash)) {
-      duplicates += 1;
+      known += 1;
       continue;
     }
     seen.add(hash);
@@ -133,36 +149,68 @@ export function buildRows(
   }
   // Same key order in every statement, so concurrent inserts that share URLs cannot deadlock on each other.
   rows.sort((a, b) => (a.urlHash < b.urlHash ? -1 : a.urlHash > b.urlHash ? 1 : 0));
-  return { rows, tooOld, duplicates, dropped };
+  return { rows, tooOld, known, dropped };
 }
 
+/** What happened to one row given to `storeItems`. A row that left no trace is not listed: its entry is known. */
+export type StoredItem = {
+  id: number;
+  state: NewItem["state"];
+  /**
+   * `inserted`: a new item. `promoted`: an item stored as filtered, now new and attached to this source.
+   * `sighted`: an item of another source, which now lists this source in `also_seen_in`: a duplicate.
+   */
+  outcome: "inserted" | "promoted" | "sighted";
+};
+
 /**
- * Insert item rows of one pack. An item first stored as filtered becomes new when it is later given as
- * passing (by another source of the pack, by the same one once the pack terms changed, or by a member who
- * adds it by hand). Any other existing row is left alone, and rows that are not written are not returned:
- * they are duplicates.
+ * Insert item rows of one pack, in one statement. An item first stored as filtered becomes new when it is later
+ * given as passing (by another source of the pack, by the same one once the pack terms changed, or by a member
+ * who adds it by hand). A link that another source stored is not changed, except that this source is added to
+ * the item's `also_seen_in`, once: that is what tells a duplicate from an entry already known. Any other
+ * existing row is left alone and not returned. A promotion by another source records the sighting too.
  */
-export async function storeItems(db: Db, rows: NewItem[]): Promise<{ id: number; state: NewItem["state"] }[]> {
-  return db
+export async function storeItems(db: Db, rows: NewItem[]): Promise<StoredItem[]> {
+  const promotes = sql`(${items.state} = 'filtered' and excluded.state = 'new')`;
+  const sighted = sql`(${items.sourceId} <> excluded.source_id and not excluded.source_id = any(${items.alsoSeenIn}))`;
+  // In DO UPDATE every expression reads the row as it was before the update.
+  const whenPromoted = (promoted: SQL, kept: SQL) => sql`case when ${promotes} then ${promoted} else ${kept} end`;
+  const stored = await db
     .insert(items)
     .values(rows)
     .onConflictDoUpdate({
       target: [items.packId, items.urlHash],
       set: {
-        state: sql`excluded.state`,
-        axes: sql`excluded.axes`,
-        sourceId: sql`excluded.source_id`,
-        title: sql`excluded.title`,
-        excerpt: sql`excluded.excerpt`,
-        lang: sql`excluded.lang`,
-        publishedAt: sql`excluded.published_at`,
-        collectedAt: sql`excluded.collected_at`,
-        sourceLabel: sql`excluded.source_label`,
-        addedBy: sql`excluded.added_by`,
+        state: whenPromoted(sql`excluded.state`, sql`${items.state}`),
+        axes: whenPromoted(sql`excluded.axes`, sql`${items.axes}`),
+        sourceId: whenPromoted(sql`excluded.source_id`, sql`${items.sourceId}`),
+        title: whenPromoted(sql`excluded.title`, sql`${items.title}`),
+        excerpt: whenPromoted(sql`excluded.excerpt`, sql`${items.excerpt}`),
+        lang: whenPromoted(sql`excluded.lang`, sql`${items.lang}`),
+        publishedAt: whenPromoted(sql`excluded.published_at`, sql`${items.publishedAt}`),
+        collectedAt: whenPromoted(sql`excluded.collected_at`, sql`${items.collectedAt}`),
+        sourceLabel: whenPromoted(sql`excluded.source_label`, sql`${items.sourceLabel}`),
+        addedBy: whenPromoted(sql`excluded.added_by`, sql`${items.addedBy}`),
+        alsoSeenIn: sql`case when ${sighted} then array_append(${items.alsoSeenIn}, excluded.source_id) else ${items.alsoSeenIn} end`,
       },
-      setWhere: sql`${items.state} = 'filtered' and excluded.state = 'new'`,
+      setWhere: sql`${promotes} or ${sighted}`,
     })
-    .returning({ id: items.id, state: items.state });
+    .returning({
+      id: items.id,
+      urlHash: items.urlHash,
+      state: items.state,
+      sourceId: items.sourceId,
+      // xmax is 0 on a row that was just inserted, and is the updating transaction on one that was updated.
+      inserted: sql<boolean>`(xmax = 0)`,
+    });
+
+  const given = new Map(rows.map((row) => [row.urlHash, row.sourceId]));
+  return stored.map(({ id, urlHash, state, sourceId, inserted }) => ({
+    id,
+    state,
+    // An updated row that now belongs to the source of the entry was promoted; otherwise it was only sighted.
+    outcome: inserted ? "inserted" : sourceId === given.get(urlHash) ? "promoted" : "sighted",
+  }));
 }
 
 /** Add counts to a source's statistics for the day of `now` (UTC). */
@@ -199,25 +247,27 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
   const built = buildRows(entries, { pack, config, sourceId: row.id, now, since });
   const { rows, tooOld } = built;
   const dropped = droppedByConnector + built.dropped;
-  let duplicates = built.duplicates;
 
-  let inserted = 0;
-  let filtered = 0;
-  if (rows.length > 0) {
-    const stored = await storeItems(db, rows);
-    inserted = stored.filter((item) => item.state === "new").length;
-    filtered = stored.length - inserted;
-    duplicates += rows.length - stored.length;
-  }
+  // The items, the counters and the status of the source are stored together: a failure keeps none of them.
+  const counts = await db.transaction(async (tx) => {
+    let inserted = 0;
+    let filtered = 0;
+    let duplicates = 0;
+    const stored = rows.length > 0 ? await storeItems(tx, rows) : [];
+    for (const item of stored) {
+      if (item.outcome === "sighted") duplicates += 1;
+      else if (item.state === "new") inserted += 1;
+      else filtered += 1;
+    }
+    await addSourceStats(tx, row.id, now, { newCount: inserted, filteredCount: filtered, duplicateCount: duplicates });
+    await tx
+      .update(sourcesTable)
+      .set({ lastRunAt: now, lastSuccessAt: now, lastStatus: "ok", lastError: null })
+      .where(eq(sourcesTable.id, row.id));
+    return { inserted, filtered, duplicates, known: built.known + rows.length - stored.length };
+  });
 
-  await addSourceStats(db, row.id, now, { newCount: inserted, filteredCount: filtered, duplicateCount: duplicates });
-
-  await db
-    .update(sourcesTable)
-    .set({ lastRunAt: now, lastSuccessAt: now, lastStatus: "ok", lastError: null })
-    .where(eq(sourcesTable.id, row.id));
-
-  return { id: row.id, status: "ok", fetched: entries.length, inserted, filtered, duplicates, tooOld, dropped };
+  return { id: row.id, status: "ok", fetched: entries.length, ...counts, tooOld, dropped };
 }
 
 /** Collect one source. A failure, from the connector or the database, becomes an error report. */
@@ -243,6 +293,7 @@ async function collectSource(db: Db, job: Job, deps: CollectDeps): Promise<Sourc
       inserted: 0,
       filtered: 0,
       duplicates: 0,
+      known: 0,
       tooOld: 0,
       dropped: 0,
     };

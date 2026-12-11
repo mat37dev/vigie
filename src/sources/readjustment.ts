@@ -32,7 +32,10 @@ export type ReadjustmentRow = {
   manual: boolean;
   /** When the source left the pack files; null while it is in them. */
   removedAt: Date | null;
-  /** Entries the collector took from the source in the window: new, set aside and already known, at each run. */
+  /**
+   * Entries the collector took from the source in the window: new, set aside, and duplicates (links another
+   * source of the pack had already given, counted once per link). A link the source gives again is not counted.
+   */
   collected: number;
   /** Entries the pack's terms set aside in the window. */
   filtered: number;

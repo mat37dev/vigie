@@ -262,7 +262,7 @@ describe("collecting a stock-move source", () => {
       expect(first.sources[0]).toMatchObject({ status: "ok", fetched: 2, inserted: 1, duplicates: 0, tooOld: 1 });
 
       const second = await runCollect(db, [pack], { connectors, fetch: fetchRecorded, now: () => AFTER_CLOSE });
-      expect(second.sources[0]).toMatchObject({ status: "ok", fetched: 2, inserted: 1, duplicates: 1, tooOld: 0 });
+      expect(second.sources[0]).toMatchObject({ status: "ok", fetched: 2, inserted: 1, duplicates: 0, known: 1, tooOld: 0 });
 
       const stored = await db.select({ title: items.title, url: items.url }).from(items).orderBy(desc(items.publishedAt));
       expect(stored).toEqual([

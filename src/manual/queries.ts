@@ -80,7 +80,7 @@ export async function addManualItem(
     }
 
     const sourceId = await ensureManualSource(tx, input.pack, input.lang, now);
-    const stored = await storeItems(tx, [
+    const [written] = await storeItems(tx, [
       {
         packId: input.pack,
         sourceId,
@@ -97,7 +97,7 @@ export async function addManualItem(
         addedBy: userId,
       },
     ]);
-    if (stored.length === 0) {
+    if (written === undefined || written.outcome === "sighted") {
       // Stored by a collection that ran meanwhile, in a state that is not filtered.
       const current = await findItem(tx, input.pack, hash);
       if (!current) {
@@ -106,7 +106,7 @@ export async function addManualItem(
       return { status: "duplicate", itemId: current.id, state: current.state } as const;
     }
     await addSourceStats(tx, sourceId, now, { newCount: 1, filteredCount: 0, duplicateCount: 0 });
-    return { status: existing ? "promoted" : "added", itemId: stored[0].id } as const;
+    return { status: existing ? "promoted" : "added", itemId: written.id } as const;
   });
 }
 
