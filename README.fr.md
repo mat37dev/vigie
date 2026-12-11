@@ -39,7 +39,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Renseigner d'abord `.env` (voir les commentaires de `.env.example`). Next.js le lit, et les scripts en ligne de commande (`db:migrate`, `collect`, `packs:check`, `user:create`) aussi : ils chargent le `.env` du dossier courant quand il existe. Une variable déjà définie dans l'environnement l'emporte sur le fichier. En CI et chez un hébergeur il n'y a pas de `.env` et les variables viennent de l'environnement.
+Renseigner d'abord `.env` (voir les commentaires de `.env.example`). Next.js le lit, et les scripts en ligne de commande (`db:migrate`, `collect`, `packs:check`, `packs:refilter`, `user:create`) aussi : ils chargent le `.env` du dossier courant quand il existe. Une variable déjà définie dans l'environnement l'emporte sur le fichier. En CI et chez un hébergeur il n'y a pas de `.env` et les variables viennent de l'environnement.
 
 Le site est alors disponible sur http://localhost:3000, qui redirige vers `/fr`. La version anglaise est sur `/en`.
 
@@ -67,6 +67,8 @@ Elle affiche une ligne par source (entrées lues, nouveautés, liens qu'une autr
 Chaque passage fait aussi le ménage dans la base : les infos écartées par les termes sont supprimées au bout de 90 jours, de même que les sessions expirées et les compteurs de tentatives de connexion inactifs depuis un jour.
 
 Deux commandes voisines se passent de base : `npm run packs:validate` vérifie les fichiers des packs, et `npm run packs:check -- <pack>` interroge en direct chaque source d'un pack et montre ce qu'un premier passage de collecte enregistrerait.
+
+Après avoir changé les termes ou les axes d'un pack, `npm run packs:refilter -- <pack>` montre comment les infos déjà enregistrées changeraient (à blanc : rien n'est écrit) ; avec `--apply`, il écrit les changements. Elle a besoin de la base. Voir [packs/README.md](packs/README.md#changing-the-terms-or-the-axes).
 
 Outre les flux, une source peut lire les dépôts d'une société auprès de l'autorité boursière américaine, la SEC (`type: sec-filings`, voir [packs/README.md](packs/README.md#sec-filings)). La SEC demande aux clients automatisés de donner un contact : ces sources ont besoin de `SEC_CONTACT`, une adresse e-mail ou web où joindre les personnes qui font tourner la collecte ; sans elle, elles échouent avec `SEC_CONTACT is not set` et les autres sources sont collectées comme d'habitude.
 

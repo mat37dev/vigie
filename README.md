@@ -39,7 +39,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Fill in `.env` first (see the comments in `.env.example`). Next.js reads it, and so do the command-line scripts (`db:migrate`, `collect`, `packs:check`, `user:create`): they load `.env` from the current directory when it exists. A variable already set in the environment takes precedence over the file. In CI and on a host there is no `.env` and the variables come from the environment.
+Fill in `.env` first (see the comments in `.env.example`). Next.js reads it, and so do the command-line scripts (`db:migrate`, `collect`, `packs:check`, `packs:refilter`, `user:create`): they load `.env` from the current directory when it exists. A variable already set in the environment takes precedence over the file. In CI and on a host there is no `.env` and the variables come from the environment.
 
 The site is then available at http://localhost:3000, which redirects to `/fr`. The English version is at `/en`.
 
@@ -67,6 +67,8 @@ It prints one line per source (entries read, new items, links another source of 
 Each run also tidies the database: items the terms set aside are deleted after 90 days, and so are the sessions past their expiry and the sign-in counters left untouched for a day.
 
 Two related commands need no database: `npm run packs:validate` checks the pack files, and `npm run packs:check -- <pack>` queries every source of a pack live and shows what a first collection would store.
+
+After changing the terms or the axes of a pack, `npm run packs:refilter -- <pack>` shows how the items already stored would change (a dry run: it writes nothing); with `--apply` it writes the changes. It needs the database. See [packs/README.md](packs/README.md#changing-the-terms-or-the-axes).
 
 Besides feeds, a source can read the filings of a company with the US Securities and Exchange Commission (`type: sec-filings`, see [packs/README.md](packs/README.md#sec-filings)). The SEC asks automated clients to name a contact, so these sources need `SEC_CONTACT`, an e-mail address or a web address where the people who run the collection can be reached; without it they fail with `SEC_CONTACT is not set` and the other sources are collected as usual.
 
