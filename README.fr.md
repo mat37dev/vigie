@@ -62,6 +62,8 @@ npm run db:migrate
 npm run collect
 ```
 
+`db:migrate` peut tourner depuis plusieurs endroits en même temps (votre poste, la collecte planifiée, la construction chez l'hébergeur) : chaque lancement prend un verrou dans la base et un second attend la fin du premier. Ce verrou demande une connexion directe, pas une connexion qui passe par un répartiteur de connexions (pooler) en mode transaction. Une adresse Neon avec pooler (`…-pooler.…neon.tech`) est changée automatiquement en adresse directe ; chez un autre fournisseur dont `DATABASE_URL` passe par un pooler, définir `MIGRATION_DATABASE_URL` avec l'adresse directe. La commande indique la connexion utilisée.
+
 Elle affiche une ligne par source (entrées lues, nouveautés, liens qu'une autre source du pack avait déjà apportés (doublons), entrées déjà connues, entrées écartées car inutilisables, erreurs) et ne sort en erreur que si l'exécution elle-même a échoué ou si toutes les sources ont échoué ; une source en panne est signalée sans arrêter les autres. Deux lancements de suite n'insèrent rien la seconde fois. Les entrées publiées plus de 14 jours avant le dernier passage réussi sur leur source (avant maintenant, au premier passage) sont ignorées.
 
 Chaque passage fait aussi le ménage dans la base : les infos écartées par les termes sont supprimées au bout de 90 jours, de même que les sessions expirées et les compteurs de tentatives de connexion inactifs depuis un jour.
@@ -76,13 +78,15 @@ Une source peut aussi suivre la clôture quotidienne d'une action cotée aux Ét
 
 ### Collecte planifiée
 
-`.github/workflows/collect.yml` lance la collecte toutes les deux heures (à la minute 17, UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. Pour l'utiliser dans votre copie du dépôt, ajoutez l'adresse de connexion comme secret du dépôt :
+`.github/workflows/collect.yml` lance la collecte toutes les deux heures (à la minute 17, UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. La tâche tourne dans un environnement GitHub nommé `collect`, qui garde l'adresse de connexion. Pour l'utiliser dans votre copie du dépôt, créez cet environnement, ouvrez-le à la seule branche `main`, pour qu'un workflow lancé depuis une autre branche ne puisse jamais lire la base de production, et ajoutez-y le secret :
 
 ```
-gh secret set DATABASE_URL
+gh api -X PUT repos/<owner>/<repo>/environments/collect -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"
+gh api -X POST repos/<owner>/<repo>/environments/collect/deployment-branch-policies -f name=main -f type=branch
+gh secret set DATABASE_URL --env collect
 ```
 
-Si un pack a une source `sec-filings`, ajoutez le contact de la même façon (`gh secret set SEC_CONTACT`) : en secret, il reste hors des journaux publics des exécutions.
+(ou Settings → Environments → New environment, avec « Selected branches » réglé sur `main`). Si un pack a une source `sec-filings`, ajoutez le contact de la même façon (`gh secret set SEC_CONTACT --env collect`) : en secret, il reste hors des journaux publics des exécutions.
 
 GitHub traite les exécutions planifiées au mieux : il peut en retarder ou en sauter, d'où des exécutions plus nombreuses que nécessaire dans le workflow (une exécution qui ne trouve rien de nouveau coûte peu, car les liens déjà enregistrés sont ignorés), et il désactive les workflows planifiés après 60 jours sans activité dans le dépôt. La page des sources de l'espace privé indique quand la dernière collecte a eu lieu et prévient quand aucune n'a eu lieu depuis plus d'un jour.
 
@@ -167,7 +171,7 @@ Le site tourne chez tout hébergeur capable de faire fonctionner une application
 3. Donner leur propre base aux déploiements d'aperçu, pour qu'une pull request ne migre ni ne lise jamais les données de production.
 4. Créer les premiers utilisateurs avec `npm run user:create` (voir [Se connecter](#se-connecter)), `DATABASE_URL` pointant vers la base de production.
 
-Ne jamais enregistrer une adresse de connexion ou un secret dans le dépôt : ils vont dans les réglages de l'hébergeur et dans les secrets du dépôt. La collecte planifiée (voir [Lancer la collecte](#lancer-la-collecte)) écrit dans la même base de production.
+Ne jamais enregistrer une adresse de connexion ou un secret dans le dépôt : ils vont dans les réglages de l'hébergeur et dans les secrets de l'environnement `collect`. La collecte planifiée (voir [Lancer la collecte](#lancer-la-collecte)) écrit dans la même base de production.
 
 ### Réglages pour héberger soi-même
 

@@ -29,7 +29,7 @@ function requireEnv(...names: string[]): void {
 }
 
 /**
- * Prepares an empty database for the test: migrate, create the test user, collect the local feed. Playwright
+ * Prepares an empty database for the test: migrate (twice at once), create the test user, collect the local feed. Playwright
  * has already started the application (its `webServer`), which only reads the database when it serves a page.
  * Returns the teardown, which stops the feed and removes the temporary password file.
  */
@@ -47,7 +47,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     const passwordFile = path.join(dir, "password.txt");
     await writeFile(passwordFile, `${USER_PASSWORD}\n`, { mode: 0o600 });
 
-    await npmRun("db:migrate");
+    // Two runs at once on the empty database, as when a deployment and the scheduled collection start together:
+    // the lock makes the second wait for the first, which would otherwise fail on the tables being created.
+    await Promise.all([npmRun("db:migrate"), npmRun("db:migrate")]);
     await npmRun("user:create", {
       USER_EMAIL,
       USER_NAME,
