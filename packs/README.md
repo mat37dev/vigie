@@ -298,8 +298,11 @@ The collector copies the pack files into the database before every run, so the f
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |
 | Add, change or remove a key date | Shown on the calendar page and in the feed after the next run. Subscribed calendar apps update the event with the same `id` at their next refresh. |
 | Change `terms`, keywords or axes | Applies to the entries collected from then on. Stored items are not re-evaluated by the collector: a `new` item stays in the inbox with its axes, an axis that no longer exists is shown on old items under its id. A `filtered` item is promoted only if a feed returns it again and it now passes. To apply the change to the stored items too, run `npm run packs:refilter`, see below. |
-| Remove a pack folder | Collection for the pack stops. Nothing is deleted or marked removed: the pack, its sources and its items stay in the database and keep appearing in the inbox and on the sources page. Removing them takes a manual change in the database. |
-| Rename a pack `id` | This is a new pack. The old one stays as described above. |
+| Remove a pack folder | The pack is archived at the next run: no longer collected, its sources marked removed, gone from the private area (inbox, sources, retained items, digests, articles) and from the list of packs on the home page. Nothing is deleted: its public pages, items, digests and articles stay reachable by their address, with a note that the watch is archived. The run prints the archived packs. |
+| Put the folder back | The pack is restored with its history and its sources, as if it had never left. |
+| Rename a pack `id` | This is a new pack, which starts empty. The old one is archived as above and keeps its data. |
+
+A run that finds no pack at all archives nothing: an empty or wrong `PACKS_DIR` is a mistake, not a wish to retire every pack.
 
 ### Changing the terms or the axes
 

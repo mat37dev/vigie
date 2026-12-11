@@ -126,11 +126,54 @@ describe("syncPacks", () => {
     expect((await sourceRow("sf/a")).removedAt).not.toBeNull();
   });
 
-  it("leaves a pack alone when it is absent from the files", async () => {
+  it("archives a pack absent from the files, marks its sources removed and keeps its data", async () => {
     await syncPacks(db, [makePack("sf", [makeSource("a")]), makePack("other", [makeSource("x")])], T1);
-    await syncPacks(db, [makePack("sf", [makeSource("a")])], T2);
+    await db.insert(items).values({
+      packId: "other",
+      sourceId: "other/x",
+      url: "https://ex.com/1",
+      urlHash: "h1",
+      title: "Still there",
+      excerpt: "",
+      lang: "en",
+    });
 
+    const result = await syncPacks(db, [makePack("sf", [makeSource("a")])], T2);
+
+    expect(result).toEqual({ archived: ["other"], restored: [] });
+    const rows = await db.select().from(packs);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.id === "other")?.archivedAt).toEqual(T2);
+    expect(rows.find((row) => row.id === "sf")?.archivedAt).toBeNull();
+    expect((await sourceRow("other/x")).removedAt).toEqual(T2);
+    expect(await db.select().from(items)).toHaveLength(1);
+  });
+
+  it("does not move the date of a pack already archived", async () => {
+    await syncPacks(db, [makePack("sf", [makeSource("a")]), makePack("other", [makeSource("x")])], T1);
+    await syncPacks(db, [makePack("sf", [makeSource("a")])], T1);
+    const result = await syncPacks(db, [makePack("sf", [makeSource("a")])], T2);
+
+    expect(result.archived).toEqual([]);
+    expect((await db.select().from(packs).where(eq(packs.id, "other")))[0].archivedAt).toEqual(T1);
+  });
+
+  it("restores a pack that comes back, with its sources", async () => {
+    await syncPacks(db, [makePack("sf", [makeSource("a")]), makePack("other", [makeSource("x")])], T1);
+    await syncPacks(db, [makePack("sf", [makeSource("a")])], T1);
+
+    const result = await syncPacks(db, [makePack("sf", [makeSource("a")]), makePack("other", [makeSource("x")])], T2);
+
+    expect(result).toEqual({ archived: [], restored: ["other"] });
+    expect((await db.select().from(packs).where(eq(packs.id, "other")))[0].archivedAt).toBeNull();
     expect((await sourceRow("other/x")).removedAt).toBeNull();
-    expect(await db.select().from(packs)).toHaveLength(2);
+  });
+
+  it("archives nothing when no pack is given, which is a mistake rather than a wish", async () => {
+    await syncPacks(db, [makePack("sf", [makeSource("a")])], T1);
+
+    expect(await syncPacks(db, [], T2)).toEqual({ archived: [], restored: [] });
+    expect((await db.select().from(packs))[0].archivedAt).toBeNull();
+    expect((await sourceRow("sf/a")).removedAt).toBeNull();
   });
 });

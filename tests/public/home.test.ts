@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LatestItemRow } from "@/components/latest-item-row";
 import type { Db } from "@/db/client";
-import { itemSheets, type ItemState, type NewItemSheet } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { itemSheets, type ItemState, type NewItemSheet, packs as packsTable } from "@/db/schema";
 import { publicMetadata } from "@/public/metadata";
 import { publicHomePath } from "@/public/params";
 import { LATEST_ITEMS, listLatestPublicItems, listPublicPacks } from "@/public/queries";
@@ -85,6 +86,12 @@ describe("listPublicPacks", () => {
     ]);
     expect(packs[0].config.name).toEqual({ fr: "design-web", en: "design-web" });
   });
+
+  it("leaves out an archived pack", async () => {
+    await db.update(packsTable).set({ archivedAt: daysAgo(1) }).where(eq(packsTable.id, "empty"));
+
+    expect((await listPublicPacks(db)).map((pack) => pack.id)).toEqual(["design-web", "salesforce"]);
+  });
 });
 
 describe("listLatestPublicItems", () => {
@@ -121,7 +128,7 @@ describe("listLatestPublicItems", () => {
     expect(item).toEqual({
       id,
       title: "A kept post",
-      pack: { id: "salesforce", config: expect.objectContaining({ id: "salesforce" }) },
+      pack: { id: "salesforce", config: expect.objectContaining({ id: "salesforce" }), archivedAt: null },
       decidedAt: daysAgo(2),
       summary: "What changed.",
       summaryLang: "en",

@@ -1,4 +1,4 @@
-import { and, arrayContains, asc, desc, eq, gte, sql, type SQL } from "drizzle-orm";
+import { and, arrayContains, asc, desc, eq, gte, isNull, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items, itemSheets, packs, sources, type Impact, type SheetLang } from "@/db/schema";
 import { sourceName } from "@/inbox/queries";
@@ -15,7 +15,8 @@ import { countDecisionsBySource } from "@/sources/decisions";
 
 export const PUBLIC_PAGE_SIZE = 20;
 
-export type PublicPack = { id: string; config: PackConfig };
+/** A pack as public pages show it. `archivedAt` is set when the pack has left the pack files. */
+export type PublicPack = { id: string; config: PackConfig; archivedAt: Date | null };
 
 /** A retained item as a public pack page lists it. */
 export type PublicItem = {
@@ -51,9 +52,12 @@ function normalizePage(page: number): number {
   return Number.isSafeInteger(page) && page >= 1 ? page : 1;
 }
 
-/** A pack by id; null when it does not exist. */
+/** A pack by id, archived or not, so that the links to its pages keep working; null when it does not exist. */
 export async function getPublicPack(db: Db, packId: string): Promise<PublicPack | null> {
-  const [row] = await db.select({ id: packs.id, config: packs.config }).from(packs).where(eq(packs.id, packId));
+  const [row] = await db
+    .select({ id: packs.id, config: packs.config, archivedAt: packs.archivedAt })
+    .from(packs)
+    .where(eq(packs.id, packId));
   return row ?? null;
 }
 
@@ -167,6 +171,7 @@ export async function getPublicItem(db: Db, itemId: number): Promise<PublicItemD
       decidedAt: items.decidedAt,
       packId: packs.id,
       packConfig: packs.config,
+      packArchivedAt: packs.archivedAt,
       summary: itemSheets.summary,
       summaryLang: itemSheets.summaryLang,
       authorIdentity: itemSheets.authorIdentity,
@@ -189,9 +194,15 @@ export async function getPublicItem(db: Db, itemId: number): Promise<PublicItemD
   if (!row) {
     return null;
   }
-  const { packId, packConfig, authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...rest } = row;
+  const { packId, packConfig, packArchivedAt, authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...rest } =
+    row;
   const criteria = { authorIdentity, intention, freshness, evidence, crossChecked, relevance };
-  return { ...rest, pack: { id: packId, config: packConfig }, criteria, score: sheetScore(criteria) };
+  return {
+    ...rest,
+    pack: { id: packId, config: packConfig, archivedAt: packArchivedAt },
+    criteria,
+    score: sheetScore(criteria),
+  };
 }
 
 /**
@@ -242,12 +253,16 @@ export async function listPublicSources(db: Db, packId: string): Promise<PublicS
 /** A pack as the home page shows it: what it watches and how many of its items are public. */
 export type PublicPackSummary = PublicPack & { retained: number };
 
-/** Every pack, in a stable order, with the number of its retained items that have a sheet (those its page lists). */
+/**
+ * Every pack of the pack files, in a stable order, with the number of its retained items that have a sheet (those
+ * its page lists). An archived pack is left out; its pages stay reachable by their address.
+ */
 export async function listPublicPacks(db: Db): Promise<PublicPackSummary[]> {
   return db
     .select({
       id: packs.id,
       config: packs.config,
+      archivedAt: packs.archivedAt,
       // Counted on the sheet, so that a retained item without one, which no page lists, is left out.
       retained: sql<number>`count(${itemSheets.itemId})::int`,
     })
@@ -255,6 +270,7 @@ export async function listPublicPacks(db: Db): Promise<PublicPackSummary[]> {
     // Left joins, so that a pack with nothing kept yet is listed with 0.
     .leftJoin(items, and(eq(items.packId, packs.id), eq(items.state, "retained")))
     .leftJoin(itemSheets, eq(itemSheets.itemId, items.id))
+    .where(isNull(packs.archivedAt))
     .groupBy(packs.id)
     .orderBy(asc(packs.id));
 }
@@ -280,6 +296,7 @@ export async function listLatestPublicItems(db: Db, limit: number = LATEST_ITEMS
       title: items.title,
       packId: packs.id,
       packConfig: packs.config,
+      packArchivedAt: packs.archivedAt,
       decidedAt: items.decidedAt,
       summary: itemSheets.summary,
       summaryLang: itemSheets.summaryLang,
@@ -298,9 +315,9 @@ export async function listLatestPublicItems(db: Db, limit: number = LATEST_ITEMS
     .limit(limit);
 
   return rows.map(
-    ({ packId, packConfig, authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...row }) => ({
+    ({ packId, packConfig, packArchivedAt, authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...row }) => ({
       ...row,
-      pack: { id: packId, config: packConfig },
+      pack: { id: packId, config: packConfig, archivedAt: packArchivedAt },
       score: sheetScore({ authorIdentity, intention, freshness, evidence, crossChecked, relevance }),
     }),
   );

@@ -1,20 +1,34 @@
-import { and, eq, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { packs as packsTable, sources as sourcesTable } from "@/db/schema";
 import { MANUAL_SOURCE_KEY, type Pack, sourceAddress } from "@/packs/schema";
 
+/** The packs a sync archived because their folder is gone, and those it brought back. */
+export type SyncResult = { archived: string[]; restored: string[] };
+
 /**
- * Mirror the pack files into the database. Packs absent from `packs` are left untouched; within a given
- * pack, a source missing from its file is marked removed (it keeps its data) and comes back when it returns.
- * The source of the items added by hand is never in a file, so it is left alone.
+ * Mirror the pack files into the database. A pack absent from `packs` is archived: it keeps its data and its
+ * sources are marked removed; it is restored if it comes back. Within a pack, a source missing from its file is
+ * marked removed (it keeps its data) and comes back when it returns. The source of the items added by hand is
+ * never in a file, so it is left alone. An empty list archives nothing: it is a mistake (a wrong folder), not a
+ * wish to retire every pack.
  */
-export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<void> {
-  await db.transaction(async (tx) => {
+export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<SyncResult> {
+  return db.transaction(async (tx) => {
+    const ids = packs.map((pack) => pack.config.id);
+    const restored =
+      ids.length === 0
+        ? []
+        : await tx
+            .select({ id: packsTable.id })
+            .from(packsTable)
+            .where(and(inArray(packsTable.id, ids), isNotNull(packsTable.archivedAt)));
+
     for (const { config, sources } of packs) {
       await tx
         .insert(packsTable)
         .values({ id: config.id, config, syncedAt: now })
-        .onConflictDoUpdate({ target: packsTable.id, set: { config, syncedAt: now } });
+        .onConflictDoUpdate({ target: packsTable.id, set: { config, syncedAt: now, archivedAt: null } });
 
       for (const source of sources) {
         const fields = {
@@ -55,5 +69,28 @@ export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<void>
           ),
         );
     }
+
+    if (ids.length === 0) return { archived: [], restored: [] };
+    const archived = await tx
+      .update(packsTable)
+      .set({ archivedAt: now })
+      .where(and(isNull(packsTable.archivedAt), notInArray(packsTable.id, ids)))
+      .returning({ id: packsTable.id });
+    if (archived.length > 0) {
+      await tx
+        .update(sourcesTable)
+        .set({ removedAt: now })
+        .where(
+          and(
+            inArray(sourcesTable.packId, archived.map((pack) => pack.id)),
+            isNull(sourcesTable.removedAt),
+            ne(sourcesTable.key, MANUAL_SOURCE_KEY),
+          ),
+        );
+    }
+    return {
+      archived: archived.map((pack) => pack.id).sort(),
+      restored: restored.map((pack) => pack.id).sort(),
+    };
   });
 }

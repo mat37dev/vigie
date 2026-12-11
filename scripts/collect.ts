@@ -26,7 +26,13 @@ async function main(): Promise<void> {
 
   try {
     const db = getDb();
-    await syncPacks(db, packs, new Date());
+    const synced = await syncPacks(db, packs, new Date());
+    if (synced.archived.length > 0) {
+      console.log(`Archived packs no longer in the pack files: ${synced.archived.join(", ")}`);
+    }
+    if (synced.restored.length > 0) {
+      console.log(`Restored packs back in the pack files: ${synced.restored.join(", ")}`);
+    }
     const report = await runCollect(db, packs, { connectors, fetch, now: () => new Date() });
 
     console.log(renderReport(report, "text"));
