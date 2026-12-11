@@ -170,7 +170,8 @@
     "articles": "Articles",
     "sources": "Source health",
     "signOut": "Sign out",
-    "toReviewCount": "{count, plural, one {# sheet to review} other {# sheets to review}}"
+    "toReviewCount": "{count, plural, one {# sheet to review} other {# sheets to review}}",
+    "account": "Account"
   },
   "Inbox": {
     "title": "Inbox",
@@ -809,5 +810,26 @@
     "article": "Article",
     "feedLink": "Follow in a feed reader: RSS feed",
     "feedName": "{name}: RSS feed"
+  },
+  "Account": {
+    "title": "Account",
+    "signedInAs": "Signed in as {name} ({email}).",
+    "passwordTitle": "Change your password",
+    "passwordIntro": "Your other sessions, on other devices or browsers, are signed out once the password is changed.",
+    "current": "Current password",
+    "next": "New password",
+    "nextHint": "Between {min} and {max} characters. A sentence of a few words is easy to remember.",
+    "confirm": "New password, again",
+    "submit": "Change the password",
+    "result": {
+      "done": "Your password is changed. Your other sessions are signed out.",
+      "sessionsKept": "Your password is changed, but your other sessions could not be signed out. Sign out on those devices.",
+      "mismatch": "The two new passwords differ.",
+      "length": "The new password must have between {min} and {max} characters.",
+      "wrongCurrent": "The current password is not right.",
+      "rateLimited": "Too many attempts. Wait a few minutes, then try again.",
+      "signedOut": "Your session has ended. Sign in again.",
+      "failed": "The password could not be changed. Please try again."
+    }
   }
 }
