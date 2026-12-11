@@ -110,3 +110,27 @@ export async function undoReadBatchCommand(deps: CommandDeps, input: { batch: un
   }
   return (await undoReadBatch(deps.db, batchId, user.id)) ? { status: "done", count: 0 } : { status: "unchanged" };
 }
+
+/** Raw values of the undo bar: what it undoes (`discard` or `read`) and the id of the item or the batch. */
+export type UndoInput = { kind: unknown; id: unknown };
+
+/**
+ * Undoes what the undo bar offers: puts the discarded item back, or makes the items of the last "Mark these as
+ * read" unread again. "unchanged" means there was nothing left to undo: the item changed state meanwhile
+ * (restored, kept or discarded again elsewhere), or the batch was already undone.
+ */
+export async function undoCommand(
+  deps: CommandDeps,
+  input: UndoInput,
+): Promise<{ status: "forbidden" | "invalid" | "done" | "unchanged" }> {
+  if (input.kind === "discard") {
+    const result = await restoreCommand(deps, { item: input.id });
+    return { status: result.status };
+  }
+  if (input.kind === "read") {
+    const result = await undoReadBatchCommand(deps, { batch: input.id });
+    return { status: result.status };
+  }
+  // The session is still checked first, so an anonymous caller learns nothing about the input.
+  return (await deps.getUser()) ? { status: "invalid" } : { status: "forbidden" };
+}

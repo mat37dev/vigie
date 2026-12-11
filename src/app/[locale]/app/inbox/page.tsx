@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { requireUser } from "@/auth/session";
+import { InboxFocus } from "@/components/inbox-focus";
 import { InboxShortcuts } from "@/components/inbox-shortcuts";
 import { ItemRow } from "@/components/item-row";
 import { LastPageLink, Pagination } from "@/components/pagination";
 import { SearchForm } from "@/components/search-form";
+import { UndoBar, type UndoOffer } from "@/components/undo-bar";
 import {
   button,
   buttonPrimary,
@@ -30,9 +33,10 @@ import {
   listPacks,
   undoWindowStart,
 } from "@/inbox/queries";
+import { parseClosedKeys, UNDO_DISMISSED_COOKIE, type Undoable, undoKey } from "@/inbox/undo";
 import { addPath, parseAddedNotice } from "@/manual/paths";
 import { sheetPath } from "@/sheets/paths";
-import { discard, markRead, markShownRead, markUnread, restore, undoMarkShownRead } from "./actions";
+import { discard, markRead, markShownRead, markUnread } from "./actions";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -77,7 +81,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
   }
 
   const since = undoWindowStart();
-  const [{ items, total, unread, shown }, discarded, readBatch] = await Promise.all([
+  const [{ items, total, unread, shown }, discarded, readBatch, cookieStore] = await Promise.all([
     listInbox(db, {
       packId: pack.id,
       ownerHandle: mine ? user.handle : undefined,
@@ -88,14 +92,24 @@ export default async function InboxPage({ params, searchParams }: Props) {
     }),
     lastDiscard(db, { packId: pack.id, userId: user.id, since }),
     lastReadBatch(db, { packId: pack.id, userId: user.id, since }),
+    cookies(),
   ]);
   // One undo bar at a time: the latest of the last discard and the last "Mark these as read".
-  const undoable =
+  const undoable: Undoable | null =
     readBatch && (!discarded || readBatch.at >= discarded.at)
-      ? ({ kind: "read", ...readBatch } as const)
+      ? { kind: "read", ...readBatch }
       : discarded
-        ? ({ kind: "discard", ...discarded } as const)
+        ? { kind: "discard", ...discarded }
         : null;
+  const undoOffer: UndoOffer | null = undoable && {
+    kind: undoable.kind,
+    id: undoable.id,
+    key: undoKey(undoable),
+    message:
+      undoable.kind === "read"
+        ? t("markedShownRead", { count: undoable.count })
+        : t("discarded", { title: undoable.title }),
+  };
   const anyUnreadShown = items.some((item) => !item.read);
   // The pages follow what is shown: every item to triage or only the unread ones, within the search if any.
   const lastPage = Math.max(1, Math.ceil(shown / INBOX_PAGE_SIZE));
@@ -273,28 +287,13 @@ export default async function InboxPage({ params, searchParams }: Props) {
         pathFor={(target) => inboxPath(locale, { ...view, page: target })}
       />
 
-      {undoable ? (
-        <form
-          action={undoable.kind === "read" ? undoMarkShownRead : restore}
-          data-undo-bar
-          className="fixed inset-x-0 bottom-0 mx-auto flex max-w-page items-center gap-4 bg-ink px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-paper max-sm:px-4"
-        >
-          <input type="hidden" name="locale" value={locale} />
-          {undoable.kind === "read" ? (
-            <input type="hidden" name="batch" value={undoable.id} />
-          ) : (
-            <input type="hidden" name="item" value={undoable.id} />
-          )}
-          <p role="status" className="m-0 min-w-0 flex-1 truncate">
-            {undoable.kind === "read"
-              ? t("markedShownRead", { count: undoable.count })
-              : t("discarded", { title: undoable.title })}
-          </p>
-          <button type="submit" className={buttonPrimary}>
-            {t("undo")}
-          </button>
-        </form>
-      ) : null}
+      <InboxFocus itemIds={items.map((item) => item.id)} />
+      <UndoBar
+        locale={locale}
+        offer={undoOffer}
+        closedKeys={parseClosedKeys(cookieStore.get(UNDO_DISMISSED_COOKIE)?.value)}
+        labels={{ undo: t("undo"), close: t("closeUndo"), stale: t("undoStale") }}
+      />
     </main>
   );
 }

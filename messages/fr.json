@@ -183,6 +183,8 @@
     "discard": "Écarter",
     "discarded": "Écartée : {title}",
     "undo": "Annuler",
+    "closeUndo": "Fermer",
+    "undoStale": "Plus rien à annuler : cela a changé entre-temps.",
     "discardItem": "Écarter : {title}",
     "signOutFailed": "La déconnexion a échoué. Réessayez.",
     "countUnread": "{count, plural, one {# info à trier} other {# infos à trier}}, {unread, plural, =0 {toutes lues} one {# non lue} other {# non lues}}",

@@ -183,6 +183,8 @@
     "discard": "Discard",
     "discarded": "Discarded: {title}",
     "undo": "Undo",
+    "closeUndo": "Close",
+    "undoStale": "Nothing left to undo: it was changed in the meantime.",
     "discardItem": "Discard: {title}",
     "signOutFailed": "Signing out failed. Please try again.",
     "countUnread": "{count, plural, one {# item to triage} other {# items to triage}}, {unread, plural, =0 {all read} other {# unread}}",

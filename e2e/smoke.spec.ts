@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import fr from "../messages/fr.json";
 import { FEED_ITEMS, USER_EMAIL, USER_PASSWORD } from "./constants";
 
@@ -7,15 +7,25 @@ const [first, second, third] = FEED_ITEMS.map((item) => item.title);
 // One signed-in browser page for the whole file: the steps build on one another.
 test.describe.configure({ mode: "serial" });
 
+let context: BrowserContext;
 let page: Page;
 
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  context = await browser.newContext();
+  page = await context.newPage();
 });
 
 test.afterAll(async () => {
-  await page.close();
+  await context.close();
 });
+
+/** The row of an inbox item, found by its title. */
+function rowOf(title: string) {
+  return page.locator("[data-item-row]").filter({ has: page.getByRole("link", { name: title, exact: true }) });
+}
+
+const discardItem = (title: string) => fr.Inbox.discardItem.replace("{title}", title);
+const discarded = (title: string) => fr.Inbox.discarded.replace("{title}", title);
 
 async function fillLogin(password: string): Promise<void> {
   await page.getByLabel(fr.Login.email).fill(USER_EMAIL);
@@ -58,17 +68,52 @@ test("the session cookie is HttpOnly and SameSite=Lax, and not Secure over plain
   expect(session).toMatchObject({ httpOnly: true, sameSite: "Lax", secure: false });
 });
 
-test("discarding an item removes it, and the undo bar brings it back", async () => {
-  await page.getByRole("button", { name: fr.Inbox.discardItem.replace("{title}", first) }).click();
+test("discarding an item removes it, and the undo bar brings it back, the focus following", async () => {
+  await page.getByRole("button", { name: discardItem(first) }).click();
 
   await expect(page.getByRole("link", { name: first, exact: true })).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: fr.Inbox.discarded.replace("{title}", first) })).toBeVisible();
-  await expect(page.getByRole("link", { name: second, exact: true })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: discarded(first) })).toBeVisible();
+  // The focus goes to the item that took the discarded one's place, not to the top of the page.
+  await expect(rowOf(second)).toBeFocused();
 
   await page.getByRole("button", { name: fr.Inbox.undo }).click();
 
   await expect(page.getByRole("link", { name: first, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: fr.Inbox.undo })).toHaveCount(0);
+  await expect(rowOf(first)).toBeFocused();
+});
+
+test("the undo bar can be closed, and stays closed once the page is reloaded", async () => {
+  await page.getByRole("button", { name: discardItem(first) }).click();
+  await expect(page.getByRole("status").filter({ hasText: discarded(first) })).toBeVisible();
+
+  await page.getByRole("button", { name: fr.Inbox.closeUndo }).click();
+
+  await expect(page.getByRole("button", { name: fr.Inbox.undo })).toHaveCount(0);
+  await page.reload();
+  await expect(rowOf(second)).toBeVisible();
+  await expect(page.getByRole("button", { name: fr.Inbox.undo })).toHaveCount(0);
+});
+
+test("an undo that finds nothing left to undo says so", async () => {
+  await page.getByRole("button", { name: discardItem(second) }).click();
+  await expect(page.getByRole("status").filter({ hasText: discarded(second) })).toBeVisible();
+
+  // Another tab puts the item back first.
+  const other = await context.newPage();
+  await other.goto("/fr/app/inbox");
+  await other.getByRole("button", { name: fr.Inbox.undo }).click();
+  await expect(other.getByRole("link", { name: second, exact: true })).toBeVisible();
+  await other.close();
+
+  await page.getByRole("button", { name: fr.Inbox.undo }).click();
+
+  const notice = page.getByRole("status").filter({ hasText: fr.Inbox.undoStale });
+  await expect(notice).toBeVisible();
+  await expect(page.getByRole("button", { name: fr.Inbox.closeUndo })).toBeFocused();
+  await page.getByRole("button", { name: fr.Inbox.closeUndo }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole("link", { name: second, exact: true })).toBeVisible();
 });
 
 test("the sources page lists the fixture source as ok, with the last collection", async () => {
@@ -82,7 +127,8 @@ test("the sources page lists the fixture source as ok, with the last collection"
   const row = page.getByRole("row", { name: /Smoke feed/ });
   await expect(row).toBeVisible();
   await expect(row.getByRole("cell", { name: fr.Sources.statusOk, exact: true })).toBeVisible();
-  await expect(row.getByRole("cell", { name: String(FEED_ITEMS.length), exact: true })).toBeVisible();
+  // The items still to triage: the one discarded with its undo bar closed, above, stays discarded.
+  await expect(row.getByRole("cell", { name: String(FEED_ITEMS.length - 1), exact: true })).toBeVisible();
 });
 
 test("signing out returns to a public page, and the inbox needs a sign-in again", async () => {

@@ -6,7 +6,8 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
-  partialPrefetching: true,
+  // Off: with it, every request to a private page rendered the page twice, and a prefetch rendered it twice more.
+  partialPrefetching: false,
   // Do not generate tooling instruction files in the repository.
   agentRules: false,
   experimental: {

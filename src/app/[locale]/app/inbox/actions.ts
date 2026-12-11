@@ -13,10 +13,10 @@ import {
   markReadCommand,
   markShownReadCommand,
   markUnreadCommand,
-  restoreCommand,
-  undoReadBatchCommand,
+  undoCommand,
 } from "@/inbox/commands";
 import { parseLocale } from "@/inbox/params";
+import type { UndoResult } from "@/inbox/undo";
 import {
   editSheetCommand,
   keepCommand,
@@ -90,11 +90,6 @@ export async function discard(formData: FormData): Promise<void> {
   await finish(discardCommand, formData);
 }
 
-/** Puts a discarded item back in the inbox. */
-export async function restore(formData: FormData): Promise<void> {
-  await finish(restoreCommand, formData);
-}
-
 /** Marks an item read for the signed-in member: sent by the read button, and when the member opens the item. */
 export async function markRead(formData: FormData): Promise<void> {
   await finish(markReadCommand, formData);
@@ -112,10 +107,17 @@ export async function markShownRead(formData: FormData): Promise<void> {
   settle(await markShownReadCommand(deps(), input), locale);
 }
 
-/** Undoes the last "Mark these as read" of the signed-in member. */
-export async function undoMarkShownRead(formData: FormData): Promise<void> {
+/**
+ * Undoes what the undo bar offers: the last discard, or the last "Mark these as read". Shaped for
+ * `useActionState`: the bar learns whether the undo was done or found nothing left to undo, keyed by the
+ * action it offered.
+ */
+export async function undo(_previous: UndoResult | null, formData: FormData): Promise<UndoResult> {
   const locale = parseLocale(formData.get("locale"));
-  settle(await undoReadBatchCommand(deps(), { batch: formData.get("batch") }), locale);
+  const result = await undoCommand(deps(), { kind: formData.get("kind"), id: formData.get("id") });
+  settle(result, locale);
+  const key = formData.get("key");
+  return { status: result.status === "done" ? "done" : "stale", key: typeof key === "string" ? key : "" };
 }
 
 /** Keeps a new item with its qualification sheet. */
