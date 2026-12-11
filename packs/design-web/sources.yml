@@ -262,8 +262,8 @@ sources:
     filter: all
   - id: hn-web-design
     name: 'Hacker News search: "web design"'
-    url: https://hnrss.org/newest?q=%22web+design%22
-    type: rss
+    type: hn-search
+    query: '"web design"'
     lang: en
     category: search
     method: push
@@ -271,8 +271,9 @@ sources:
     filter: all
   - id: hn-figma
     name: "Hacker News search: Figma"
-    url: https://hnrss.org/newest?q=Figma&points=20
-    type: rss
+    type: hn-search
+    query: Figma
+    points: 20
     lang: en
     category: search
     method: push
