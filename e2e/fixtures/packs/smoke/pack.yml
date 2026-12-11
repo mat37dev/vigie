@@ -1,0 +1,10 @@
+id: smoke
+name:
+  fr: Test de fumée
+  en: Smoke test
+description:
+  fr: Pack de test de bout en bout, lu depuis un flux local.
+  en: End-to-end test pack, read from a local feed.
+terms:
+  - smoke
+axes: []

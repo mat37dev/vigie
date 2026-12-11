@@ -1,9 +1,9 @@
 // First, so that DATABASE_URL can come from `.env`.
 import "./load-env";
-import path from "node:path";
 import { describeError } from "../src/collect/run";
 import { parseRefilterArgs, renderRefilter, runRefilter } from "../src/collect/refilter";
 import { closeDb, getDb } from "../src/db/client";
+import { packsDir } from "../src/packs/dir";
 import { loadPacks } from "../src/packs/load";
 import { PackError } from "../src/packs/schema";
 
@@ -19,7 +19,7 @@ async function main(): Promise<void> {
 
   let packs;
   try {
-    packs = await loadPacks(path.resolve("packs"));
+    packs = await loadPacks(packsDir());
   } catch (error) {
     if (error instanceof PackError) {
       console.error(`${error.file}: ${error.message}`);

@@ -1,19 +1,19 @@
 import "./load-env";
 import { appendFile } from "node:fs/promises";
-import path from "node:path";
 import { purgeAuthRows } from "../src/auth/purge";
 import { connectors } from "../src/collect/connectors";
 import { renderReport } from "../src/collect/report";
 import { describeError, exitCodeFor, runCollect } from "../src/collect/run";
 import { syncPacks } from "../src/collect/sync";
 import { closeDb, getDb } from "../src/db/client";
+import { packsDir } from "../src/packs/dir";
 import { loadPacks } from "../src/packs/load";
 import { PackError } from "../src/packs/schema";
 
 async function main(): Promise<void> {
   let packs;
   try {
-    packs = await loadPacks(path.resolve("packs"));
+    packs = await loadPacks(packsDir());
   } catch (error) {
     if (error instanceof PackError) {
       console.error(`${error.file}: ${error.message}`);

@@ -1,0 +1,11 @@
+sources:
+  - id: smoke-feed
+    name: Smoke feed
+    # The feed served by e2e/feed-server.ts: keep the port and the owner in line with e2e/constants.ts.
+    url: http://127.0.0.1:4010/feed.xml
+    type: rss
+    lang: en
+    category: official
+    method: push
+    owner: smoke-user
+    filter: all
