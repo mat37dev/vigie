@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { Impact } from "@/db/schema";
+import type { ItemFormat } from "@/collect/format";
 import { safeHttpUrl } from "@/inbox/params";
+import { FormatBadge } from "./format-badge";
 
 export type RetainedRowProps = {
   title: string;
@@ -8,6 +10,8 @@ export type RetainedRowProps = {
   sourceName: string;
   /** The publication date, or the collection date when the feed gave none. */
   dateLabel: string;
+  /** What kind of content it is, with its word in the page language, such as "Video". */
+  format?: { kind: ItemFormat; label: string };
   summary: string;
   /** Such as "Score 4 / 6". */
   scoreLabel: string;
@@ -48,6 +52,7 @@ export function RetainedRow({
   url,
   sourceName,
   dateLabel,
+  format,
   summary,
   scoreLabel,
   impact,
@@ -80,7 +85,8 @@ export function RetainedRow({
             title
           )}
         </h2>
-        <p className="mt-0 mb-2 flex flex-wrap gap-x-3.5 text-sm text-muted">
+        <p className="mt-0 mb-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-muted">
+          {format ? <FormatBadge format={format.kind} label={format.label} /> : null}
           <span className="font-bold text-ink">{sourceName}</span>
           <span>{dateLabel}</span>
         </p>

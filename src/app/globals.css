@@ -22,6 +22,12 @@
   --focus: #1c5e85;
   --error: #b3261e;
   --ok: #2e7552;
+  /* One colour per item format (article, video…), each readable as text on the paper and the surface. */
+  --fmt-video: #a3336b;
+  --fmt-podcast: #6b4bb3;
+  --fmt-release: #2e7552;
+  --fmt-filing: #1c5e85;
+  --fmt-market: #9a5412;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -38,6 +44,11 @@
     --focus: #f3c324;
     --error: #f2877c;
     --ok: #6cc59a;
+    --fmt-video: #f08cbf;
+    --fmt-podcast: #b9a3f0;
+    --fmt-release: #6cc59a;
+    --fmt-filing: #8ec5e8;
+    --fmt-market: #f0a868;
   }
 }
 
@@ -57,6 +68,11 @@
   --color-focus: var(--focus);
   --color-error: var(--error);
   --color-ok: var(--ok);
+  --color-fmt-video: var(--fmt-video);
+  --color-fmt-podcast: var(--fmt-podcast);
+  --color-fmt-release: var(--fmt-release);
+  --color-fmt-filing: var(--fmt-filing);
+  --color-fmt-market: var(--fmt-market);
 
   /* The font files come from next/font (src/app/fonts.ts), which sets these variables on <html>. */
   --font-sans: var(--font-atkinson), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

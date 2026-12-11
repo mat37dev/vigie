@@ -112,10 +112,10 @@ describe("rssConnector", () => {
       items: [{ id: "1", url: "https://x.test/j", title: "JSON item", summary: "JSON text", date_published: "2026-11-02T10:00:00Z" }],
     });
     expect((await rssConnector(source, serving(rdf))).entries).toEqual([
-      { url: "https://x.test/a", title: "RDF item", excerpt: "RDF text", publishedAt: new Date("2026-11-01T10:00:00Z") },
+      { url: "https://x.test/a", title: "RDF item", excerpt: "RDF text", publishedAt: new Date("2026-11-01T10:00:00Z"), format: "article" },
     ]);
     expect((await rssConnector(source, serving(json))).entries).toEqual([
-      { url: "https://x.test/j", title: "JSON item", excerpt: "JSON text", publishedAt: new Date("2026-11-02T10:00:00Z") },
+      { url: "https://x.test/j", title: "JSON item", excerpt: "JSON text", publishedAt: new Date("2026-11-02T10:00:00Z"), format: "article" },
     ]);
   });
 

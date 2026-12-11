@@ -1,6 +1,8 @@
+import type { ItemFormat } from "@/collect/format";
 import type { SourceConfig } from "@/packs/schema";
 
-export type RawEntry = { url: string; title: string; excerpt: string; publishedAt: Date | null };
+/** One entry read from a source. `format` is what the connector knows of it; the link decides when absent. */
+export type RawEntry = { url: string; title: string; excerpt: string; publishedAt: Date | null; format?: ItemFormat };
 export type ConnectorDeps = {
   fetch: typeof fetch;
   now: () => Date;

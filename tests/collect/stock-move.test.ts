@@ -83,12 +83,14 @@ describe("stockMoveConnector", () => {
         url: "https://finance.yahoo.com/quote/CRM/history?d=2026-12-03",
         excerpt: "Close 182.88 (previous 192.37)",
         publishedAt: new Date("2026-12-03T21:00:00Z"),
+        format: "market",
       },
       {
         title: "CRM +4.2 % on 2026-11-24",
         url: "https://finance.yahoo.com/quote/CRM/history?d=2026-11-24",
         excerpt: "Close 193.26 (previous 185.46)",
         publishedAt: new Date("2026-11-24T21:00:00Z"),
+        format: "market",
       },
     ]);
   });
@@ -113,6 +115,7 @@ describe("stockMoveConnector", () => {
       url: "https://finance.yahoo.com/quote/CRM/history?d=2026-11-27",
       excerpt: "Close 198.21 (previous 197.21)",
       publishedAt: new Date("2026-11-27T21:00:00Z"),
+      format: "market",
     });
   });
 

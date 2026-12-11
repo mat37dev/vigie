@@ -1,5 +1,7 @@
 import Link from "next/link";
+import type { ItemFormat } from "@/collect/format";
 import type { Impact } from "@/db/schema";
+import { FormatBadge } from "./format-badge";
 import { LangBadge } from "./lang-badge";
 import { badge, IMPACT_BADGE } from "./retained-row";
 
@@ -13,6 +15,8 @@ export type PublicItemRowProps = {
   sourceName: string;
   /** The publication date, or the collection date when the feed gave none. */
   dateLabel: string;
+  /** What kind of content it is, with its word in the page language, such as "Video". */
+  format?: { kind: ItemFormat; label: string };
   summary: string;
   /** The language the summary is written in, set on it for screen readers and translators. */
   summaryLang: string;
@@ -40,6 +44,7 @@ export function PublicItemRow({
   link,
   sourceName,
   dateLabel,
+  format,
   summary,
   summaryLang,
   langBadge,
@@ -68,7 +73,8 @@ export function PublicItemRow({
           </Link>
         )}
       </h2>
-      <p className="mt-0 mb-2 flex flex-wrap gap-x-3.5 text-sm text-muted">
+      <p className="mt-0 mb-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-muted">
+        {format ? <FormatBadge format={format.kind} label={format.label} /> : null}
         <span className="font-bold text-ink">{sourceName}</span>
         <span>{dateLabel}</span>
       </p>

@@ -1,5 +1,6 @@
 import { parseFeed } from "feedsmith";
 import type { AnyFeed } from "feedsmith";
+import { itemFormat } from "@/collect/format";
 import { cleanExcerpt } from "@/collect/normalize";
 import { sourceAddress } from "@/packs/schema";
 import { type Connector, ConnectorError, download, MAX_ENTRIES, type RawEntry, USER_AGENT } from "./http";
@@ -8,7 +9,10 @@ const ACCEPT = "application/rss+xml, application/atom+xml, application/xml, text
 const FUTURE_TOLERANCE_MS = 24 * 60 * 60 * 1000;
 const TITLE_MAX = 300;
 
-type Candidate = { link?: string; title?: string; excerpt?: string; date?: string };
+/** A media file attached to an entry, by MIME type or Media RSS `medium`. */
+type Media = { type?: string; medium?: string };
+
+type Candidate = { link?: string; title?: string; excerpt?: string; date?: string; media: Media[] };
 
 type AtomLike = { href?: string; rel?: string };
 
@@ -20,8 +24,14 @@ function atomLink(links: AtomLike[] | undefined): string | undefined {
 
 type MediaLike = {
   description?: { value?: string };
-  groups?: { description?: { value?: string } }[];
+  contents?: Media[];
+  groups?: { description?: { value?: string }; contents?: Media[] }[];
 };
+
+/** The Media RSS contents of an entry, its groups included. */
+function mediaContents(media: MediaLike | undefined): Media[] {
+  return [...(media?.contents ?? []), ...(media?.groups ?? []).flatMap((group) => group.contents ?? [])];
+}
 
 function mediaDescription(media: MediaLike | undefined): string | undefined {
   return media?.description?.value ?? media?.groups?.find((group) => group.description?.value)?.description?.value;
@@ -39,6 +49,7 @@ function candidates(parsed: AnyFeed<string>): Candidate[] {
         title: item.title,
         excerpt: firstNonEmpty(item.description, item.content?.encoded, mediaDescription(item.media)),
         date: item.pubDate ?? item.dc?.dates?.[0],
+        media: [...(item.enclosures ?? []), ...mediaContents(item.media)],
       }));
     case "atom":
       return (parsed.feed.entries ?? []).map((entry) => ({
@@ -46,6 +57,7 @@ function candidates(parsed: AnyFeed<string>): Candidate[] {
         title: entry.title?.value,
         excerpt: firstNonEmpty(entry.summary?.value, entry.content?.value, mediaDescription(entry.media)),
         date: entry.published ?? entry.updated,
+        media: [...(entry.links ?? []).filter((link) => link.rel === "enclosure"), ...mediaContents(entry.media)],
       }));
     case "rdf":
       return (parsed.feed.items ?? []).map((item) => ({
@@ -53,6 +65,7 @@ function candidates(parsed: AnyFeed<string>): Candidate[] {
         title: item.title,
         excerpt: firstNonEmpty(item.description, item.content?.encoded, mediaDescription(item.media)),
         date: item.dc?.dates?.[0],
+        media: mediaContents(item.media),
       }));
     case "json":
       return (parsed.feed.items ?? []).map((item) => ({
@@ -60,6 +73,7 @@ function candidates(parsed: AnyFeed<string>): Candidate[] {
         title: item.title,
         excerpt: firstNonEmpty(item.summary, item.content_text, item.content_html),
         date: item.date_published ?? item.date_modified,
+        media: (item.attachments ?? []).map((attachment) => ({ type: attachment.mime_type })),
       }));
   }
 }
@@ -131,7 +145,13 @@ export const rssConnector: Connector = async (source, deps) => {
       dropped += 1;
       continue;
     }
-    entries.push({ url, title, excerpt: cleanExcerpt(candidate.excerpt ?? ""), publishedAt });
+    entries.push({
+      url,
+      title,
+      excerpt: cleanExcerpt(candidate.excerpt ?? ""),
+      publishedAt,
+      format: itemFormat(url, candidate.media),
+    });
   }
   return { entries, dropped };
 };

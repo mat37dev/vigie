@@ -1,6 +1,7 @@
 import { and, arrayContains, asc, desc, eq, gte, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { user } from "@/db/auth-schema";
+import type { ItemFormat } from "@/collect/format";
 import type { Db } from "@/db/client";
 import { items, itemSheets, sheetReviews, sources, type Impact } from "@/db/schema";
 import { sourceName } from "@/inbox/queries";
@@ -18,6 +19,7 @@ export type RetainedItem = {
   url: string;
   sourceName: string;
   sourceLang: SourceLang;
+  format: ItemFormat;
   publishedAt: Date | null;
   collectedAt: Date;
   /** When the item was kept. */
@@ -112,6 +114,7 @@ export async function listRetained(
         url: items.url,
         sourceName: sourceName(),
         sourceLang: sourceLang(),
+        format: items.format,
         publishedAt: items.publishedAt,
         collectedAt: items.collectedAt,
         decidedAt: items.decidedAt,

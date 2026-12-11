@@ -147,6 +147,23 @@ describe("runCollect", () => {
     expect(row.urlHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("stores the format the connector gives, else the one the link tells", async () => {
+    await collect(
+      single({ filter: "all" }),
+      fixed([
+        entry("episode", { format: "podcast" }),
+        { ...entry("talk"), url: "https://www.youtube.com/watch?v=abc" },
+        entry("post"),
+      ]),
+    );
+    const rows = await db.select({ url: items.url, format: items.format }).from(items).orderBy(items.url);
+    expect(rows).toEqual([
+      { url: "https://ex.com/episode", format: "podcast" },
+      { url: "https://ex.com/post", format: "article" },
+      { url: "https://www.youtube.com/watch?v=abc", format: "video" },
+    ]);
+  });
+
   it("ignores an entry whose address cannot be made canonical", async () => {
     const report = await collect(single(), fixed([entry("ok"), entry("x", { url: "ftp://ex.com/file" })]));
     expect(report.sources[0]).toMatchObject({ fetched: 2, inserted: 1, duplicates: 0, dropped: 1 });

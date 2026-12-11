@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { addSourceStats, storeItems } from "@/collect/run";
 import { matchItem } from "@/collect/filter";
+import { itemFormat } from "@/collect/format";
 import { canonicalUrl, urlHash } from "@/collect/normalize";
 import type { Db } from "@/db/client";
 import { items, packs, sources, type ItemState } from "@/db/schema";
@@ -95,6 +96,7 @@ export async function addManualItem(
         axes: input.axis === null ? keywordAxes(input.title, pack.config) : [input.axis],
         sourceLabel: input.sourceLabel,
         addedBy: userId,
+        format: itemFormat(url),
       },
     ]);
     if (written === undefined || written.outcome === "sighted") {

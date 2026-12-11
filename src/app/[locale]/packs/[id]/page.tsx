@@ -110,6 +110,7 @@ async function PackContent({ params, searchParams }: Props) {
   const pub = await getTranslations({ locale, namespace: "Public" });
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
   const feed = await getTranslations({ locale, namespace: "PublicFeed" });
+  const formats = await getTranslations({ locale, namespace: "Formats" });
   const db = getDb();
 
   const axes = pack.config.axes.map((axis) => ({ id: axis.id, name: localized(axis.name, locale) }));
@@ -292,6 +293,7 @@ async function PackContent({ params, searchParams }: Props) {
                     title={item.title}
                     link={{ href: publicItemPath(locale, item.id) }}
                     sourceName={item.sourceName}
+                    format={{ kind: item.format, label: formats(item.format) }}
                     dateLabel={formatDate(item.publishedAt ?? item.collectedAt, locale)}
                     summary={item.summary}
                     summaryLang={item.summaryLang}

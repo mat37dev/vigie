@@ -116,6 +116,15 @@ describe("addManualItem", () => {
     });
   });
 
+  it("gives the item the format its link tells", async () => {
+    const video = await add({ url: "https://www.youtube.com/watch?v=abc", title: "A talk" });
+    const post = await add({ url: "https://example.com/a-post", title: "A post" });
+    if (video.status !== "added" || post.status !== "added") throw new Error("not added");
+
+    expect((await itemRow(video.itemId)).format).toBe("video");
+    expect((await itemRow(post.itemId)).format).toBe("article");
+  });
+
   it("gives the item the axis chosen", async () => {
     const result = await add({ axis: "components", title: "Nothing about it" });
     expect(result.status === "added" && (await itemRow(result.itemId)).axes).toEqual(["components"]);

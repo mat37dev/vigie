@@ -32,6 +32,17 @@ describe("ItemRow", () => {
     expect(markup).not.toContain("<b>");
   });
 
+  it("shows the format as a word, with a decorative icon, before the source", () => {
+    const markup = render({ format: { kind: "video", label: "Vidéo" } });
+
+    expect(markup).toMatch(/<span data-format="video"[^>]*><svg aria-hidden="true"[^>]*>.*<\/svg>Vidéo<\/span>/);
+    expect(markup.indexOf('data-format="video"')).toBeLessThan(markup.indexOf("Example feed"));
+  });
+
+  it("shows no format badge when none is given", () => {
+    expect(render()).not.toContain("data-format");
+  });
+
   it("links an http or https URL in a new tab without an opener", () => {
     const markup = render();
 
