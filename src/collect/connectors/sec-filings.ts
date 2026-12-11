@@ -1,7 +1,15 @@
 import { z } from "zod";
 import { cleanExcerpt } from "@/collect/normalize";
 import { type SecFilingsSourceConfig, secSubmissionsUrl } from "@/packs/schema";
-import { type Connector, ConnectorError, type ConnectorDeps, download, MAX_ENTRIES, type RawEntry } from "./http";
+import {
+  type Connector,
+  ConnectorError,
+  type ConnectorDeps,
+  type ConnectorResult,
+  download,
+  MAX_ENTRIES,
+  type RawEntry,
+} from "./http";
 
 /**
  * The index of a large filer weighs a few megabytes (about 4.5 MB for the biggest banks), more than a feed
@@ -126,15 +134,21 @@ export function filingIndexUrl(cik: string, accession: string): string {
   return `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replace(/-/g, "")}/${accession}-index.htm`;
 }
 
-function toEntries(source: SecFilingsSourceConfig, company: string, recent: Recent): RawEntry[] {
+function toEntries(source: SecFilingsSourceConfig, company: string, recent: Recent): ConnectorResult {
   const wanted = new Set(source.forms.map((form) => form.trim().toUpperCase()));
   const entries: RawEntry[] = [];
+  let dropped = 0;
   recent.accessionNumber.forEach((_, index) => {
     const accession = cell(recent.accessionNumber, index);
     const form = cell(recent.form, index);
     const filingDate = cell(recent.filingDate, index);
-    // A malformed row is skipped; the other filings are still read.
-    if (!ACCESSION.test(accession) || !wanted.has(form.toUpperCase())) return;
+    // A filing of another form is not wanted, which is no loss.
+    if (!wanted.has(form.toUpperCase())) return;
+    // A malformed row of a wanted form is skipped and counted; the other filings are still read.
+    if (!ACCESSION.test(accession)) {
+      dropped += 1;
+      return;
+    }
 
     const reportDate = cell(recent.reportDate, index);
     const day = [reportDate, filingDate].find((value) => DAY.test(value));
@@ -151,7 +165,7 @@ function toEntries(source: SecFilingsSourceConfig, company: string, recent: Rece
       publishedAt: filingTime(cell(recent.acceptanceDateTime, index), filingDate),
     });
   });
-  return entries;
+  return { entries, dropped };
 }
 
 function newestFirst(a: RawEntry, b: RawEntry): number {
@@ -181,5 +195,6 @@ export const secFilingsConnector: Connector = async (source, deps) => {
   }
 
   const company = parsed.name?.trim() || source.name;
-  return toEntries(source, company, parsed.filings.recent).sort(newestFirst).slice(0, MAX_ENTRIES);
+  const { entries, dropped } = toEntries(source, company, parsed.filings.recent);
+  return { entries: entries.sort(newestFirst).slice(0, MAX_ENTRIES), dropped };
 };

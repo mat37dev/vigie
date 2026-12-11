@@ -5,7 +5,7 @@ import { secFilingsConnector } from "./sec-filings";
 import { stockMoveConnector } from "./stock-move";
 
 export { ConnectorError, USER_AGENT } from "./http";
-export type { Connector, ConnectorDeps, RawEntry } from "./http";
+export type { Connector, ConnectorDeps, ConnectorResult, RawEntry } from "./http";
 export { rssConnector } from "./rss";
 export { secFilingsConnector } from "./sec-filings";
 export { stockMoveConnector } from "./stock-move";

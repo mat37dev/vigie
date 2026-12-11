@@ -17,7 +17,7 @@ export const MAX_AGE_DAYS = 14;
 export const FILTERED_RETENTION_DAYS = 90;
 export const SOURCE_CONCURRENCY = 4;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 const ERROR_MAX = 300;
 
 export type SourceReport = {
@@ -29,6 +29,8 @@ export type SourceReport = {
   filtered: number;
   duplicates: number;
   tooOld: number;
+  /** Entries lost because they cannot be used: left out by the connector, or with a link that is no http(s) address. */
+  dropped: number;
 };
 
 export type CollectReport = { startedAt: Date; finishedAt: Date; sources: SourceReport[] };
@@ -80,12 +82,12 @@ export async function mapWithLimit<T, R>(list: T[], limit: number, task: (item: 
   return results;
 }
 
-type BuiltRows = { rows: NewItem[]; tooOld: number; duplicates: number };
+type BuiltRows = { rows: NewItem[]; tooOld: number; duplicates: number; dropped: number };
 
 /**
  * Turn raw entries into item rows: canonical URL, age limit, de-duplication inside the batch, filter state.
- * An entry is too old when it was published more than `MAX_AGE_DAYS` before `since`. The rows are sorted by
- * `url_hash`.
+ * An entry is too old when it was published more than `MAX_AGE_DAYS` before `since`. An entry whose link is not
+ * an http(s) address is dropped. The rows are sorted by `url_hash`.
  */
 export function buildRows(
   entries: RawEntry[],
@@ -95,11 +97,15 @@ export function buildRows(
   const oldest = since.getTime() - MAX_AGE_DAYS * DAY_MS;
   let tooOld = 0;
   let duplicates = 0;
+  let dropped = 0;
   const seen = new Set<string>();
   const rows: NewItem[] = [];
   for (const entry of entries) {
     const url = canonicalUrl(entry.url);
-    if (url === null) continue;
+    if (url === null) {
+      dropped += 1;
+      continue;
+    }
     if (entry.publishedAt !== null && entry.publishedAt.getTime() < oldest) {
       tooOld += 1;
       continue;
@@ -127,7 +133,7 @@ export function buildRows(
   }
   // Same key order in every statement, so concurrent inserts that share URLs cannot deadlock on each other.
   rows.sort((a, b) => (a.urlHash < b.urlHash ? -1 : a.urlHash > b.urlHash ? 1 : 0));
-  return { rows, tooOld, duplicates };
+  return { rows, tooOld, duplicates, dropped };
 }
 
 /**
@@ -189,9 +195,10 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
   // unreachable is still taken, and from now for a source that never succeeded. Entries skipped as too old
   // are not stored: counting from a date that only moves forward keeps a later run from taking them.
   const since = row.lastSuccessAt ?? now;
-  const entries = await connector(config, { fetch: deps.fetch, now: deps.now });
+  const { entries, dropped: droppedByConnector } = await connector(config, { fetch: deps.fetch, now: deps.now });
   const built = buildRows(entries, { pack, config, sourceId: row.id, now, since });
   const { rows, tooOld } = built;
+  const dropped = droppedByConnector + built.dropped;
   let duplicates = built.duplicates;
 
   let inserted = 0;
@@ -210,7 +217,7 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
     .set({ lastRunAt: now, lastSuccessAt: now, lastStatus: "ok", lastError: null })
     .where(eq(sourcesTable.id, row.id));
 
-  return { id: row.id, status: "ok", fetched: entries.length, inserted, filtered, duplicates, tooOld };
+  return { id: row.id, status: "ok", fetched: entries.length, inserted, filtered, duplicates, tooOld, dropped };
 }
 
 /** Collect one source. A failure, from the connector or the database, becomes an error report. */
@@ -228,7 +235,17 @@ async function collectSource(db: Db, job: Job, deps: CollectDeps): Promise<Sourc
     } catch {
       // The report still carries the error; a failing bookkeeping write must not stop the other sources.
     }
-    return { id: job.row.id, status: "error", error: message, fetched: 0, inserted: 0, filtered: 0, duplicates: 0, tooOld: 0 };
+    return {
+      id: job.row.id,
+      status: "error",
+      error: message,
+      fetched: 0,
+      inserted: 0,
+      filtered: 0,
+      duplicates: 0,
+      tooOld: 0,
+      dropped: 0,
+    };
   }
 }
 

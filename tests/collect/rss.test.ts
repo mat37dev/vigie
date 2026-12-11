@@ -45,7 +45,7 @@ describe("rssConnector", () => {
   });
 
   it("parses RSS 2.0", async () => {
-    const entries = await rssConnector(source, serving(fixture("rss2.xml")));
+    const { entries } = await rssConnector(source, serving(fixture("rss2.xml")));
     expect(entries).toHaveLength(3);
     expect(entries[0]).toMatchObject({
       title: "Spring release: what changes for admins",
@@ -58,7 +58,7 @@ describe("rssConnector", () => {
   });
 
   it("parses Atom", async () => {
-    const entries = await rssConnector(source, serving(fixture("atom.xml")));
+    const { entries } = await rssConnector(source, serving(fixture("atom.xml")));
     expect(entries).toHaveLength(3);
     expect(entries[0]).toMatchObject({
       title: "Flow patterns worth knowing",
@@ -74,7 +74,7 @@ describe("rssConnector", () => {
   });
 
   it("parses a YouTube channel feed", async () => {
-    const entries = await rssConnector(source, serving(fixture("youtube.xml")));
+    const { entries } = await rssConnector(source, serving(fixture("youtube.xml")));
     expect(entries).toHaveLength(2);
     expect(entries[0]).toMatchObject({
       title: "Building a dashboard in ten minutes",
@@ -86,7 +86,7 @@ describe("rssConnector", () => {
 
   it("parses a Google Alerts feed", async () => {
     const deps: ConnectorDeps = { ...serving(fixture("google-alerts.xml")), now: () => new Date("2026-12-11T09:00:00Z") };
-    const entries = await rssConnector(source, deps);
+    const { entries } = await rssConnector(source, deps);
     expect(entries).toHaveLength(4);
     // Google puts the matched words in bold: the tags go, the words stay attached to their punctuation.
     expect(entries[0]?.title).toBe("L'action Salesforce recule sous l'effet de la pression vendeuse - Traders Union");
@@ -111,16 +111,16 @@ describe("rssConnector", () => {
       title: "T",
       items: [{ id: "1", url: "https://x.test/j", title: "JSON item", summary: "JSON text", date_published: "2026-11-02T10:00:00Z" }],
     });
-    expect(await rssConnector(source, serving(rdf))).toEqual([
+    expect((await rssConnector(source, serving(rdf))).entries).toEqual([
       { url: "https://x.test/a", title: "RDF item", excerpt: "RDF text", publishedAt: new Date("2026-11-01T10:00:00Z") },
     ]);
-    expect(await rssConnector(source, serving(json))).toEqual([
+    expect((await rssConnector(source, serving(json))).entries).toEqual([
       { url: "https://x.test/j", title: "JSON item", excerpt: "JSON text", publishedAt: new Date("2026-11-02T10:00:00Z") },
     ]);
   });
 
   it("strips HTML from the excerpt", async () => {
-    const entries = await rssConnector(source, serving(fixture("rss2.xml")));
+    const { entries } = await rssConnector(source, serving(fixture("rss2.xml")));
     for (const entry of entries) {
       expect(entry.excerpt).not.toContain("<");
       expect(entry.excerpt.length).toBeLessThanOrEqual(500);
@@ -134,19 +134,90 @@ describe("rssConnector", () => {
     const xml = rssWithItems(
       "<item><title>Fish &amp;amp; &lt;b&gt;Chips&lt;/b&gt;</title><link>https://x.test/f</link></item>",
     );
-    const entries = await rssConnector(source, serving(xml));
+    const { entries } = await rssConnector(source, serving(xml));
     expect(entries.map((e) => e.title)).toEqual(["Fish & Chips"]);
   });
 
   it("skips entries without a link or a title", async () => {
-    const entries = await rssConnector(source, serving(fixture("rss2.xml")));
+    const { entries } = await rssConnector(source, serving(fixture("rss2.xml")));
     expect(entries.map((e) => e.url)).not.toContain("https://blog.example.test/posts/no-title");
     expect(entries.map((e) => e.title)).not.toContain("Entry without a link");
     expect(entries.every((e) => e.url !== "" && e.title !== "")).toBe(true);
   });
 
+  it("counts the entries without a link or a title as dropped", async () => {
+    const result = await rssConnector(source, serving(fixture("rss2.xml")));
+    expect(result.dropped).toBe(2);
+    expect(result.entries).toHaveLength(3);
+  });
+
+  it("counts a title that cleans to nothing as dropped", async () => {
+    const xml = rssWithItems(
+      [
+        "<item><title>&lt;br/&gt;</title><link>https://x.test/empty</link></item>",
+        "<item><title>Fine</title><link>https://x.test/fine</link></item>",
+        "<item><title>No link</title></item>",
+        "<item><link>https://x.test/no-title</link></item>",
+      ].join(""),
+    );
+    const result = await rssConnector(source, serving(xml));
+    expect(result.entries.map((e) => e.title)).toEqual(["Fine"]);
+    expect(result.dropped).toBe(3);
+  });
+
+  it("does not count the entries beyond the limit of 50 as dropped", async () => {
+    const dated = Array.from({ length: 60 }, (_, i) => {
+      const date = new Date(Date.UTC(2026, 9, 1 + i, 10));
+      return `<item><title>Item ${i}</title><link>https://x.test/${i}</link><pubDate>${date.toUTCString()}</pubDate></item>`;
+    }).join("");
+    // Sorted last (no date), after the 50 that are kept: never looked at, so not a loss.
+    const markupOnly = "<item><title>&lt;br/&gt;</title><link>https://x.test/empty</link></item>";
+    const result = await rssConnector(source, serving(rssWithItems(dated + markupOnly)));
+    expect(result.entries).toHaveLength(50);
+    expect(result.dropped).toBe(0);
+  });
+
+  describe("relative links", () => {
+    const linkOf = async (link: string, feedUrl = "https://blog.example.test/news/feed.xml") => {
+      const xml = rssWithItems(`<item><title>T</title><link>${link}</link></item>`);
+      const { entries, dropped } = await rssConnector({ ...source, url: feedUrl }, serving(xml));
+      return { url: entries[0]?.url, dropped };
+    };
+
+    it("resolves a path-absolute link against the address of the feed", async () => {
+      expect(await linkOf("/posts/a")).toEqual({ url: "https://blog.example.test/posts/a", dropped: 0 });
+    });
+
+    it("resolves a path-relative link against the address of the feed", async () => {
+      expect(await linkOf("posts/a")).toEqual({ url: "https://blog.example.test/news/posts/a", dropped: 0 });
+    });
+
+    it("resolves a protocol-relative link with the scheme of the feed", async () => {
+      expect(await linkOf("//other.example.test/a")).toEqual({ url: "https://other.example.test/a", dropped: 0 });
+    });
+
+    it("resolves a query-only link", async () => {
+      expect(await linkOf("?id=3")).toEqual({ url: "https://blog.example.test/news/feed.xml?id=3", dropped: 0 });
+    });
+
+    it("leaves an absolute link as it is", async () => {
+      expect(await linkOf("https://x.test/a?utm_source=rss")).toEqual({ url: "https://x.test/a?utm_source=rss", dropped: 0 });
+    });
+
+    it("resolves the relative links of an Atom feed", async () => {
+      const xml = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>T</title><id>x</id><updated>2026-12-01T00:00:00Z</updated><entry><title>E</title><id>1</id><updated>2026-12-01T00:00:00Z</updated><link href="/posts/e"/></entry></feed>`;
+      const { entries } = await rssConnector(source, serving(xml));
+      expect(entries.map((e) => e.url)).toEqual(["https://blog.example.test/posts/e"]);
+    });
+
+    it("leaves a link that cannot be resolved to the collector, which counts it", async () => {
+      const { url } = await linkOf("http://");
+      expect(url).toBe("http://");
+    });
+  });
+
   it("keeps an entry with an unreadable date, with publishedAt null", async () => {
-    const entries = await rssConnector(source, serving(fixture("atom.xml")));
+    const { entries } = await rssConnector(source, serving(fixture("atom.xml")));
     const odd = entries.find((e) => e.url === "https://community.example.test/posts/odd-date");
     expect(odd).toBeDefined();
     expect(odd?.publishedAt).toBeNull();
@@ -162,7 +233,7 @@ describe("rssConnector", () => {
         "<item><title>Bad date</title><link>https://x.test/bad</link><pubDate>whenever</pubDate></item>",
       ].join(""),
     );
-    const entries = await rssConnector(source, serving(xml));
+    const { entries } = await rssConnector(source, serving(xml));
     expect(entries.map((e) => e.title)).toEqual(["New", "Old", "No date", "Bad date"]);
   });
 
@@ -173,7 +244,7 @@ describe("rssConnector", () => {
         "<item><title>Far</title><link>https://x.test/far</link><pubDate>Wed, 09 Dec 2026 13:00:00 GMT</pubDate></item>",
       ].join(""),
     );
-    const entries = await rssConnector(source, serving(xml));
+    const { entries } = await rssConnector(source, serving(xml));
     expect(entries.find((e) => e.title === "Soon")?.publishedAt).toEqual(new Date("2026-12-09T11:00:00Z"));
     expect(entries.find((e) => e.title === "Far")?.publishedAt).toBeNull();
   });
@@ -187,7 +258,7 @@ describe("rssConnector", () => {
         return `<item><title>Item ${i}</title><link>https://x.test/${i}</link><pubDate>${date.toUTCString()}</pubDate></item>`;
       })
       .join("");
-    const entries = await rssConnector(source, serving(rssWithItems(items)));
+    const { entries } = await rssConnector(source, serving(rssWithItems(items)));
     const newest = Array.from({ length: 50 }, (_, k) => `Item ${59 - k}`);
     expect(entries.map((e) => e.title)).toEqual(newest);
   });
@@ -198,7 +269,7 @@ describe("rssConnector", () => {
       const date = new Date(Date.UTC(2026, 9, 1 + i, 10));
       return `<item><title>Item ${i}</title><link>https://x.test/${i}</link><pubDate>${date.toUTCString()}</pubDate></item>`;
     }).join("");
-    const entries = await rssConnector(source, serving(rssWithItems(markupOnly + items)));
+    const { entries } = await rssConnector(source, serving(rssWithItems(markupOnly + items)));
     expect(entries).toHaveLength(50);
     expect(entries.map((e) => e.url)).not.toContain("https://x.test/empty");
     expect(entries[0]?.title).toBe("Item 49");

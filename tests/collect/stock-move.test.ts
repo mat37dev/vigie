@@ -66,7 +66,9 @@ function chart(bars: [string, number | null | string][], meta: Record<string, un
 }
 
 async function moves(body: string, overrides: Partial<StockMoveSourceConfig> = {}, now = DURING_SESSION) {
-  return stockMoveConnector({ ...source, ...overrides }, serving(body, now).deps);
+  const result = await stockMoveConnector({ ...source, ...overrides }, serving(body, now).deps);
+  expect(result.dropped).toBe(0);
+  return result.entries;
 }
 
 describe("stockMoveConnector", () => {
@@ -281,9 +283,39 @@ describe("packs:check with a stock-move source", () => {
 
     const rows = await checkPack(pack, { connectors, fetch: fetchBySymbol, now: () => DURING_SESSION });
 
-    expect(rows.map(({ status, error, entries, newest, passing }) => ({ status, error, entries, newest, passing }))).toEqual([
-      { status: "ok", error: undefined, entries: 2, newest: new Date("2026-12-03T21:00:00Z"), passing: 2 },
-      { status: "error", error: "HTTP 404 (no quote for this symbol)", entries: 0, newest: null, passing: 0 },
+    expect(
+      rows.map(({ status, error, entries, newest, newItems, filtered, tooOld, dropped }) => ({
+        status,
+        error,
+        entries,
+        newest,
+        newItems,
+        filtered,
+        tooOld,
+        dropped,
+      })),
+    ).toEqual([
+      // As in the first run above, the move of 2026-11-24 is more than 14 days old.
+      {
+        status: "ok",
+        error: undefined,
+        entries: 2,
+        newest: new Date("2026-12-03T21:00:00Z"),
+        newItems: 1,
+        filtered: 0,
+        tooOld: 1,
+        dropped: 0,
+      },
+      {
+        status: "error",
+        error: "HTTP 404 (no quote for this symbol)",
+        entries: 0,
+        newest: null,
+        newItems: 0,
+        filtered: 0,
+        tooOld: 0,
+        dropped: 0,
+      },
     ]);
   });
 });

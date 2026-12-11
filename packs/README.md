@@ -194,7 +194,7 @@ The same matching is used for `terms` and for axis `keywords`. The text tested i
 | RDF | `link` | `description`, else `content:encoded`, else the media description | `dc:date` |
 | JSON Feed | `url`, else `external_url` | `summary`, else `content_text`, else `content_html` | `date_published`, else `date_modified` |
 
-An entry without a title or without a link is skipped. A date that cannot be read, or that is more than 24 hours in the future, is treated as no date.
+An entry without a title or without a link is skipped and counted as dropped. A link that is relative to the feed (`/posts/a`, `posts/a`, `//host/a`, `?id=3`) is read against the address of the feed; `xml:base` is not supported. A date that cannot be read, or that is more than 24 hours in the future, is treated as no date.
 
 A `sec-filings` source gives one entry per filing of its forms:
 
@@ -202,7 +202,7 @@ A `sec-filings` source gives one entry per filing of its forms:
 |---|---|---|---|
 | `<company> files <form> (<day>)`, the day being the report date (the period of a 10-Q, the event of an 8-K), else the filing date; followed by `: <description>` when the primary document's description says more than the form | the filing's index page on `sec.gov`, which lists its documents | for an 8-K, its items with their names (`Item 2.02 Results of Operations and Financial Condition; Item 9.01 ...`); else empty | the time the SEC accepted the filing, else the filing date at midnight UTC |
 
-A row of the index that is malformed (no accession number) is skipped; a body that is not a submissions index is an error (`not a filings index`).
+A row of the index that is malformed (no accession number) is skipped and counted as dropped; a body that is not a submissions index is an error (`not a filings index`).
 
 A `stock-move` source gives one entry per trading day that moved enough:
 
@@ -218,7 +218,7 @@ Of an item the collector keeps the title, the link, the date, the source and thi
 
 | Limit | Value |
 |---|---|
-| Entries taken per source and per run | the 50 most recent; entries without a date come after the dated ones |
+| Entries taken per source and per run | the 50 most recent; entries without a date come after the dated ones. The entries beyond the 50 are left out and not counted anywhere. |
 | Time allowed for one feed | 15 seconds, for the request and the download together |
 | Size of a feed | 5 MiB; a larger one is an error (`body larger than 5 MB`). A SEC submissions index may weigh 20 MiB, as those of large companies exceed 4 MiB. |
 | Age | An entry is ignored when it was published more than 14 days before the previous successful run of its source, or before now on the source's first run. Exactly 14 days is kept. Entries with no date are never too old. Ignored entries are not stored. |
@@ -227,6 +227,8 @@ Of an item the collector keeps the title, the link, the date, the source and thi
 | Schedule | The scheduled workflow runs three times a day (05:17, 11:17 and 17:17 UTC), so a new source or term takes effect at the next run. |
 
 The canonical URL drops the fragment (`#...`), the parameters `utm_*`, `fbclid`, `gclid`, `mc_cid`, `mc_eid` and `igshid`, and trailing slashes, and unwraps Google redirect links (`google.com/url?...`, as in Google Alerts feeds). The host is compared in lower case. `http` and `https` are different addresses, and so are a host with and without `www.`. The same address in two packs is stored once in each.
+
+An entry that cannot be used is dropped: it has no link or no title (or a title that is only markup), or its link is not an `http` or `https` address (`mailto:`, `javascript:`, ...). Dropped entries are not stored; `npm run collect` and `packs:check` count them in a `dropped` column.
 
 A source that fails (HTTP error, timeout, not a feed, missing setting, ...) is reported and retried at the next run; the other sources are not affected.
 
@@ -263,17 +265,20 @@ home-gardening/pack.yml: colour: unknown field
 
 The path of a field is written `axes[0].keywords.fr` or `sources[1].owner`, counting from zero. It also checks that the `id` equals the folder name and that ids are unique. CI runs it on every pull request.
 
-`packs:check -- <id>` (without an id, every pack) fetches every source of the pack live and shows what the filter would keep. It writes nothing and does not apply the age limit:
+`packs:check -- <id>` (without an id, every pack) fetches every source of the pack live and shows what a first collection would store. It goes through the same code as the collector (link normalisation, age limit counted from now, duplicates inside the batch, filter) and writes nothing:
 
 ```
-source       status  entries  newest      passing
-green-thumb  ok           50  2026-12-07  50/50
-garden-news  ok           20  2026-12-08  3/20
-2 sources: 2 ok, 0 French ok; categories among ok sources: 2 (experts, press)
+source       status  entries  newest      new  filtered  too old  dropped
+green-thumb  ok           50  2026-12-07   38         4        8        0
+garden-news  ok           20  2026-12-08    3        17        0        0
+old-blog     stale        12  2026-07-14    0         0       12        0
+3 sources: 3 ok (1 stale), 0 French ok; categories among ok sources: 2 (experts, press)
 ```
 
 - `entries` is how many usable entries the source gave (feed entries, filings), 50 at most; `newest` is the date of the most recent one, or `-` when no entry has a date.
-- `passing` is `passing/entries`: how many of them would be stored as `new` with the source's own `filter`. A `terms` source with `0/50` means the terms do not fit that feed: fix the terms, or use `filter: all` if the feed is wholly on topic. A source with `all` always shows `n/n`.
+- `new` is how many of them would be stored as `new` by a first run, with the source's own `filter`. A `terms` source with `0` new and many `filtered` means the terms do not fit that feed: fix the terms, or use `filter: all` if the feed is wholly on topic.
+- `filtered` would be stored as `filtered`; `too old` is refused by the age limit; `dropped` cannot be used (no link or title, or a link that is no `http(s)` address). Entries that repeat an address already given by the same source are in none of the columns.
+- A source that answers but looks dead shows `stale` instead of `ok`: its most recent entry is older than 90 days, or no entry has a date (this includes a feed with no entry). `stale` is not a failure: the source counts as ok in the last line, which also gives the number of stale sources.
 - A failed source shows `error: <reason>` instead of `ok`, for example `HTTP 503`, `timeout after 15000 ms`, `not a feed`, `SEC_CONTACT is not set`, `no quote for this symbol` or `network error: ...`. It reads `.env`, like the collector, so `SEC_CONTACT` can be set there. The command still exits with code 0; it exits with code 1 only when a pack file is invalid or the pack id is unknown.
 - The last line counts the sources that answered, how many of them are French, and which categories they cover.
 
@@ -371,5 +376,5 @@ The filtered entries are not lost. If `semis` were added to `terms`, the French 
 
 1. Create the folder `packs/<id>/`, with an id that follows the slug rule.
 2. Write `pack.yml` and `sources.yml` as described above. Set `id` in `pack.yml` to the folder name, and give every source an `owner`.
-3. Run `npm run packs:validate`, then `npm run packs:check -- <id>`, and adjust the terms until the `passing` column looks right.
+3. Run `npm run packs:validate`, then `npm run packs:check -- <id>`, and adjust the terms until the `new` and `filtered` columns look right.
 4. Open a pull request. CI runs the validation.

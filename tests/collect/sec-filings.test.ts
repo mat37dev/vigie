@@ -64,7 +64,7 @@ describe("secFilingsConnector", () => {
 
   it("turns each filing of a wanted form into an entry, newest first", async () => {
     const { deps } = serving(recorded);
-    const entries = await secFilingsConnector(source, deps);
+    const { entries } = await secFilingsConnector(source, deps);
 
     expect(entries).toEqual([
       {
@@ -97,7 +97,7 @@ describe("secFilingsConnector", () => {
 
   it("keeps only the forms of the source, ignoring case, and adds a description that says more than the form", async () => {
     const { deps } = serving(recorded);
-    const entries = await secFilingsConnector({ ...source, forms: ["s-8"] }, deps);
+    const { entries } = await secFilingsConnector({ ...source, forms: ["s-8"] }, deps);
 
     expect(entries.map((entry) => entry.title)).toEqual([
       "Salesforce, Inc. files S-8 (2026-12-03)",
@@ -113,11 +113,11 @@ describe("secFilingsConnector", () => {
       { accessionNumber: "0000000001-26-000002", form: "8-K/A", filingDate: "2026-12-01", items: "5.02" },
       { accessionNumber: "0000000001-26-000001", form: "8-K", filingDate: "2026-11-30", items: "8.01" },
     ]);
-    expect((await secFilingsConnector(source, serving(body).deps)).map((entry) => entry.title)).toEqual([
+    expect((await secFilingsConnector(source, serving(body).deps)).entries.map((entry) => entry.title)).toEqual([
       "Example Corp files 8-K (2026-11-30)",
     ]);
 
-    const amended = await secFilingsConnector({ ...source, forms: ["8-K/A"] }, serving(body).deps);
+    const { entries: amended } = await secFilingsConnector({ ...source, forms: ["8-K/A"] }, serving(body).deps);
     expect(amended).toMatchObject([
       { title: "Example Corp files 8-K/A (2026-12-01)", excerpt: "Item 5.02 Departure or Appointment of Directors or Certain Officers" },
     ]);
@@ -125,7 +125,7 @@ describe("secFilingsConnector", () => {
 
   it("dates a filing without acceptance time by its filing day and titles it with that day without report date", async () => {
     const body = index([{ accessionNumber: "0000000001-26-000001", form: "10-K", filingDate: "2026-11-30" }]);
-    const [entry] = await secFilingsConnector(source, serving(body).deps);
+    const { entries: [entry] } = await secFilingsConnector(source, serving(body).deps);
 
     expect(entry).toMatchObject({
       title: "Example Corp files 10-K (2026-11-30)",
@@ -133,13 +133,17 @@ describe("secFilingsConnector", () => {
     });
   });
 
-  it("skips malformed rows and keeps the others", async () => {
+  it("skips malformed rows of a wanted form, counts them as dropped, and keeps the others", async () => {
     const body = index([
       { accessionNumber: "not-an-accession", form: "8-K", filingDate: "2026-12-01" },
       { accessionNumber: "", form: "8-K", filingDate: "2026-12-01" },
+      // A form the source does not ask for is not a loss, whatever its accession number.
+      { accessionNumber: "not-an-accession", form: "4", filingDate: "2026-12-01" },
       { accessionNumber: "0000000001-26-000001", form: "8-K", filingDate: "nonsense", acceptanceDateTime: "nonsense" },
     ]);
-    const entries = await secFilingsConnector(source, serving(body).deps);
+    const { entries, dropped } = await secFilingsConnector(source, serving(body).deps);
+
+    expect(dropped).toBe(2);
 
     expect(entries).toEqual([
       {
@@ -155,7 +159,7 @@ describe("secFilingsConnector", () => {
     const body = JSON.stringify({
       filings: { recent: { accessionNumber: ["0000000001-26-000001"], filingDate: ["2026-12-01"], form: ["8-K"] } },
     });
-    const [entry] = await secFilingsConnector(source, serving(body).deps);
+    const { entries: [entry] } = await secFilingsConnector(source, serving(body).deps);
 
     expect(entry.title).toBe("Salesforce filings files 8-K (2026-12-01)");
   });
@@ -167,7 +171,7 @@ describe("secFilingsConnector", () => {
       filingDate: "2026-11-01",
       acceptanceDateTime: new Date(Date.UTC(2026, 9, 1 + i)).toISOString(),
     }));
-    const entries = await secFilingsConnector(source, serving(index(rows)).deps);
+    const { entries } = await secFilingsConnector(source, serving(index(rows)).deps);
 
     expect(entries).toHaveLength(50);
     expect(entries[0].publishedAt).toEqual(new Date(Date.UTC(2026, 9, 60)));
@@ -239,7 +243,7 @@ describe("secFilingsConnector", () => {
 
   it("accepts an index larger than a feed may be", async () => {
     const padded = recorded.replace('"name"', `"padding": "${"x".repeat(6 * 1024 * 1024)}", "name"`);
-    const entries = await secFilingsConnector(source, serving(padded).deps);
+    const { entries } = await secFilingsConnector(source, serving(padded).deps);
 
     expect(entries).toHaveLength(4);
   });
@@ -294,7 +298,7 @@ describe("collecting a sec-filings source", () => {
       const first = await runCollect(db, [pack], deps);
       // Four filings are older than 14 days; of the others, the S-8 matches no term.
       expect(first.sources).toEqual([
-        { id: "crm/salesforce-filings", status: "ok", fetched: 7, inserted: 2, filtered: 1, duplicates: 0, tooOld: 4 },
+        { id: "crm/salesforce-filings", status: "ok", fetched: 7, inserted: 2, filtered: 1, duplicates: 0, tooOld: 4, dropped: 0 },
       ]);
       const stored = await db
         .select({ url: items.url, title: items.title, state: items.state, publishedAt: items.publishedAt })
@@ -344,9 +348,12 @@ describe("packs:check with a sec-filings source", () => {
 
     vi.stubEnv("SEC_CONTACT", CONTACT);
     const rows = await checkPack(pack, { connectors, fetch: fetchRecorded, now: () => NOW });
-    expect(rows.map(({ status, entries, newest, passing }) => ({ status, entries, newest, passing }))).toEqual([
-      { status: "ok", entries: 4, newest: new Date("2026-12-02T23:25:09.000Z"), passing: 4 },
-      { status: "ok", entries: 4, newest: new Date("2026-12-02T23:25:09.000Z"), passing: 1 },
+    const newest = new Date("2026-12-02T23:25:09.000Z");
+    expect(
+      rows.map(({ status, entries, newest, newItems, filtered, tooOld, dropped }) => ({ status, entries, newest, newItems, filtered, tooOld, dropped })),
+    ).toEqual([
+      { status: "ok", entries: 4, newest, newItems: 2, filtered: 0, tooOld: 2, dropped: 0 },
+      { status: "ok", entries: 4, newest, newItems: 1, filtered: 1, tooOld: 2, dropped: 0 },
     ]);
 
     vi.stubEnv("SEC_CONTACT", undefined);
