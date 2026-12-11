@@ -170,7 +170,8 @@
     "articles": "Articles",
     "sources": "État des sources",
     "signOut": "Se déconnecter",
-    "toReviewCount": "{count, plural, one {# fiche à relire} other {# fiches à relire}}"
+    "toReviewCount": "{count, plural, one {# fiche à relire} other {# fiches à relire}}",
+    "account": "Mon compte"
   },
   "Inbox": {
     "title": "Boîte à trier",
@@ -809,5 +810,26 @@
     "article": "Article",
     "feedLink": "Suivre dans un lecteur de flux : flux RSS",
     "feedName": "{name} : flux RSS"
+  },
+  "Account": {
+    "title": "Mon compte",
+    "signedInAs": "Connecté en tant que {name} ({email}).",
+    "passwordTitle": "Changer de mot de passe",
+    "passwordIntro": "Vos autres sessions, sur d'autres appareils ou navigateurs, sont déconnectées une fois le mot de passe changé.",
+    "current": "Mot de passe actuel",
+    "next": "Nouveau mot de passe",
+    "nextHint": "Entre {min} et {max} caractères. Une phrase de quelques mots se retient facilement.",
+    "confirm": "Nouveau mot de passe, à nouveau",
+    "submit": "Changer le mot de passe",
+    "result": {
+      "done": "Votre mot de passe est changé. Vos autres sessions sont déconnectées.",
+      "sessionsKept": "Votre mot de passe est changé, mais vos autres sessions n'ont pas pu être déconnectées. Déconnectez-vous sur ces appareils.",
+      "mismatch": "Les deux nouveaux mots de passe diffèrent.",
+      "length": "Le nouveau mot de passe doit compter entre {min} et {max} caractères.",
+      "wrongCurrent": "Le mot de passe actuel n'est pas le bon.",
+      "rateLimited": "Trop de tentatives. Attendez quelques minutes, puis réessayez.",
+      "signedOut": "Votre session a pris fin. Reconnectez-vous.",
+      "failed": "Le mot de passe n'a pas pu être changé. Réessayez."
+    }
   }
 }

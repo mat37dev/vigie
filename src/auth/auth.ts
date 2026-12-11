@@ -58,6 +58,8 @@ function buildAuth(options: CreateAuthOptions) {
       storage: "database",
       customRules: {
         "/sign-in/email": { window: SIGN_IN_WINDOW_SECONDS, max: SIGN_IN_MAX_ATTEMPTS },
+        // The current password is checked here too: the same limit keeps it from being guessed.
+        "/change-password": { window: SIGN_IN_WINDOW_SECONDS, max: SIGN_IN_MAX_ATTEMPTS },
       },
     },
     advanced: { useSecureCookies: usesSecureCookies(), ipAddress: readIpAddressOptions() },

@@ -122,9 +122,9 @@ $env:PASSWORD_FILE = "$HOME\vigie-password.txt"
 npm run user:create
 ```
 
-The password must be 12 to 128 characters long. The handle is the member's GitHub login, matched against the `owner` of the sources; it is stored in lower case and must be unique. Delete the password file afterwards. The login page is at `/fr/login` and `/en/login`.
+The password must be 12 to 128 characters long. The handle is the member's GitHub login, matched against the `owner` of the sources; it is stored in lower case and must be unique. Delete the password file afterwards. The login page is at `/fr/login` and `/en/login`. Once signed in, a member changes their password on the account page (`/<locale>/app/account`, "Account" in the header): the current password, then the new one twice, with the same length rule; their other sessions are signed out.
 
-Sign-in attempts are limited to 5 per 300 seconds, counted per client address. By default the address is read from the `X-Forwarded-For` header and trusted only when it holds a single address, which is reliable on a host that overwrites the header (Vercel does). Behind any other proxy, set `TRUSTED_PROXIES` before exposing the site (see [Self-hosting settings](#self-hosting-settings)). Set `BETTER_AUTH_URL` to the origin the site is served from.
+Sign-in attempts, and attempts to change one's password, are each limited to 5 per 300 seconds, counted per client address. By default the address is read from the `X-Forwarded-For` header and trusted only when it holds a single address, which is reliable on a host that overwrites the header (Vercel does). Behind any other proxy, set `TRUSTED_PROXIES` before exposing the site (see [Self-hosting settings](#self-hosting-settings)). Set `BETTER_AUTH_URL` to the origin the site is served from.
 
 ## The inbox
 

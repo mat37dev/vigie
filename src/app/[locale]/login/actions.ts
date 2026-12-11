@@ -4,18 +4,9 @@ import { parseSetCookieHeader, toCookieOptions } from "better-auth/cookies";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/auth";
+import { authRequest } from "@/auth/handler";
 import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
-
-// Request headers the auth handler needs to check the origin and to rate-limit by client.
-const FORWARDED_HEADERS = ["origin", "referer", "user-agent", "x-forwarded-for"];
-
-function authUrl(requestHeaders: Headers): URL {
-  const proto = requestHeaders.get("x-forwarded-proto")?.split(",")[0]?.trim() || "http";
-  const host = requestHeaders.get("host") || "localhost:3000";
-  const base = process.env.BETTER_AUTH_URL || `${proto}://${host}`;
-  return new URL("/api/auth/sign-in/email", base);
-}
 
 /**
  * Signs in through the auth handler, not the server-side API, so that the
@@ -28,24 +19,13 @@ export async function signIn(formData: FormData): Promise<void> {
   }
 
   const requestHeaders = await headers();
-  const forwarded = new Headers({ "content-type": "application/json" });
-  for (const name of FORWARDED_HEADERS) {
-    const value = requestHeaders.get(name);
-    if (value) {
-      forwarded.set(name, value);
-    }
-  }
 
   let response: Response;
   try {
     response = await getAuth().handler(
-      new Request(authUrl(requestHeaders), {
-        method: "POST",
-        headers: forwarded,
-        body: JSON.stringify({
-          email: String(formData.get("email") ?? ""),
-          password: String(formData.get("password") ?? ""),
-        }),
+      authRequest(requestHeaders, "/sign-in/email", {
+        email: String(formData.get("email") ?? ""),
+        password: String(formData.get("password") ?? ""),
       }),
     );
   } catch (error) {

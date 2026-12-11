@@ -35,15 +35,18 @@ async function Shell({ locale, children }: { locale: string; children: React.Rea
           <NavLink href={`/${locale}/app/articles`}>{t("articles")}</NavLink>
           <NavLink href={`/${locale}/app/sources`}>{t("sources")}</NavLink>
         </nav>
-        <form action={signOut} className="ml-auto flex items-center">
-          <input type="hidden" name="locale" value={locale} />
-          <button
-            type="submit"
-            className="inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-[0.9375rem] text-muted underline underline-offset-[0.15em] hover:text-ink"
-          >
-            {t("signOut")}
-          </button>
-        </form>
+        <div className="ml-auto flex items-center gap-x-6">
+          <NavLink href={`/${locale}/app/account`}>{t("account")}</NavLink>
+          <form action={signOut} className="flex items-center">
+            <input type="hidden" name="locale" value={locale} />
+            <button
+              type="submit"
+              className="inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-[0.9375rem] text-muted underline underline-offset-[0.15em] hover:text-ink"
+            >
+              {t("signOut")}
+            </button>
+          </form>
+        </div>
       </SiteHeader>
       {children}
     </>

@@ -138,3 +138,38 @@ test("signing out returns to a public page, and the inbox needs a sign-in again"
   await page.goto("/fr/app/inbox");
   await expect(page).toHaveURL(/\/fr\/login$/);
 });
+
+const NEW_PASSWORD = "smoke-test-new-password";
+
+test("a member changes their password from the account page", async () => {
+  await fillLogin(USER_PASSWORD);
+  await expect(page).toHaveURL(/\/fr\/app\/inbox$/);
+  await page.getByRole("link", { name: fr.App.account }).click();
+  await expect(page.getByRole("heading", { name: fr.Account.title, level: 1 })).toBeVisible();
+
+  await page.getByLabel(fr.Account.current).fill("not-the-right-password");
+  await page.getByLabel(fr.Account.next, { exact: true }).fill(NEW_PASSWORD);
+  await page.getByLabel(fr.Account.confirm).fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: fr.Account.submit }).click();
+  await expect(page.getByRole("alert").filter({ hasText: fr.Account.result.wrongCurrent })).toBeFocused();
+
+  await page.getByLabel(fr.Account.current).fill(USER_PASSWORD);
+  await page.getByLabel(fr.Account.next, { exact: true }).fill(NEW_PASSWORD);
+  await page.getByLabel(fr.Account.confirm).fill(NEW_PASSWORD);
+  await page.getByRole("button", { name: fr.Account.submit }).click();
+  await expect(page.getByRole("status").filter({ hasText: fr.Account.result.done })).toBeVisible();
+
+  // This browser stays signed in, on the new session.
+  await page.goto("/fr/app/inbox");
+  await expect(page).toHaveURL(/\/fr\/app\/inbox$/);
+});
+
+test("after the change the old password is refused and the new one signs in", async () => {
+  await page.getByRole("button", { name: fr.App.signOut }).click();
+  await expect(page).toHaveURL(/\/fr\/login$/);
+
+  await fillLogin(USER_PASSWORD);
+  await expect(page).toHaveURL(/\/fr\/login\?error=1$/);
+  await fillLogin(NEW_PASSWORD);
+  await expect(page).toHaveURL(/\/fr\/app\/inbox$/);
+});

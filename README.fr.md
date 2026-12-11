@@ -122,9 +122,9 @@ $env:PASSWORD_FILE = "$HOME\vigie-password.txt"
 npm run user:create
 ```
 
-Le mot de passe fait de 12 à 128 caractères. L'identifiant est celui du membre sur GitHub, comparé au champ `owner` des sources ; il est stocké en minuscules et doit être unique. Supprimer ensuite le fichier du mot de passe. La page de connexion est sur `/fr/login` et `/en/login`.
+Le mot de passe fait de 12 à 128 caractères. L'identifiant est celui du membre sur GitHub, comparé au champ `owner` des sources ; il est stocké en minuscules et doit être unique. Supprimer ensuite le fichier du mot de passe. La page de connexion est sur `/fr/login` et `/en/login`. Une fois connecté, un membre change son mot de passe sur la page de son compte (`/<locale>/app/account`, « Mon compte » dans l'en-tête) : le mot de passe actuel, puis le nouveau deux fois, avec la même règle de longueur ; ses autres sessions sont déconnectées.
 
-Les tentatives de connexion sont limitées à 5 par 300 secondes, comptées par adresse client. Par défaut, l'adresse est lue dans l'en-tête `X-Forwarded-For`, et n'est retenue que s'il n'en contient qu'une : c'est fiable chez un hébergeur qui réécrit cet en-tête (Vercel le fait). Derrière un autre proxy, définir `TRUSTED_PROXIES` avant d'exposer le site (voir [Réglages pour héberger soi-même](#réglages-pour-héberger-soi-même)). Définir `BETTER_AUTH_URL` avec l'origine à laquelle le site est servi.
+Les tentatives de connexion, et celles de changer de mot de passe, sont limitées chacune à 5 par 300 secondes, comptées par adresse client. Par défaut, l'adresse est lue dans l'en-tête `X-Forwarded-For`, et n'est retenue que s'il n'en contient qu'une : c'est fiable chez un hébergeur qui réécrit cet en-tête (Vercel le fait). Derrière un autre proxy, définir `TRUSTED_PROXIES` avant d'exposer le site (voir [Réglages pour héberger soi-même](#réglages-pour-héberger-soi-même)). Définir `BETTER_AUTH_URL` avec l'origine à laquelle le site est servi.
 
 ## La boîte à trier
 
