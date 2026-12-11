@@ -76,6 +76,8 @@ Besides feeds, a source can read the filings of a company with the US Securities
 
 A source can also watch the daily close of a US share (`type: stock-move`, see [packs/README.md](packs/README.md#stock-move)): a day whose close moved by at least a threshold, 5 % by default, becomes an item to triage, with the change and the date. The prices come from Yahoo Finance, free and without a key; there is no live price display.
 
+A source can also follow a Hacker News search (`type: hn-search`, see [packs/README.md](packs/README.md#hn-search)): the newest stories matching the query, optionally with a minimum of points, read from the official Hacker News search service, free and without a key.
+
 ### On a schedule
 
 `.github/workflows/collect.yml` runs the collector every two hours (at minute 17, UTC) and can be started by hand from the Actions tab or with `gh workflow run Collect`. It applies pending migrations first, and its run summary lists every source. The job runs in a GitHub environment named `collect`, which holds the connection string. To use it in your own copy of the repository, create that environment, open it to the `main` branch only, so that a workflow started from another branch can never read the production database, and add the secret to it:

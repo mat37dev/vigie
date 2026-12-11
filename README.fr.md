@@ -76,6 +76,8 @@ Outre les flux, une source peut lire les dépôts d'une société auprès de l'a
 
 Une source peut aussi suivre la clôture quotidienne d'une action cotée aux États-Unis (`type: stock-move`, voir [packs/README.md](packs/README.md#stock-move)) : un jour où la clôture a bougé d'au moins un seuil, 5 % par défaut, devient un élément à trier, avec la variation et la date. Les cours viennent de Yahoo Finance, gratuit et sans clé ; il n'y a pas d'affichage des cours en direct.
 
+Une source peut enfin suivre une recherche Hacker News (`type: hn-search`, voir [packs/README.md](packs/README.md#hn-search)) : les dernières histoires qui correspondent à la recherche, avec au besoin un minimum de points, lues sur le service de recherche officiel de Hacker News, gratuit et sans clé.
+
 ### Collecte planifiée
 
 `.github/workflows/collect.yml` lance la collecte toutes les deux heures (à la minute 17, UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. La tâche tourne dans un environnement GitHub nommé `collect`, qui garde l'adresse de connexion. Pour l'utiliser dans votre copie du dépôt, créez cet environnement, ouvrez-le à la seule branche `main`, pour qu'un workflow lancé depuis une autre branche ne puisse jamais lire la base de production, et ajoutez-y le secret :
