@@ -1,0 +1,85 @@
+{
+ "hits": [
+  {
+   "title": "Interwebs Intermaps – an art-history-style map of web design, 1991–2026",
+   "url": "https://interwebs-intermaps.com/",
+   "created_at": "2026-12-02T12:17:44Z",
+   "created_at_i": 1796213864,
+   "objectID": "50728134",
+   "points": 1,
+   "num_comments": 0,
+   "author": "ceciliafurlan",
+   "_tags": [
+    "story",
+    "author_ceciliafurlan",
+    "story_50728134"
+   ]
+  },
+  {
+   "title": "An Open Letter on the Future of the U.S. Web Design System [pdf]",
+   "url": "https://fedscoop.com/wp-content/uploads/sites/5/2026/09/Copy-of-USWDS-Open-Letter-for-publication.pdf",
+   "created_at": "2026-12-01T23:15:10Z",
+   "created_at_i": 1796166910,
+   "objectID": "50722429",
+   "points": 1,
+   "num_comments": 1,
+   "author": "stefankuehnel",
+   "_tags": [
+    "story",
+    "author_stefankuehnel",
+    "story_50722429"
+   ]
+  },
+  {
+   "title": "Technologists to create copy of GSA web design system amid AI-driven takeover",
+   "url": "https://www.nextgov.com/digital-government/2026/10/technologists-create-trustworthy-copy-gsa-web-design-system-amid-ai-driven-takeover/416368/",
+   "created_at": "2026-12-01T22:55:33Z",
+   "created_at_i": 1796165733,
+   "objectID": "50722228",
+   "points": 2,
+   "num_comments": 0,
+   "author": "stefankuehnel",
+   "_tags": [
+    "story",
+    "author_stefankuehnel",
+    "story_50722228"
+   ]
+  },
+  {
+   "title": "Ask HN: How do you hand off a <em>web design</em> to developers?",
+   "story_text": "<p>We use Figma &amp; Storybook.<p>What works for you?",
+   "created_at": "2026-12-02T15:00:00Z",
+   "created_at_i": 1796223600,
+   "objectID": "46100001",
+   "points": 3,
+   "num_comments": 2,
+   "author": "someone",
+   "_tags": [
+    "story",
+    "ask_hn"
+   ]
+  },
+  {
+   "title": "",
+   "url": "https://example.com/untitled",
+   "created_at_i": 1796220000,
+   "objectID": "46100002",
+   "_tags": [
+    "story"
+   ]
+  },
+  {
+   "title": "A story without an id",
+   "url": "https://example.com/no-id",
+   "created_at_i": 1796216400,
+   "_tags": [
+    "story"
+   ]
+  }
+ ],
+ "nbHits": 2939,
+ "page": 0,
+ "nbPages": 59,
+ "hitsPerPage": 50,
+ "query": "\"web design\""
+}

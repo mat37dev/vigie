@@ -96,7 +96,7 @@ The file has a single key, `sources`, holding a list (which may be empty). Sourc
 |---|---|---|---|---|
 | `id` | slug | yes | behaviour | Unique within the pack. The source is stored as `<pack>/<id>`. `manual` is reserved: it is the source of the items members add by hand, which is never fetched. |
 | `name` | string | yes | display | Name of the source, shown on the items and on the sources page. |
-| `type` | `rss`, `sec-filings` or `stock-move` | yes | behaviour | What the source is and how it is read. See [Source types](#source-types). |
+| `type` | `rss`, `sec-filings`, `stock-move` or `hn-search` | yes | behaviour | What the source is and how it is read. See [Source types](#source-types). |
 | `url` | string | for `rss` only | behaviour | Feed URL, `http` or `https`. Redirects are followed. The other types build their address from their own fields and reject a `url`. |
 | `lang` | `fr` or `en` | yes | descriptive | Language of the source. It is stored on its items and `packs:check` counts the French sources that answered; it does not change how entries are filtered. |
 | `category` | see below | yes | descriptive | Kind of source. `packs:check` counts the distinct categories among the sources that answered. |
@@ -165,6 +165,32 @@ The daily close of one share listed in the US. A trading day whose close moved b
 - Each run looks at the closes of the last 10 trading days whose session is over (16:00 in New York) and compares each with the previous available close. A holiday or a day without a close is skipped, so the day after it is compared with the last close before it. A share listed outside the US is refused (`not a US listing`).
 - The title is neutral, `CRM +5.2 % on 2026-12-08` or `CRM −6.1 % on 2026-12-08` (with a real minus sign); the excerpt is `Close 174.69 (previous 183.38)`. The title does not hold the company's name, so with `filter: terms` a move passes only if a pack term is the ticker: use `filter: all`.
 
+#### `hn-search`
+
+The newest stories of Hacker News that match a search, read from its official search service (Algolia).
+
+| Field | Type | Required | Effect | Description |
+|---|---|---|---|---|
+| `query` | string | yes | behaviour | The search, up to 200 characters. Words are all required; `"…"` asks for an exact phrase (quote the whole value in YAML: `'"web design"'`). |
+| `points` | whole number | no | behaviour | Only stories with at least that many points. Without it, every new story counts. |
+
+```yaml
+  - id: hn-figma
+    name: "Hacker News search: Figma"
+    type: hn-search
+    query: Figma
+    points: 20
+    lang: en
+    category: communities
+    method: pull
+    owner: octocat
+    filter: terms
+```
+
+- The data comes from `https://hn.algolia.com/api/v1/search_by_date`, free and without a key. Only stories are read (no comments), the 50 newest, and typo tolerance is off, so `Figma` does not also bring back `Sigma`.
+- The search looks at the title, the link, the author and the text of a story, so an "Ask HN" or "Show HN" that only mentions the query in its text is found too; `filter: terms` then checks the pack terms on the title and that text.
+- `points` is read when the collector runs: a story that reaches the threshold a few hours after it was posted is collected at the next run, within the age limit.
+
 ## How terms match
 
 The same matching is used for `terms` and for axis `keywords`. The text tested is the title followed by the excerpt (both cleaned of HTML tags, entities decoded). The excerpt is the feed's short description, cut to 500 characters, and the title is cut to 300: what comes after is not seen.
@@ -211,6 +237,14 @@ A `stock-move` source gives one entry per trading day that moved enough:
 | `<symbol> <+x.x %, or −x.x %> on <day>` | the share's daily prices on Yahoo Finance, with the day in the address (`https://finance.yahoo.com/quote/CRM/history?d=2026-12-08`), so that each day is its own item and a day seen again at the next run is a duplicate | `Close <close> (previous <previous close>)` | that day at 16:00 in New York |
 
 An unknown symbol is an error (`HTTP 404 (no quote for this symbol)` or `no quote for this symbol`), and so is an answer that is not a price series (`not a quote series`). A day without a close is skipped without error; fewer than two closes give no entry.
+
+An `hn-search` source gives one entry per story:
+
+| Title | Link | Excerpt | Date |
+|---|---|---|---|
+| the story's title | the story's own link, so the same article brought by a feed is a duplicate rather than a second item; the discussion on Hacker News (`https://news.ycombinator.com/item?id=<id>`) for a story without a link | the text of an "Ask HN" or "Show HN" story, empty otherwise | when the story was posted |
+
+A story without a title or an id is skipped and counted as dropped; an answer that is not a search answer is an error (`not a search answer`).
 
 Of an item the collector keeps the title, the link, the date, the source and this short excerpt. The excerpt is private.
 
@@ -292,7 +326,7 @@ The collector copies the pack files into the database before every run, so the f
 
 | Change | What happens |
 |---|---|
-| Edit the `name`, `url`, `cik`, `forms`, `symbol`, `threshold`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with. |
+| Edit the `name`, `url`, `cik`, `forms`, `symbol`, `threshold`, `query`, `points`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with. |
 | Rename a source `id` | The new id is a new source with no history; the old one is marked removed. Items stay attached to the old source. As both feeds return the same addresses, nothing is stored twice. |
 | Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page. Its items stay in the inbox. |
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |

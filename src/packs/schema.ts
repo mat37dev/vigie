@@ -192,9 +192,28 @@ const stockMoveSource = z.strictObject({
     .default(DEFAULT_STOCK_MOVE_THRESHOLD),
 });
 
-export const SOURCE_TYPES = ["rss", "sec-filings", "stock-move"] as const;
+/**
+ * A search of the Hacker News stories, read from the official search service (Algolia). There is no `url`:
+ * the address is built from the query and the minimum points.
+ */
+const hnSearchSource = z.strictObject({
+  ...sourceBase,
+  type: z.literal("hn-search"),
+  query: z
+    .string("must be the text to search, such as Figma or \"web design\"")
+    .trim()
+    .min(1, "must be the text to search, such as Figma or \"web design\"")
+    .max(200, "must be at most 200 characters"),
+  points: z
+    .number("must be a whole number of points, 0 or more")
+    .int("must be a whole number of points, 0 or more")
+    .min(0, "must be a whole number of points, 0 or more")
+    .optional(),
+});
 
-const source = z.discriminatedUnion("type", [rssSource, secFilingsSource, stockMoveSource], {
+export const SOURCE_TYPES = ["rss", "sec-filings", "stock-move", "hn-search"] as const;
+
+const source = z.discriminatedUnion("type", [rssSource, secFilingsSource, stockMoveSource, hnSearchSource], {
   // Without this, an unknown or missing type reads "Invalid input".
   error: (issue) =>
     issue.code === "invalid_union" ? `must be one of ${SOURCE_TYPES.map((type) => `"${type}"`).join(", ")}` : undefined,
@@ -211,6 +230,7 @@ export type SourceConfig = z.output<typeof source>;
 export type RssSourceConfig = Extract<SourceConfig, { type: "rss" }>;
 export type SecFilingsSourceConfig = Extract<SourceConfig, { type: "sec-filings" }>;
 export type StockMoveSourceConfig = Extract<SourceConfig, { type: "stock-move" }>;
+export type HnSearchSourceConfig = Extract<SourceConfig, { type: "hn-search" }>;
 /** The type of a stored source: a source type of the pack files, or `manual`. */
 export type SourceType = SourceConfig["type"] | "manual";
 export type Pack = { config: PackConfig; sources: SourceConfig[] };
@@ -225,6 +245,22 @@ export function stockChartUrl(symbol: string): string {
   return `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1mo&interval=1d`;
 }
 
+/**
+ * The newest Hacker News stories matching a query, from the official search service (free, no key). Typo
+ * tolerance is off, so `Figma` does not also find `Sigma`; the advanced syntax reads `"…"` as an exact phrase.
+ */
+export function hnSearchUrl(query: string, points?: number): string {
+  const params = new URLSearchParams({
+    query,
+    tags: "story",
+    hitsPerPage: "50",
+    typoTolerance: "false",
+    advancedSyntax: "true",
+  });
+  if (points !== undefined && points > 0) params.set("numericFilters", `points>=${points}`);
+  return `https://hn.algolia.com/api/v1/search_by_date?${params}`;
+}
+
 /** The address a source is read from: the `url` of a feed, or the one built from the other fields. */
 export function sourceAddress(source: SourceConfig): string {
   switch (source.type) {
@@ -234,6 +270,8 @@ export function sourceAddress(source: SourceConfig): string {
       return secSubmissionsUrl(source.cik);
     case "stock-move":
       return stockChartUrl(source.symbol);
+    case "hn-search":
+      return hnSearchUrl(source.query, source.points);
   }
 }
 

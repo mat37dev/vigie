@@ -51,9 +51,9 @@ async function problem(lines: string): Promise<string> {
 describe("source types", () => {
   it("names the known types when the type is unknown or missing", async () => {
     expect(await problem("    type: atom\n    url: https://example.org/feed\n")).toBe(
-      'sources[0].type: must be one of "rss", "sec-filings", "stock-move"',
+      'sources[0].type: must be one of "rss", "sec-filings", "stock-move", "hn-search"',
     );
-    expect(await problem("    url: https://example.org/feed\n")).toBe('sources[0].type: must be one of "rss", "sec-filings", "stock-move"');
+    expect(await problem("    url: https://example.org/feed\n")).toBe('sources[0].type: must be one of "rss", "sec-filings", "stock-move", "hn-search"');
   });
 
   it("still requires the url of a feed", async () => {
@@ -145,5 +145,38 @@ describe("stock-move sources", () => {
     expect(await problem("    type: stock-move\n    symbol: CRM\n    url: https://example.org/quote\n")).toBe(
       "sources[0].url: unknown field",
     );
+  });
+});
+
+describe("hn-search sources", () => {
+  it("takes a query, and builds the search address from it", async () => {
+    const pack = await load('    type: hn-search\n    query: \'"web design"\'\n');
+
+    expect(pack.sources[0]).toMatchObject({ type: "hn-search", query: '"web design"' });
+    expect(sourceAddress(pack.sources[0])).toBe(
+      "https://hn.algolia.com/api/v1/search_by_date?query=%22web+design%22&tags=story&hitsPerPage=50&typoTolerance=false&advancedSyntax=true",
+    );
+  });
+
+  it("adds the minimum points when there are some", async () => {
+    const pack = await load("    type: hn-search\n    query: Figma\n    points: 20\n");
+
+    expect(sourceAddress(pack.sources[0])).toContain("&numericFilters=points%3E%3D20");
+  });
+
+  it("requires a query and refuses a url", async () => {
+    expect(await problem("    type: hn-search\n")).toBe('sources[0].query: must be the text to search, such as Figma or "web design"');
+    expect(await problem('    type: hn-search\n    query: "  "\n')).toBe(
+      'sources[0].query: must be the text to search, such as Figma or "web design"',
+    );
+    expect(await problem("    type: hn-search\n    query: Figma\n    url: https://hnrss.org/newest\n")).toContain("url");
+  });
+
+  it("refuses points that are not a whole number of 0 or more", async () => {
+    for (const points of ["-1", "2.5", "many"]) {
+      expect(await problem(`    type: hn-search\n    query: Figma\n    points: ${points}\n`)).toBe(
+        "sources[0].points: must be a whole number of points, 0 or more",
+      );
+    }
   });
 });
