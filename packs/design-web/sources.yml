@@ -296,3 +296,12 @@ sources:
     method: push
     owner: D-Seonay
     filter: terms
+  - id: paris-web
+    name: Paris Web
+    url: https://www.paris-web.fr/atom.xml
+    type: rss
+    lang: fr
+    category: events
+    method: push
+    owner: D-Seonay
+    filter: all
