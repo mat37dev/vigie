@@ -6,6 +6,7 @@ import { getDb } from "@/db/client";
 import { errorPreview, formatDateTime, localized } from "@/inbox/format";
 import { listPacks, listSourceHealth } from "@/inbox/queries";
 import { pageFrame, pageTitle } from "@/components/ui";
+import { getLastCollectionAt, isCollectionLate } from "@/sources/last-collection";
 import { readjustmentPath } from "@/sources/readjustment";
 
 // Cells are left-aligned, except the numbers column, which adds its own alignment.
@@ -33,6 +34,8 @@ export default async function SourcesPage({ params }: Props) {
   const readjustment = await getTranslations({ locale, namespace: "Readjustment" });
   const db = getDb();
 
+  const lastCollectionAt = await getLastCollectionAt(db);
+  const collectionLate = isCollectionLate(lastCollectionAt, new Date());
   const packs = await listPacks(db);
   const sections = await Promise.all(
     packs.map(async (pack) => ({ pack, sources: await listSourceHealth(db, pack.id) })),
@@ -41,9 +44,17 @@ export default async function SourcesPage({ params }: Props) {
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
       <h1 className={pageTitle}>{t("title")}</h1>
+      <p className="mt-3 mb-0 text-muted">
+        {lastCollectionAt ? t("lastCollection", { date: formatDateTime(lastCollectionAt, locale) }) : t("noCollection")}
+      </p>
       <p className="mt-3 mb-0">
         <Link href={readjustmentPath(locale)}>{readjustment("link")}</Link>
       </p>
+      {collectionLate ? (
+        <p role="status" className="mt-6 mb-0 border-l-4 border-error bg-surface px-3.5 py-2.5">
+          {t("collectionLate")}
+        </p>
+      ) : null}
       {sections.length === 0 ? <p>{t("noPacks")}</p> : null}
       {sections.map(({ pack, sources }) => (
         <section key={pack.id} className="mt-10 first-of-type:mt-0">

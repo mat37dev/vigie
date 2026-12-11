@@ -1,4 +1,8 @@
-/** The times of the scheduled collection on GitHub Actions (`.github/workflows/collect.yml`), in UTC. */
+/**
+ * The default times of the self-hosted scheduler, in UTC. The scheduler is punctual, so three runs a day are
+ * enough; the workflow on GitHub Actions (`.github/workflows/collect.yml`) asks for more, because GitHub may
+ * delay or skip scheduled runs.
+ */
 export const DEFAULT_COLLECT_TIMES = "05:17,11:17,17:17";
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;

@@ -3,9 +3,9 @@ import { spawn } from "node:child_process";
 import { DEFAULT_COLLECT_TIMES, nextRunAt, parseTimes } from "../src/collect/schedule";
 
 /**
- * Runs `npm run collect` at the times of `COLLECT_TIMES` (UTC, default 05:17, 11:17 and 17:17, as on GitHub
- * Actions), and once at start unless `COLLECT_AT_START=false`. For a host without cron, such as the `scheduler`
- * service of compose.yaml. Each run is a child process, so a failed run never stops the next one, and runs never
+ * Runs `npm run collect` at the times of `COLLECT_TIMES` (UTC, default 05:17, 11:17 and 17:17), and once at
+ * start unless `COLLECT_AT_START=false`. For a host without cron, such as the `scheduler` service of
+ * compose.yaml. Each run is a child process, so a failed run never stops the next one, and runs never
  * overlap. Everything goes to the standard output.
  */
 
