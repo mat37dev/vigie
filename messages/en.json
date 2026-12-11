@@ -439,6 +439,9 @@
   },
   "Sources": {
     "title": "Source health",
+    "lastCollection": "Last collection: {date}",
+    "noCollection": "No collection yet",
+    "collectionLate": "No collection ran for more than a day. Look at the Collect workflow on GitHub (Actions tab), or at the scheduler's logs on a self-hosted install.",
     "noPacks": "No pack has been synced yet.",
     "name": "Source",
     "owner": "Owner",
