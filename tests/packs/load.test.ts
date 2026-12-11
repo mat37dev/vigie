@@ -112,6 +112,21 @@ describe("loadPacks", () => {
     expect(error.message).toContain("terms");
   });
 
+  it("rejects a term with a * before its end, and says how to fix it", async () => {
+    const error = await rejection("star-inside-term");
+
+    expect(error.file).toBe("web-performance/pack.yml");
+    expect(error.message).toContain("terms[1]");
+    expect(error.message).toContain("write each form in full");
+  });
+
+  it("rejects a keyword made only of *, and accepts one that ends with it", async () => {
+    const error = await rejection("star-inside-keyword");
+
+    expect(error.message).toContain("axes[0].keywords.en[1]");
+    expect(error.message).not.toContain("keywords.fr");
+  });
+
   it("rejects an unknown field of pack.yml and names the field and the file", async () => {
     const error = await rejection("unknown-field");
 

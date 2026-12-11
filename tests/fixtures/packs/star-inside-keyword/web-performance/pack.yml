@@ -1,0 +1,8 @@
+id: web-performance
+name: { fr: Performance web, en: Web performance }
+description: { fr: Veille., en: Watch. }
+terms: [core web vitals]
+axes:
+  - id: metrics
+    name: { fr: Mesures, en: Metrics }
+    keywords: { fr: ["mesure*"], en: [lcp, "*"] }

@@ -18,6 +18,15 @@ const text = z.string().trim().min(1, "must not be empty");
 
 const localized = z.strictObject({ fr: text, en: text });
 
+/**
+ * A pack term or axis keyword. A `*` only works as the last character (`agent*`): anywhere else it would be
+ * read as a plain character and the term would silently never match, so it is refused.
+ */
+const term = text.refine((value) => {
+  const stem = value.endsWith("*") ? value.slice(0, -1) : value;
+  return !stem.includes("*") && stem.trim() !== "";
+}, "a * only works at the end of a term, after at least one letter: write each form in full");
+
 // GitHub login rules: alphanumeric and single hyphens, no leading or trailing hyphen, 1-39 characters.
 export const githubLogin = z
   .string()
@@ -43,7 +52,7 @@ function rejectDuplicateIds(items: { id: string }[], list: string, ctx: z.Refine
 const axis = z.strictObject({
   id: slug,
   name: localized,
-  keywords: z.strictObject({ fr: z.array(text), en: z.array(text) }),
+  keywords: z.strictObject({ fr: z.array(term), en: z.array(term) }),
   queries: z.array(text).default([]),
 });
 
@@ -92,7 +101,7 @@ export const packConfigSchema = z
     id: slug,
     name: localized,
     description: localized,
-    terms: z.array(text).min(1, "must contain at least one term"),
+    terms: z.array(term).min(1, "must contain at least one term"),
     axes: z.array(axis).superRefine((axes, ctx) => rejectDuplicateIds(axes, "axis", ctx)),
     tags: z.array(text).default([]),
     // Optional rather than defaulted: the packs copied into the database before this field existed have none.
