@@ -483,7 +483,8 @@ describe("a filtered item seen again", () => {
       axes: ["components"],
     });
     expect(report).toMatchObject({ inserted: 1, filtered: 0, duplicates: 0, known: 0 });
-    expect(rows[0].alsoSeenIn).toEqual(["sf/all"]);
+    // The item moved to the source that promoted it; the one that first stored it is now the other source.
+    expect(rows[0].alsoSeenIn).toEqual(["sf/press"]);
   });
 
   it("is promoted when the pack terms change and the same source returns it again", async () => {
@@ -662,10 +663,36 @@ describe("what a duplicate is", () => {
 
     const promoted = await runOnly(packs, "all", [entry("x", off)]);
     expect(promoted).toMatchObject({ inserted: 1, filtered: 0, duplicates: 0, known: 0 });
-    expect(await db.select().from(items)).toMatchObject([{ state: "new", sourceId: "sf/all", alsoSeenIn: ["sf/all"] }]);
+    expect(await db.select().from(items)).toMatchObject([{ state: "new", sourceId: "sf/all", alsoSeenIn: ["sf/press"] }]);
     expect(await statsOf("sf/all")).toMatchObject({ newCount: 1, filteredCount: 0, duplicateCount: 0 });
     // The first source counted it as filtered, the second as new: counters are events of a source, not distinct items.
     expect(await statsOf("sf/press")).toMatchObject({ newCount: 0, filteredCount: 1, duplicateCount: 0 });
+  });
+
+  it("after a promotion, neither source counts the link as a duplicate when it gives it again", async () => {
+    const off = { title: "Unrelated news", excerpt: "nothing" };
+    const packs = [makePack("sf", [makeSource("press"), makeSource("all", { filter: "all" })])];
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "press", [entry("x", off)]);
+    await runOnly(packs, "all", [entry("x", off)]);
+
+    expect(await runOnly(packs, "press", [entry("x", off)])).toMatchObject({ inserted: 0, filtered: 0, duplicates: 0, known: 1 });
+    expect(await runOnly(packs, "all", [entry("x", off)])).toMatchObject({ inserted: 0, filtered: 0, duplicates: 0, known: 1 });
+    expect(await db.select().from(items)).toMatchObject([{ state: "new", sourceId: "sf/all", alsoSeenIn: ["sf/press"] }]);
+  });
+
+  it("a source that had sighted a filtered item and later promotes it is no longer listed as the other source", async () => {
+    const off = { title: "Unrelated news", excerpt: "nothing" };
+    const packs = [makePack("sf", [makeSource("press"), makeSource("blog")])];
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "press", [entry("x", off)]);
+    await runOnly(packs, "blog", [entry("x", off)]);
+    expect(await db.select().from(items)).toMatchObject([{ state: "filtered", sourceId: "sf/press", alsoSeenIn: ["sf/blog"] }]);
+
+    // The same link, now with a title that passes the terms of the pack.
+    const promoted = await runOnly(packs, "blog", [entry("x", { title: "LWC news", excerpt: "" })]);
+    expect(promoted).toMatchObject({ inserted: 1, duplicates: 0, known: 0 });
+    expect(await db.select().from(items)).toMatchObject([{ state: "new", sourceId: "sf/blog", alsoSeenIn: ["sf/press"] }]);
   });
 
   it("accounts for every fetched entry of a mixed batch exactly once", async () => {

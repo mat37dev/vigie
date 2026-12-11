@@ -168,7 +168,8 @@ export type StoredItem = {
  * given as passing (by another source of the pack, by the same one once the pack terms changed, or by a member
  * who adds it by hand). A link that another source stored is not changed, except that this source is added to
  * the item's `also_seen_in`, once: that is what tells a duplicate from an entry already known. Any other
- * existing row is left alone and not returned. A promotion by another source records the sighting too.
+ * existing row is left alone and not returned. A promotion by another source attaches the item to that source
+ * and keeps the previous one in `also_seen_in`.
  */
 export async function storeItems(db: Db, rows: NewItem[]): Promise<StoredItem[]> {
   const promotes = sql`(${items.state} = 'filtered' and excluded.state = 'new')`;
@@ -191,7 +192,13 @@ export async function storeItems(db: Db, rows: NewItem[]): Promise<StoredItem[]>
         collectedAt: whenPromoted(sql`excluded.collected_at`, sql`${items.collectedAt}`),
         sourceLabel: whenPromoted(sql`excluded.source_label`, sql`${items.sourceLabel}`),
         addedBy: whenPromoted(sql`excluded.added_by`, sql`${items.addedBy}`),
-        alsoSeenIn: sql`case when ${sighted} then array_append(${items.alsoSeenIn}, excluded.source_id) else ${items.alsoSeenIn} end`,
+        // A promotion by another source moves the item to that source: the previous one becomes the other source.
+        alsoSeenIn: sql`case
+          when ${promotes} and ${items.sourceId} <> excluded.source_id
+            then array_append(array_remove(${items.alsoSeenIn}, excluded.source_id), ${items.sourceId})
+          when ${sighted} then array_append(${items.alsoSeenIn}, excluded.source_id)
+          else ${items.alsoSeenIn}
+        end`,
       },
       setWhere: sql`${promotes} or ${sighted}`,
     })
