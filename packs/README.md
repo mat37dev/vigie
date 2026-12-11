@@ -224,7 +224,7 @@ Of an item the collector keeps the title, the link, the date, the source and thi
 | Age | An entry is ignored when it was published more than 14 days before the previous successful run of its source, or before now on the source's first run. Exactly 14 days is kept. Entries with no date are never too old. Ignored entries are not stored. |
 | Duplicates | An entry whose canonical URL is already stored in the pack is not stored again, whichever source it comes from (see below). It is a *duplicate* when another source of the pack stored it first, and is counted once for each source that gives it afterwards. It is *known* when the same source gave it before, when another source gives it again at a later run, or when it repeats inside the batch. |
 | Filtered items | Deleted 90 days after they were collected. The daily counts of each source stay. |
-| Schedule | The scheduled workflow runs three times a day (05:17, 11:17 and 17:17 UTC), so a new source or term takes effect at the next run. |
+| Schedule | The scheduled workflow runs every two hours (at minute 17, UTC), so a new source or term takes effect at the next run. |
 
 The canonical URL drops the fragment (`#...`), the parameters `utm_*`, `fbclid`, `gclid`, `mc_cid`, `mc_eid` and `igshid`, and trailing slashes, and unwraps Google redirect links (`google.com/url?...`, as in Google Alerts feeds). The host is compared in lower case. `http` and `https` are different addresses, and so are a host with and without `www.`. The same address in two packs is stored once in each.
 

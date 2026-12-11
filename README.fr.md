@@ -23,7 +23,7 @@ définir -> sources -> collecter -> qualifier -> publier -> réajuster
 
 ## État du projet
 
-Développement initial. La phase 1, la collecte, est en place : la veille Salesforce est collectée trois fois par jour et triée dans la boîte privée. Le site est en ligne sur https://vigie-tech.vercel.app ; ses pages publiques arrivent avec la phase suivante.
+Développement initial. La phase 1, la collecte, est en place : la veille Salesforce est collectée plusieurs fois par jour et triée dans la boîte privée. Le site est en ligne sur https://vigie-tech.vercel.app ; ses pages publiques arrivent avec la phase suivante.
 
 ## Packs
 
@@ -72,7 +72,7 @@ Une source peut aussi suivre la clôture quotidienne d'une action cotée aux Ét
 
 ### Collecte planifiée
 
-`.github/workflows/collect.yml` lance la collecte trois fois par jour (05 h 17, 11 h 17 et 17 h 17 UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. Pour l'utiliser dans votre copie du dépôt, ajoutez l'adresse de connexion comme secret du dépôt :
+`.github/workflows/collect.yml` lance la collecte toutes les deux heures (à la minute 17, UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. Pour l'utiliser dans votre copie du dépôt, ajoutez l'adresse de connexion comme secret du dépôt :
 
 ```
 gh secret set DATABASE_URL
@@ -80,9 +80,11 @@ gh secret set DATABASE_URL
 
 Si un pack a une source `sec-filings`, ajoutez le contact de la même façon (`gh secret set SEC_CONTACT`) : en secret, il reste hors des journaux publics des exécutions.
 
+GitHub traite les exécutions planifiées au mieux : il peut en retarder ou en sauter, d'où des exécutions plus nombreuses que nécessaire dans le workflow (une exécution qui ne trouve rien de nouveau coûte peu, car les liens déjà enregistrés sont ignorés), et il désactive les workflows planifiés après 60 jours sans activité dans le dépôt. La page des sources de l'espace privé indique quand la dernière collecte a eu lieu et prévient quand aucune n'a eu lieu depuis plus d'un jour.
+
 N'importe quelle base Postgres joignable depuis GitHub convient ; l'offre gratuite d'un Postgres hébergé suffit. Gardez une base ou une branche à part pour le développement local, afin que les essais de nouvelles sources n'atteignent jamais les données du site en ligne.
 
-Sur votre propre serveur, `npm run collect:schedule` fait de même sans GitHub : il collecte une fois au démarrage, puis aux heures de `COLLECT_TIMES` (UTC, les trois mêmes par défaut), et reste lancé. Le service `scheduler` de [Docker Compose](#héberger-soi-même-avec-docker-compose) l'utilise.
+Sur votre propre serveur, `npm run collect:schedule` fait de même sans GitHub : il collecte une fois au démarrage, puis aux heures de `COLLECT_TIMES` (UTC, 05 h 17, 11 h 17 et 17 h 17 par défaut ; ce planificateur est à l'heure, trois passages par jour suffisent), et reste lancé. Le service `scheduler` de [Docker Compose](#héberger-soi-même-avec-docker-compose) l'utilise.
 
 ## Se connecter
 

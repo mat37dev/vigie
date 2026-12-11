@@ -2,8 +2,10 @@ name: Collect
 
 on:
   schedule:
-    # Three runs a day, in UTC, off the hour to avoid the scheduler's busiest minutes.
-    - cron: "17 5,11,17 * * *"
+    # Every two hours, in UTC, off the hour to avoid the scheduler's busiest minutes. Scheduled runs on GitHub
+    # are best effort and may be late or skipped, so the workflow asks for more runs than needed. A run that
+    # finds nothing new costs little: the links already stored are skipped.
+    - cron: "17 */2 * * *"
   workflow_dispatch:
 
 permissions:

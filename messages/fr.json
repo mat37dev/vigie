@@ -439,6 +439,9 @@
   },
   "Sources": {
     "title": "État des sources",
+    "lastCollection": "Dernière collecte : {date}",
+    "noCollection": "Aucune collecte pour l'instant",
+    "collectionLate": "Aucune collecte n'a eu lieu depuis plus d'un jour. Regardez le workflow Collect sur GitHub (onglet Actions), ou les journaux du planificateur sur une installation auto-hébergée.",
     "noPacks": "Aucun pack n'est encore synchronisé.",
     "name": "Source",
     "owner": "Responsable",

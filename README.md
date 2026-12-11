@@ -23,7 +23,7 @@ define -> sources -> collect -> qualify -> publish -> readjust
 
 ## Status
 
-Early development. Phase 1, collection, is in place: the Salesforce watch is collected three times a day and sorted in the private inbox. The site is live at https://vigie-tech.vercel.app; its public pages come with the next phase.
+Early development. Phase 1, collection, is in place: the Salesforce watch is collected several times a day and sorted in the private inbox. The site is live at https://vigie-tech.vercel.app; its public pages come with the next phase.
 
 ## Packs
 
@@ -72,7 +72,7 @@ A source can also watch the daily close of a US share (`type: stock-move`, see [
 
 ### On a schedule
 
-`.github/workflows/collect.yml` runs the collector three times a day (05:17, 11:17 and 17:17 UTC) and can be started by hand from the Actions tab or with `gh workflow run Collect`. It applies pending migrations first, and its run summary lists every source. To use it in your own copy of the repository, add the connection string as a repository secret:
+`.github/workflows/collect.yml` runs the collector every two hours (at minute 17, UTC) and can be started by hand from the Actions tab or with `gh workflow run Collect`. It applies pending migrations first, and its run summary lists every source. To use it in your own copy of the repository, add the connection string as a repository secret:
 
 ```
 gh secret set DATABASE_URL
@@ -80,9 +80,11 @@ gh secret set DATABASE_URL
 
 If a pack has a `sec-filings` source, add the contact the same way (`gh secret set SEC_CONTACT`): as a secret, it stays out of the public run logs.
 
+GitHub treats scheduled runs as best effort: it may delay or skip some, which is why the workflow asks for more runs than needed (a run that finds nothing new costs little, since the links already stored are skipped), and it disables scheduled workflows after 60 days without activity in the repository. The sources page of the private area shows when the last collection ran and warns when none ran for more than a day.
+
 Any Postgres reachable from GitHub works; the free tier of a hosted Postgres is enough. Use a separate database or branch for local development, so that tests of new sources never reach the data of the live site.
 
-On your own server, `npm run collect:schedule` does the same without GitHub: it collects once at start, then at the times of `COLLECT_TIMES` (UTC, the same three by default), and keeps running. The `scheduler` service of [Docker Compose](#self-hosting-with-docker-compose) uses it.
+On your own server, `npm run collect:schedule` does the same without GitHub: it collects once at start, then at the times of `COLLECT_TIMES` (UTC, 05:17, 11:17 and 17:17 by default; this scheduler is punctual, so three runs a day are enough), and keeps running. The `scheduler` service of [Docker Compose](#self-hosting-with-docker-compose) uses it.
 
 ## Sign in
 
