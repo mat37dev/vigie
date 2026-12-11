@@ -251,3 +251,21 @@ sources:
     method: push
     owner: mat37dev
     filter: terms
+  - id: google-alerts-en
+    name: Google Alerts (English)
+    url: https://www.google.com/alerts/feeds/16412867806629454647/9133862488111558941
+    type: rss
+    lang: en
+    category: search
+    method: push
+    owner: mat37dev
+    filter: all
+  - id: google-alerts-fr
+    name: Google Alerts (français)
+    url: https://www.google.com/alerts/feeds/16412867806629454647/16628147956641003361
+    type: rss
+    lang: fr
+    category: search
+    method: push
+    owner: mat37dev
+    filter: all

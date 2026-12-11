@@ -116,6 +116,9 @@ function decodeEntities(text: string): string {
   });
 }
 
+// Formatting inside a sentence: removing it must not put a space before the punctuation that follows.
+const INLINE_TAG = /<\/?(?:a|abbr|b|cite|code|em|i|mark|q|s|small|span|strong|sub|sup|u)(?:\s[^<>]*)?\/?>/gi;
+
 /**
  * Turn a feed excerpt (possibly HTML) into short plain text of at most `max` characters.
  * The result is plain text, not sanitized HTML: escape it when rendering.
@@ -128,6 +131,7 @@ export function cleanExcerpt(html: string, max = 500): string {
     .replace(/<script\b[^<>]*>[\s\S]*?(?:<\/script\s*>|$)/gi, " ")
     .replace(/<style\b[^<>]*>[\s\S]*?(?:<\/style\s*>|$)/gi, " ")
     .replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
+    .replace(INLINE_TAG, "")
     .replace(/<\/?[a-z!?][^<>]*>/gi, " ");
 
   const text = decodeEntities(stripped).replace(/\s+/g, " ").trim();

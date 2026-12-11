@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectors, ConnectorError, rssConnector } from "@/collect/connectors";
 import type { ConnectorDeps } from "@/collect/connectors";
+import { canonicalUrl } from "@/collect/normalize";
 import type { SourceConfig } from "@/packs/schema";
 
 const NOW = new Date("2026-12-08T12:00:00Z");
@@ -81,6 +82,22 @@ describe("rssConnector", () => {
       excerpt: "A quick walkthrough of building a dashboard. Chapters and links below.",
       publishedAt: new Date("2026-12-02T15:00:00Z"),
     });
+  });
+
+  it("parses a Google Alerts feed", async () => {
+    const deps: ConnectorDeps = { ...serving(fixture("google-alerts.xml")), now: () => new Date("2026-12-11T09:00:00Z") };
+    const entries = await rssConnector(source, deps);
+    expect(entries).toHaveLength(4);
+    // Google puts the matched words in bold: the tags go, the words stay attached to their punctuation.
+    expect(entries[0]?.title).toBe("L'action Salesforce recule sous l'effet de la pression vendeuse - Traders Union");
+    expect(entries[1]?.title).toBe("Salesforce présente Agent Identity et Agent Memory - Brief IA");
+    expect(entries[0]?.publishedAt).toEqual(new Date("2026-12-11T08:12:13Z"));
+    expect(entries[0]?.excerpt).toContain("L'action Salesforce s'échange");
+    // The link is a Google redirect; the collector unwraps it when it normalises the address.
+    expect(entries[0]?.url).toMatch(/^https:\/\/www\.google\.com\/url\?/);
+    expect(canonicalUrl(entries[0]?.url ?? "")).toBe(
+      "https://tradersunion.com/fr/news/stocks/show/4652733-salesforce-drops-3-22percent-to-usd169-13",
+    );
   });
 
   it("parses RDF and JSON Feed", async () => {

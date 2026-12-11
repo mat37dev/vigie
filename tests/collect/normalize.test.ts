@@ -16,6 +16,25 @@ describe("canonicalUrl", () => {
     );
   });
 
+  it("unwraps Google redirects that use the q parameter or the bare domain", () => {
+    expect(canonicalUrl("https://www.google.com/url?q=https://example.com/a?id=3&sa=U")).toBe(
+      "https://example.com/a?id=3",
+    );
+    expect(canonicalUrl("https://google.com/url?rct=j&url=https://example.com/b/&ct=ga")).toBe("https://example.com/b");
+  });
+
+  it("drops the tracking parameters of the address inside a Google redirect", () => {
+    expect(canonicalUrl("https://www.google.com/url?url=https%3A%2F%2Fexample.com%2Fc%3Futm_source%3Dx%26id%3D1")).toBe(
+      "https://example.com/c?id=1",
+    );
+  });
+
+  it("leaves other Google addresses alone", () => {
+    expect(canonicalUrl("https://www.google.com/search?url=https://example.com/a")).toBe(
+      "https://www.google.com/search?url=https://example.com/a",
+    );
+  });
+
   it("rejects non-http(s) and invalid input", () => {
     expect(canonicalUrl("javascript:alert(1)")).toBeNull();
     expect(canonicalUrl("not a url")).toBeNull();
@@ -53,6 +72,19 @@ describe("urlHash", () => {
 describe("cleanExcerpt", () => {
   it("strips tags, script content and decodes entities", () => {
     expect(cleanExcerpt("<p>Hello&nbsp;<b>world</b></p>\n<script>x()</script><img src=x>")).toBe("Hello world");
+  });
+
+  it("removes inline formatting without leaving a gap before punctuation", () => {
+    expect(cleanExcerpt("<b>Salesforce</b>, Inc. and <em>Salesforce</em>'s plan")).toBe(
+      "Salesforce, Inc. and Salesforce's plan",
+    );
+    expect(cleanExcerpt('a <a href="https://example.com">link</a>.')).toBe("a link.");
+  });
+
+  it("still separates the text of block elements", () => {
+    expect(cleanExcerpt("<p>One</p><p>Two</p><br>Three<li>Four</li>")).toBe("One Two Three Four");
+    // A tag whose name only starts like an inline one is a block.
+    expect(cleanExcerpt("x<blockquote>y</blockquote>z<br/>w<body>v")).toBe("x y z w v");
   });
 
   it("truncates to the maximum length with an ellipsis", () => {
