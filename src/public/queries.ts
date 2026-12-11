@@ -1,4 +1,5 @@
 import { and, arrayContains, asc, desc, eq, gte, isNull, sql, type SQL } from "drizzle-orm";
+import type { ItemFormat } from "@/collect/format";
 import type { Db } from "@/db/client";
 import { items, itemSheets, packs, sources, type Impact, type SheetLang } from "@/db/schema";
 import { sourceName } from "@/inbox/queries";
@@ -26,6 +27,7 @@ export type PublicItem = {
   /** The source's name, or the one typed by the member who added the item by hand. */
   sourceName: string;
   sourceLang: SourceLang;
+  format: ItemFormat;
   publishedAt: Date | null;
   collectedAt: Date;
   decidedAt: Date | null;
@@ -100,6 +102,7 @@ export async function listPublicItems(
         url: items.url,
         sourceName: sourceName(),
         sourceLang: sourceLang(),
+        format: items.format,
         publishedAt: items.publishedAt,
         collectedAt: items.collectedAt,
         decidedAt: items.decidedAt,
@@ -141,6 +144,7 @@ export type PublicItemDetails = {
   title: string;
   url: string;
   sourceName: string;
+  format: ItemFormat;
   publishedAt: Date | null;
   collectedAt: Date;
   decidedAt: Date | null;
@@ -166,6 +170,7 @@ export async function getPublicItem(db: Db, itemId: number): Promise<PublicItemD
       title: items.title,
       url: items.url,
       sourceName: sourceName(),
+      format: items.format,
       publishedAt: items.publishedAt,
       collectedAt: items.collectedAt,
       decidedAt: items.decidedAt,

@@ -62,6 +62,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: "Retained" });
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
+  const formats = await getTranslations({ locale, namespace: "Formats" });
   const db = getDb();
 
   const packs = await listPacks(db);
@@ -315,6 +316,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
                   title={item.title}
                   url={item.url}
                   sourceName={item.sourceName}
+                  format={{ kind: item.format, label: formats(item.format) }}
                   dateLabel={formatDate(item.publishedAt ?? item.collectedAt, locale)}
                   summary={item.summary}
                   scoreLabel={t("score", { score: item.score, total: CRITERIA.length })}

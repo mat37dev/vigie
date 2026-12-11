@@ -22,7 +22,17 @@ import {
 } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { formatDate, formatList, localized } from "@/inbox/format";
-import { firstValue, inboxPath, parseMine, parsePage, parseRelayed, parseUnread, pickPack } from "@/inbox/params";
+import { ITEM_FORMATS } from "@/collect/format";
+import {
+  firstValue,
+  inboxPath,
+  parseFormat,
+  parseMine,
+  parsePage,
+  parseRelayed,
+  parseUnread,
+  pickPack,
+} from "@/inbox/params";
 import { parseSearch } from "@/inbox/search";
 import {
   INBOX_PAGE_SIZE,
@@ -55,6 +65,8 @@ export default async function InboxPage({ params, searchParams }: Props) {
   // Read the session before touching the database: the page is rendered at request time only.
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: "Inbox" });
+  const formatWord = await getTranslations({ locale, namespace: "Formats" });
+  const formatWords = await getTranslations({ locale, namespace: "FormatsPlural" });
   const db = getDb();
 
   const packs = await listPacks(db);
@@ -67,6 +79,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
   const mine = parseMine(firstValue(query.mine));
   const unreadOnly = parseUnread(firstValue(query.unread));
   const relayed = parseRelayed(firstValue(query.relayed));
+  const format = parseFormat(firstValue(query.format));
   const search = parseSearch(firstValue(query.q));
   const signOutFailed = firstValue(query.signout) === "failed";
   const added = parseAddedNotice(firstValue(query.added));
@@ -82,7 +95,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
   }
 
   const since = undoWindowStart();
-  const [{ items, total, unread, shown }, discarded, readBatch, cookieStore] = await Promise.all([
+  const [{ items, total, unread, shown, formats }, discarded, readBatch, cookieStore] = await Promise.all([
     listInbox(db, {
       packId: pack.id,
       ownerHandle: mine ? user.handle : undefined,
@@ -91,6 +104,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
       unreadOnly,
       relayedOnly: relayed,
       search,
+      format,
     }),
     lastDiscard(db, { packId: pack.id, userId: user.id, since }),
     lastReadBatch(db, { packId: pack.id, userId: user.id, since }),
@@ -116,7 +130,11 @@ export default async function InboxPage({ params, searchParams }: Props) {
   // The pages follow what is shown: every item to triage or only the unread ones, within the search if any.
   const lastPage = Math.max(1, Math.ceil(shown / INBOX_PAGE_SIZE));
   const axisNames = new Map(pack.config.axes.map((axis) => [axis.id, localized(axis.name, locale)]));
-  const view = { pack: pack.id, mine, unread: unreadOnly, relayed, q: search };
+  const view = { pack: pack.id, mine, unread: unreadOnly, relayed, format, q: search };
+  // The format filter lists the formats of the view (the chosen one even when it has none left), in a fixed
+  // order, and only when there is a choice to make.
+  const formatChoices = ITEM_FORMATS.filter((kind) => (formats[kind] ?? 0) > 0 || kind === format);
+  const viewSize = Object.values(formats).reduce((sum, count) => sum + (count ?? 0), 0);
   // The sheet page comes back to this exact view once the item is kept.
   const here = inboxPath(locale, { ...view, page });
 
@@ -144,7 +162,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
         {packs.map((candidate) => (
           <Link
             key={candidate.id}
-            href={inboxPath(locale, { pack: candidate.id, mine, unread: unreadOnly, relayed, q: search })}
+            href={inboxPath(locale, { pack: candidate.id, mine, unread: unreadOnly, relayed, format, q: search })}
             aria-current={candidate.id === pack.id ? "page" : undefined}
             className={tab}
           >
@@ -160,6 +178,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
           mine: mine ? "1" : undefined,
           unread: unreadOnly ? "1" : undefined,
           relayed: relayed ? "1" : undefined,
+          format,
         }}
         value={search}
         labels={{ label: t("search"), submit: t("searchSubmit") }}
@@ -214,6 +233,28 @@ export default async function InboxPage({ params, searchParams }: Props) {
             {t("relayedOnly")}
           </Link>
         </nav>
+        {formatChoices.length > 1 || format ? (
+          // Up to seven choices: on a phone the group scrolls sideways rather than squeezing the words.
+          <nav className={`${toggleGroup} max-w-full overflow-x-auto`} aria-label={t("formatFilter")} data-format-filter>
+            <Link
+              href={inboxPath(locale, { ...view, format: undefined, page: undefined })}
+              aria-current={format ? undefined : "true"}
+              className={`${toggleLink} shrink-0 whitespace-nowrap`}
+            >
+              {t("formatOption", { label: t("allFormats"), count: viewSize })}
+            </Link>
+            {formatChoices.map((kind) => (
+              <Link
+                key={kind}
+                href={inboxPath(locale, { ...view, format: kind, page: undefined })}
+                aria-current={format === kind ? "true" : undefined}
+                className={`${toggleLink} ${toggleDivider} shrink-0 whitespace-nowrap`}
+              >
+                {t("formatOption", { label: formatWords(kind), count: formats[kind] ?? 0 })}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:ml-auto">
           <InboxShortcuts />
           {anyUnreadShown ? (
@@ -248,6 +289,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
               title={item.title}
               url={item.url}
               sourceName={item.sourceName}
+              format={{ kind: item.format, label: formatWord(item.format) }}
               dateLabel={formatDate(item.publishedAt ?? item.collectedAt, locale)}
               excerpt={item.excerpt}
               axes={item.axes.map((axis) => axisNames.get(axis) ?? axis)}
@@ -302,6 +344,10 @@ export default async function InboxPage({ params, searchParams }: Props) {
         </ul>
       ) : shown > 0 ? (
         <LastPageLink locale={locale} href={inboxPath(locale, { ...view, page: lastPage })} />
+      ) : format && total > 0 && !search ? (
+        <p>
+          {t("noFormat")} <Link href={inboxPath(locale, { ...view, format: undefined })}>{t("showAll")}</Link>
+        </p>
       ) : relayed && total > 0 && !search ? (
         <p>
           {t("noRelayed")} <Link href={inboxPath(locale, { ...view, relayed: false })}>{t("showAll")}</Link>

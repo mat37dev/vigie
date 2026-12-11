@@ -1,4 +1,5 @@
 import { hasLocale } from "next-intl";
+import { isItemFormat, type ItemFormat } from "@/collect/format";
 import { routing } from "@/i18n/routing";
 
 /** Largest value of the `serial` item id column. */
@@ -41,6 +42,11 @@ export function parseRelayed(value: unknown): boolean {
   return value === "1";
 }
 
+/** The format filter: one of the known formats, else no filter. */
+export function parseFormat(value: unknown): ItemFormat | undefined {
+  return isItemFormat(value) ? value : undefined;
+}
+
 /** The locale of a submitted form, or the default one when it is not a known locale. */
 export function parseLocale(value: unknown): string {
   return typeof value === "string" && hasLocale(routing.locales, value) ? value : routing.defaultLocale;
@@ -60,7 +66,15 @@ export function pickPack<T extends { id: string }>(
   );
 }
 
-export type InboxView = { pack?: string; page?: number; mine?: boolean; unread?: boolean; relayed?: boolean; q?: string };
+export type InboxView = {
+  pack?: string;
+  page?: number;
+  mine?: boolean;
+  unread?: boolean;
+  relayed?: boolean;
+  format?: ItemFormat;
+  q?: string;
+};
 
 /** Path of the inbox for a locale and a view; the query string only carries what differs from the default. */
 export function inboxPath(locale: string, view: InboxView = {}): string {
@@ -79,6 +93,9 @@ export function inboxPath(locale: string, view: InboxView = {}): string {
   }
   if (view.relayed) {
     query.set("relayed", "1");
+  }
+  if (view.format) {
+    query.set("format", view.format);
   }
   if (view.q) {
     query.set("q", view.q);

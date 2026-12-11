@@ -1,5 +1,7 @@
 import Link from "next/link";
+import type { ItemFormat } from "@/collect/format";
 import type { Impact } from "@/db/schema";
+import { FormatBadge } from "./format-badge";
 import { safeHttpUrl } from "@/inbox/params";
 import { LangBadge } from "./lang-badge";
 import { badge, IMPACT_BADGE } from "./retained-row";
@@ -12,6 +14,8 @@ export type PublicItemSheetProps = {
   /** The original article, as stored; it becomes a link only when it is an http(s) address. */
   url: string;
   sourceName: string;
+  /** What kind of content it is, with its word in the page language, such as "Video". */
+  format?: { kind: ItemFormat; label: string };
   /** Such as "Published on 8 Dec 2026". */
   publishedLabel: string;
   /** Such as "Kept on 9 Dec 2026"; absent when the date is unknown. */
@@ -65,7 +69,8 @@ export function PublicItemSheet(props: PublicItemSheetProps) {
         </Link>
       </p>
       <h1 className="mt-0 mb-3 text-[2.5rem] leading-[1.1] wrap-anywhere max-sm:text-[2rem]">{props.title}</h1>
-      <p className="mt-0 mb-4 flex flex-wrap gap-x-3.5 text-sm text-muted">
+      <p className="mt-0 mb-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-muted">
+        {props.format ? <FormatBadge format={props.format.kind} label={props.format.label} /> : null}
         <span className="font-bold text-ink">{props.sourceName}</span>
         <span>{props.publishedLabel}</span>
         {props.keptLabel ? <span data-kept>{props.keptLabel}</span> : null}

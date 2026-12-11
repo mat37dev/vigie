@@ -11,6 +11,7 @@ import {
 import type { Pack, SourceConfig } from "@/packs/schema";
 import type { Connector, RawEntry } from "./connectors";
 import { matchItem } from "./filter";
+import { itemFormat } from "./format";
 import { canonicalUrl, urlHash } from "./normalize";
 
 export const MAX_AGE_DAYS = 14;
@@ -145,6 +146,7 @@ export function buildRows(
       collectedAt: now,
       state: passes ? "new" : "filtered",
       axes,
+      format: entry.format ?? itemFormat(url),
     });
   }
   // Same key order in every statement, so concurrent inserts that share URLs cannot deadlock on each other.
@@ -192,6 +194,7 @@ export async function storeItems(db: Db, rows: NewItem[]): Promise<StoredItem[]>
         collectedAt: whenPromoted(sql`excluded.collected_at`, sql`${items.collectedAt}`),
         sourceLabel: whenPromoted(sql`excluded.source_label`, sql`${items.sourceLabel}`),
         addedBy: whenPromoted(sql`excluded.added_by`, sql`${items.addedBy}`),
+        format: whenPromoted(sql`excluded.format`, sql`${items.format}`),
         // A promotion by another source moves the item to that source: the previous one becomes the other source.
         alsoSeenIn: sql`case
           when ${promotes} and ${items.sourceId} <> excluded.source_id

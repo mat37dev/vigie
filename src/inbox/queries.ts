@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, exists, gte, inArray, isNull, not, sql, type SQL } from "drizzle-orm";
+import type { ItemFormat } from "@/collect/format";
 import type { Db } from "@/db/client";
 import { itemReads, items, packs, readBatches, sources, type SourceStatus } from "@/db/schema";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
@@ -20,7 +21,11 @@ export type InboxItem = {
   read: boolean;
   /** The names of the other sources of the pack that brought the same link, in name order. */
   alsoSeenIn: string[];
+  format: ItemFormat;
 };
+
+/** How many items of a view are of each format; a format with none is absent. */
+export type FormatCounts = Partial<Record<ItemFormat, number>>;
 
 export type SourceHealth = {
   id: string;
@@ -86,7 +91,8 @@ function normalizePage(page: number): number {
  * `unreadOnly` keeps only the ones they have not. `search` keeps the items whose title or excerpt holds every
  * word typed, ignoring case and accents. `total` counts every item to triage and `unread` the reader's unread
  * ones, both before the search, `unreadOnly` and pagination; `shown` counts the items of the view itself
- * (search and `unreadOnly` applied), which the pages follow.
+ * (search, `unreadOnly`, `relayedOnly` and `format` applied), which the pages follow. `formats` counts the
+ * items of the view by format, before `format` is applied, so the filter can say how many each choice holds.
  */
 export async function listInbox(
   db: Db,
@@ -98,8 +104,9 @@ export async function listInbox(
     unreadOnly?: boolean;
     relayedOnly?: boolean;
     search?: string;
+    format?: ItemFormat;
   },
-): Promise<{ items: InboxItem[]; total: number; unread: number; shown: number }> {
+): Promise<{ items: InboxItem[]; total: number; unread: number; shown: number; formats: FormatCounts }> {
   const page = normalizePage(opts.page);
   const toTriage = and(
     eq(items.packId, opts.packId),
@@ -119,7 +126,8 @@ export async function listInbox(
   const searched = matchesSearch(opts.search, [items.title, items.excerpt]);
   const relayed = opts.relayedOnly ? relayedOnly() : undefined;
   const narrowed = searched === undefined && relayed === undefined ? undefined : and(searched, relayed);
-  const shown = and(opts.unreadOnly ? unread : toTriage, narrowed);
+  const beforeFormat = and(opts.unreadOnly ? unread : toTriage, narrowed);
+  const shown = opts.format === undefined ? beforeFormat : and(beforeFormat, eq(items.format, opts.format));
 
   const count = (where: SQL | undefined) =>
     db
@@ -129,7 +137,7 @@ export async function listInbox(
       .where(where)
       .then(([row]) => row?.total ?? 0);
 
-  const [rows, total, unreadCount, shownCount] = await Promise.all([
+  const [rows, total, unreadCount, shownCount, formatRows] = await Promise.all([
     db
       .select({
         id: items.id,
@@ -143,6 +151,7 @@ export async function listInbox(
         axes: items.axes,
         read: sql<boolean>`${readByReader}`,
         alsoSeenIn: alsoSeenInNames(),
+        format: items.format,
       })
       .from(items)
       .innerJoin(sources, eq(items.sourceId, sources.id))
@@ -152,8 +161,14 @@ export async function listInbox(
       .offset((page - 1) * INBOX_PAGE_SIZE),
     count(toTriage),
     count(unread),
-    // Without a search or the relayed filter the view is one of the two counts above: no need to count it again.
-    narrowed === undefined ? undefined : count(shown),
+    // Without a search or a filter the view is one of the two counts above: no need to count it again.
+    narrowed === undefined && opts.format === undefined ? undefined : count(shown),
+    db
+      .select({ format: items.format, total: sql<number>`count(*)::int` })
+      .from(items)
+      .innerJoin(sources, eq(items.sourceId, sources.id))
+      .where(beforeFormat)
+      .groupBy(items.format),
   ]);
 
   return {
@@ -161,6 +176,7 @@ export async function listInbox(
     total,
     unread: unreadCount,
     shown: shownCount ?? (opts.unreadOnly ? unreadCount : total),
+    formats: Object.fromEntries(formatRows.map((row) => [row.format, row.total])),
   };
 }
 

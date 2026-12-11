@@ -72,12 +72,14 @@ describe("secFilingsConnector", () => {
         url: "https://www.sec.gov/Archives/edgar/data/1108524/000110852426000260/0001108524-26-000260-index.htm",
         excerpt: "",
         publishedAt: new Date("2026-12-02T23:25:09.000Z"),
+        format: "filing",
       },
       {
         title: "Salesforce, Inc. files 8-K (2026-12-02)",
         url: "https://www.sec.gov/Archives/edgar/data/1108524/000110852426000258/0001108524-26-000258-index.htm",
         excerpt: "Item 2.02 Results of Operations and Financial Condition; Item 9.01 Financial Statements and Exhibits",
         publishedAt: new Date("2026-12-02T21:06:37.000Z"),
+        format: "filing",
       },
       {
         title: "Salesforce, Inc. files 8-K (2026-10-20)",
@@ -85,12 +87,14 @@ describe("secFilingsConnector", () => {
         url: "https://www.sec.gov/Archives/edgar/data/1108524/000119312526425881/0001193125-26-425881-index.htm",
         excerpt: "Item 7.01 Regulation FD Disclosure; Item 9.01 Financial Statements and Exhibits",
         publishedAt: new Date("2026-10-20T13:16:53.000Z"),
+        format: "filing",
       },
       {
         title: "Salesforce, Inc. files 10-K (2026-01-31)",
         url: "https://www.sec.gov/Archives/edgar/data/1108524/000110852426000060/0001108524-26-000060-index.htm",
         excerpt: "",
         publishedAt: new Date("2026-03-02T21:24:59.000Z"),
+        format: "filing",
       },
     ]);
   });
@@ -151,6 +155,7 @@ describe("secFilingsConnector", () => {
         url: "https://www.sec.gov/Archives/edgar/data/1108524/000000000126000001/0000000001-26-000001-index.htm",
         excerpt: "",
         publishedAt: null,
+        format: "filing",
       },
     ]);
   });
@@ -301,7 +306,7 @@ describe("collecting a sec-filings source", () => {
         { id: "crm/salesforce-filings", status: "ok", fetched: 7, inserted: 2, filtered: 1, duplicates: 0, known: 0, tooOld: 4, dropped: 0 },
       ]);
       const stored = await db
-        .select({ url: items.url, title: items.title, state: items.state, publishedAt: items.publishedAt })
+        .select({ url: items.url, title: items.title, state: items.state, publishedAt: items.publishedAt, format: items.format })
         .from(items)
         .orderBy(desc(items.publishedAt));
       expect(stored).toEqual([
@@ -310,18 +315,21 @@ describe("collecting a sec-filings source", () => {
           title: "Salesforce, Inc. files S-8 (2026-12-03)",
           state: "filtered",
           publishedAt: new Date("2026-12-02T23:30:11.000Z"),
+          format: "filing",
         },
         {
           url: "https://www.sec.gov/Archives/edgar/data/1108524/000110852426000260/0001108524-26-000260-index.htm",
           title: "Salesforce, Inc. files 10-Q (2026-10-31)",
           state: "new",
           publishedAt: new Date("2026-12-02T23:25:09.000Z"),
+          format: "filing",
         },
         {
           url: "https://www.sec.gov/Archives/edgar/data/1108524/000110852426000258/0001108524-26-000258-index.htm",
           title: "Salesforce, Inc. files 8-K (2026-12-02)",
           state: "new",
           publishedAt: new Date("2026-12-02T21:06:37.000Z"),
+          format: "filing",
         },
       ]);
       const [row] = await db.select().from(sources).where(eq(sources.id, "crm/salesforce-filings"));

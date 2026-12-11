@@ -15,6 +15,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { ARTICLE_BODY_MAX_LENGTH, ARTICLE_LANGS, ARTICLE_SLUG_MAX_LENGTH, ARTICLE_STATES } from "@/articles/fields";
+import type { ItemFormat } from "@/collect/format";
 import { DIGEST_BODY_MAX_LENGTH, DIGEST_LANGS, DIGEST_STATES } from "@/digests/fields";
 import type { PackConfig, SourceConfig, SourceType } from "@/packs/schema";
 import { REVIEW_NOTE_MAX_LENGTH } from "@/reviews/fields";
@@ -100,11 +101,17 @@ export const items = pgTable(
     sourceLabel: text("source_label"),
     /** The member who added the item by hand; null for a collected item, or once the account is deleted. */
     addedBy: text("added_by").references(() => user.id, { onDelete: "set null" }),
+    /** What kind of content the link is (article, video, podcast…), read from the feed and the link at collection. */
+    format: text("format").$type<ItemFormat>().notNull().default("article"),
   },
   (table) => [
     unique("items_pack_id_url_hash_unique").on(table.packId, table.urlHash),
     index("items_pack_id_state_idx").on(table.packId, table.state),
     check("items_state_check", sql`${table.state} in ('new', 'filtered', 'discarded', 'retained')`),
+    check(
+      "items_format_check",
+      sql`${table.format} in ('article', 'video', 'podcast', 'release', 'filing', 'market')`,
+    ),
   ],
 );
 

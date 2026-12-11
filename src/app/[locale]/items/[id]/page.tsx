@@ -62,6 +62,7 @@ async function ItemContent({ params }: Props) {
   const t = await getTranslations({ locale, namespace: "PublicItem" });
   const pub = await getTranslations({ locale, namespace: "Public" });
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
+  const formats = await getTranslations({ locale, namespace: "Formats" });
   const articleLangs = await getTranslations({ locale, namespace: "PublicArticles" });
   const digestLangs = await getTranslations({ locale, namespace: "PublicDigests" });
   const citations = await listCitations(getDb(), item.id);
@@ -74,6 +75,7 @@ async function ItemContent({ params }: Props) {
         title={item.title}
         url={item.url}
         sourceName={item.sourceName}
+        format={{ kind: item.format, label: formats(item.format) }}
         publishedLabel={t("published", { date: formatDate(item.publishedAt ?? item.collectedAt, locale) })}
         keptLabel={item.decidedAt ? t("kept", { date: formatDate(item.decidedAt, locale) }) : undefined}
         pack={{ name: packName, href: publicPackPath(locale, item.pack.id) }}

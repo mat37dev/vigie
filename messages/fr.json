@@ -213,7 +213,11 @@
     "search": "Chercher dans les titres et les extraits",
     "searchSubmit": "Chercher",
     "results": "{count, plural, =0 {Aucun résultat} one {# résultat} other {# résultats}} pour « {q} »",
-    "clearSearch": "Effacer la recherche"
+    "clearSearch": "Effacer la recherche",
+    "formatFilter": "Format",
+    "allFormats": "Tous",
+    "formatOption": "{label} ({count})",
+    "noFormat": "Aucune info de ce format dans cette vue."
   },
   "Shortcuts": {
     "button": "Raccourcis clavier",
@@ -831,5 +835,21 @@
       "signedOut": "Votre session a pris fin. Reconnectez-vous.",
       "failed": "Le mot de passe n'a pas pu être changé. Réessayez."
     }
+  },
+  "Formats": {
+    "article": "Article",
+    "video": "Vidéo",
+    "podcast": "Podcast",
+    "release": "Mise à jour",
+    "filing": "Document officiel",
+    "market": "Bourse"
+  },
+  "FormatsPlural": {
+    "article": "Articles",
+    "video": "Vidéos",
+    "podcast": "Podcasts",
+    "release": "Mises à jour",
+    "filing": "Documents officiels",
+    "market": "Bourse"
   }
 }

@@ -107,6 +107,7 @@ describe("listRetained", () => {
       url: expect.any(String),
       sourceName: "English feed",
       sourceLang: "en",
+      format: "article",
       publishedAt: daysAgo(4),
       collectedAt: expect.any(Date),
       decidedAt: daysAgo(1),

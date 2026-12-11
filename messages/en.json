@@ -213,7 +213,11 @@
     "search": "Search titles and excerpts",
     "searchSubmit": "Search",
     "results": "{count, plural, =0 {No result} one {# result} other {# results}} for “{q}”",
-    "clearSearch": "Clear the search"
+    "clearSearch": "Clear the search",
+    "formatFilter": "Format",
+    "allFormats": "All",
+    "formatOption": "{label} ({count})",
+    "noFormat": "No item of this format in this view."
   },
   "Shortcuts": {
     "button": "Keyboard shortcuts",
@@ -831,5 +835,21 @@
       "signedOut": "Your session has ended. Sign in again.",
       "failed": "The password could not be changed. Please try again."
     }
+  },
+  "Formats": {
+    "article": "Article",
+    "video": "Video",
+    "podcast": "Podcast",
+    "release": "Release",
+    "filing": "Filing",
+    "market": "Market move"
+  },
+  "FormatsPlural": {
+    "article": "Articles",
+    "video": "Videos",
+    "podcast": "Podcasts",
+    "release": "Releases",
+    "filing": "Filings",
+    "market": "Market moves"
   }
 }

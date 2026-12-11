@@ -163,6 +163,7 @@ function toEntries(source: SecFilingsSourceConfig, company: string, recent: Rece
       title,
       excerpt: form.toUpperCase().startsWith("8-K") && items !== "" ? cleanExcerpt(describeItems(items)) : "",
       publishedAt: filingTime(cell(recent.acceptanceDateTime, index), filingDate),
+      format: "filing",
     });
   });
   return { entries, dropped };

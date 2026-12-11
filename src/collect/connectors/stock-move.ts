@@ -96,6 +96,7 @@ export function movesOf(source: StockMoveSourceConfig, closes: Close[], decimals
       title: `${source.symbol} ${sign}${Math.abs(change).toFixed(1)} % on ${day}`,
       excerpt: `Close ${close.toFixed(decimals)} (previous ${previous.toFixed(decimals)})`,
       publishedAt: newYorkClose(day),
+      format: "market",
     });
   }
   return entries.reverse();

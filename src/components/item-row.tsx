@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { safeHttpUrl } from "@/inbox/params";
+import type { ItemFormat } from "@/collect/format";
+import { FormatBadge } from "./format-badge";
 import { ItemLink, type OpenAction } from "./item-link";
 
 export type ItemRowProps = {
@@ -7,6 +9,8 @@ export type ItemRowProps = {
   url: string;
   sourceName: string;
   dateLabel: string;
+  /** What kind of content it is, with its word in the page language, such as "Video". */
+  format?: { kind: ItemFormat; label: string };
   excerpt: string;
   /** Display names of the axes the item matched. */
   axes: string[];
@@ -40,6 +44,7 @@ export function ItemRow({
   url,
   sourceName,
   dateLabel,
+  format,
   excerpt,
   axes,
   alsoSeenIn,
@@ -88,7 +93,8 @@ export function ItemRow({
             title
           )}
         </h2>
-        <p className="mt-0 mb-2 flex flex-wrap gap-x-3.5 text-sm text-muted">
+        <p className="mt-0 mb-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-muted">
+          {format ? <FormatBadge format={format.kind} label={format.label} /> : null}
           <span className="font-bold text-ink">{sourceName}</span>
           <span>{dateLabel}</span>
           {alsoSeenIn ? <span data-also-seen-in>{alsoSeenIn}</span> : null}
