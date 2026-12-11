@@ -21,8 +21,8 @@ import {
   toggleLink,
 } from "@/components/ui";
 import { getDb } from "@/db/client";
-import { formatDate, localized } from "@/inbox/format";
-import { firstValue, inboxPath, parseMine, parsePage, parseUnread, pickPack } from "@/inbox/params";
+import { formatDate, formatList, localized } from "@/inbox/format";
+import { firstValue, inboxPath, parseMine, parsePage, parseRelayed, parseUnread, pickPack } from "@/inbox/params";
 import { parseSearch } from "@/inbox/search";
 import {
   INBOX_PAGE_SIZE,
@@ -66,6 +66,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
   const page = parsePage(firstValue(query.page));
   const mine = parseMine(firstValue(query.mine));
   const unreadOnly = parseUnread(firstValue(query.unread));
+  const relayed = parseRelayed(firstValue(query.relayed));
   const search = parseSearch(firstValue(query.q));
   const signOutFailed = firstValue(query.signout) === "failed";
   const added = parseAddedNotice(firstValue(query.added));
@@ -88,6 +89,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
       page,
       readerId: user.id,
       unreadOnly,
+      relayedOnly: relayed,
       search,
     }),
     lastDiscard(db, { packId: pack.id, userId: user.id, since }),
@@ -114,7 +116,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
   // The pages follow what is shown: every item to triage or only the unread ones, within the search if any.
   const lastPage = Math.max(1, Math.ceil(shown / INBOX_PAGE_SIZE));
   const axisNames = new Map(pack.config.axes.map((axis) => [axis.id, localized(axis.name, locale)]));
-  const view = { pack: pack.id, mine, unread: unreadOnly, q: search };
+  const view = { pack: pack.id, mine, unread: unreadOnly, relayed, q: search };
   // The sheet page comes back to this exact view once the item is kept.
   const here = inboxPath(locale, { ...view, page });
 
@@ -142,7 +144,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
         {packs.map((candidate) => (
           <Link
             key={candidate.id}
-            href={inboxPath(locale, { pack: candidate.id, mine, unread: unreadOnly, q: search })}
+            href={inboxPath(locale, { pack: candidate.id, mine, unread: unreadOnly, relayed, q: search })}
             aria-current={candidate.id === pack.id ? "page" : undefined}
             className={tab}
           >
@@ -153,7 +155,12 @@ export default async function InboxPage({ params, searchParams }: Props) {
 
       <SearchForm
         action={`/${locale}/app/inbox`}
-        hidden={{ pack: pack.id, mine: mine ? "1" : undefined, unread: unreadOnly ? "1" : undefined }}
+        hidden={{
+          pack: pack.id,
+          mine: mine ? "1" : undefined,
+          unread: unreadOnly ? "1" : undefined,
+          relayed: relayed ? "1" : undefined,
+        }}
         value={search}
         labels={{ label: t("search"), submit: t("searchSubmit") }}
       />
@@ -161,14 +168,14 @@ export default async function InboxPage({ params, searchParams }: Props) {
       <div className="mb-2 flex flex-wrap gap-3">
         <nav className={toggleGroup} aria-label={t("scope")}>
           <Link
-            href={inboxPath(locale, { pack: pack.id, unread: unreadOnly, q: search })}
+            href={inboxPath(locale, { ...view, mine: false, page: undefined })}
             aria-current={mine ? undefined : "true"}
             className={toggleLink}
           >
             {t("allSources")}
           </Link>
           <Link
-            href={inboxPath(locale, { pack: pack.id, mine: true, unread: unreadOnly, q: search })}
+            href={inboxPath(locale, { ...view, mine: true, page: undefined })}
             aria-current={mine ? "true" : undefined}
             className={`${toggleLink} ${toggleDivider}`}
           >
@@ -177,18 +184,34 @@ export default async function InboxPage({ params, searchParams }: Props) {
         </nav>
         <nav className={toggleGroup} aria-label={t("readFilter")}>
           <Link
-            href={inboxPath(locale, { pack: pack.id, mine, q: search })}
+            href={inboxPath(locale, { ...view, unread: false, page: undefined })}
             aria-current={unreadOnly ? undefined : "true"}
             className={toggleLink}
           >
             {t("allItems")}
           </Link>
           <Link
-            href={inboxPath(locale, { pack: pack.id, mine, unread: true, q: search })}
+            href={inboxPath(locale, { ...view, unread: true, page: undefined })}
             aria-current={unreadOnly ? "true" : undefined}
             className={`${toggleLink} ${toggleDivider}`}
           >
             {t("unreadOnly")}
+          </Link>
+        </nav>
+        <nav className={toggleGroup} aria-label={t("relayFilter")}>
+          <Link
+            href={inboxPath(locale, { ...view, relayed: false, page: undefined })}
+            aria-current={relayed ? undefined : "true"}
+            className={toggleLink}
+          >
+            {t("allItems")}
+          </Link>
+          <Link
+            href={inboxPath(locale, { ...view, relayed: true, page: undefined })}
+            aria-current={relayed ? "true" : undefined}
+            className={`${toggleLink} ${toggleDivider}`}
+          >
+            {t("relayedOnly")}
           </Link>
         </nav>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:ml-auto">
@@ -228,6 +251,11 @@ export default async function InboxPage({ params, searchParams }: Props) {
               dateLabel={formatDate(item.publishedAt ?? item.collectedAt, locale)}
               excerpt={item.excerpt}
               axes={item.axes.map((axis) => axisNames.get(axis) ?? axis)}
+              alsoSeenIn={
+                item.alsoSeenIn.length > 0
+                  ? t("alsoSeenIn", { sources: formatList(item.alsoSeenIn, locale) })
+                  : undefined
+              }
               read={item.read}
               unreadLabel={t("unreadLabel")}
               onOpen={{ action: markRead, itemId: item.id, locale }}
@@ -274,6 +302,10 @@ export default async function InboxPage({ params, searchParams }: Props) {
         </ul>
       ) : shown > 0 ? (
         <LastPageLink locale={locale} href={inboxPath(locale, { ...view, page: lastPage })} />
+      ) : relayed && total > 0 && !search ? (
+        <p>
+          {t("noRelayed")} <Link href={inboxPath(locale, { ...view, relayed: false })}>{t("showAll")}</Link>
+        </p>
       ) : unreadOnly && total > 0 && !search ? (
         <p>
           {t("allRead")} <Link href={inboxPath(locale, { pack: pack.id, mine })}>{t("showAll")}</Link>

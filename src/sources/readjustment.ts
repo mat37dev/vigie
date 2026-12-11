@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { sources, sourceStats } from "@/db/schema";
+import { items, sources, sourceStats } from "@/db/schema";
 import { countDecisionsBySource, retentionRate } from "./decisions";
 
 /*
@@ -13,7 +13,7 @@ export const READJUSTMENT_WINDOWS = [30, 90] as const;
 export type ReadjustmentWindow = (typeof READJUSTMENT_WINDOWS)[number];
 
 /** The columns the table can be sorted by. */
-export const READJUSTMENT_SORTS = ["source", "collected", "filtered", "discarded", "retained", "rate"] as const;
+export const READJUSTMENT_SORTS = ["source", "collected", "filtered", "shared", "discarded", "retained", "rate"] as const;
 export type ReadjustmentSort = (typeof READJUSTMENT_SORTS)[number];
 export type SortDirection = "asc" | "desc";
 
@@ -39,6 +39,11 @@ export type ReadjustmentRow = {
   collected: number;
   /** Entries the pack's terms set aside in the window. */
   filtered: number;
+  /**
+   * Links of the window that the source brought and that another source of the pack brought too, whichever came
+   * first. Close to the collected count, the source adds little of its own.
+   */
+  shared: number;
   /** Items discarded by a member in the window. */
   discarded: number;
   /** Items kept by a member in the window. */
@@ -100,7 +105,7 @@ export async function listReadjustment(
 ): Promise<ReadjustmentRow[]> {
   const since = windowStart(days, now);
   const firstDay = since.toISOString().slice(0, 10);
-  const [rows, stats, decisions] = await Promise.all([
+  const [rows, stats, decisions, shared] = await Promise.all([
     db
       .select({ id: sources.id, name: sources.name, type: sources.type, removedAt: sources.removedAt })
       .from(sources)
@@ -117,6 +122,7 @@ export async function listReadjustment(
       .where(and(eq(sources.packId, packId), gte(sourceStats.day, firstDay)))
       .groupBy(sourceStats.sourceId),
     countDecisionsBySource(db, packId, { since }),
+    countSharedBySource(db, packId, since),
   ]);
 
   const statsById = new Map(stats.map((row) => [row.sourceId, row]));
@@ -126,12 +132,31 @@ export async function listReadjustment(
     const counts = {
       collected,
       filtered,
+      shared: shared.get(source.id) ?? 0,
       discarded,
       retained,
       rate: retentionRate({ retained, discarded }),
     };
     return { ...source, manual: type === "manual", ...counts, lowYield: isLowYield(counts) };
   });
+}
+
+/**
+ * Per source, the items collected since `since` that more than one source of the pack brought: the item's own
+ * source and each of the others listed in `also_seen_in` count it once.
+ */
+async function countSharedBySource(db: Db, packId: string, since: Date): Promise<Map<string, number>> {
+  const sourceId = sql<string>`seen.source_id`;
+  const rows = await db
+    .select({ sourceId, count: sql<number>`count(distinct ${items.id})::int` })
+    .from(items)
+    .innerJoin(
+      sql`lateral unnest(array_prepend(${items.sourceId}, ${items.alsoSeenIn})) as seen(source_id)`,
+      sql`true`,
+    )
+    .where(and(eq(items.packId, packId), gte(items.collectedAt, since), sql`cardinality(${items.alsoSeenIn}) > 0`))
+    .groupBy(sourceId);
+  return new Map(rows.map((row) => [row.sourceId, row.count]));
 }
 
 /**

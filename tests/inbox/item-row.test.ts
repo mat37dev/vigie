@@ -94,3 +94,17 @@ describe("ItemRow", () => {
     expect(markup).not.toContain('aria-hidden="true"');
   });
 });
+
+describe("ItemRow, also seen in", () => {
+  it("shows the other sources when there are some, as text", () => {
+    const markup = render({ alsoSeenIn: "Also seen in: <b>Alpha</b> and Beta" });
+
+    expect(markup).toContain("data-also-seen-in");
+    expect(markup).toContain("Also seen in: &lt;b&gt;Alpha&lt;/b&gt; and Beta");
+  });
+
+  it("shows nothing when no other source brought the link", () => {
+    expect(render()).not.toContain("data-also-seen-in");
+    expect(render({ alsoSeenIn: "" })).not.toContain("data-also-seen-in");
+  });
+});

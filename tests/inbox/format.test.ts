@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorPreview, formatDate, formatDateTime, localized } from "@/inbox/format";
+import { errorPreview, formatDate, formatDateTime, formatList, localized } from "@/inbox/format";
 
 describe("formatDate", () => {
   it("shows the Paris day for an instant near midnight UTC", () => {
@@ -49,5 +49,13 @@ describe("errorPreview", () => {
 
     expect(result.preview).toBe(`${"x".repeat(100)}…`);
     expect(result.truncated).toBe(true);
+  });
+});
+
+describe("formatList", () => {
+  it("joins names the way the locale does", () => {
+    expect(formatList(["Alpha"], "en")).toBe("Alpha");
+    expect(formatList(["Alpha", "Beta", "Gamma"], "en")).toBe("Alpha, Beta, and Gamma");
+    expect(formatList(["Alpha", "Beta", "Gamma"], "fr")).toBe("Alpha, Beta et Gamma");
   });
 });

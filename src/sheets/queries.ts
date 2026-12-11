@@ -1,6 +1,6 @@
 import { and, eq, exists, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { sourceName } from "@/inbox/queries";
+import { alsoSeenInNames, sourceName } from "@/inbox/queries";
 import { items, itemSheets, packs, sources, type ItemSheet, type ItemState } from "@/db/schema";
 import type { PackConfig } from "@/packs/schema";
 import type { SheetInput } from "./input";
@@ -16,6 +16,8 @@ export type SheetItem = {
   state: ItemState;
   axes: string[];
   sourceName: string;
+  /** The names of the other sources of the pack that brought the same link. */
+  alsoSeenIn: string[];
   packConfig: PackConfig;
 };
 
@@ -32,6 +34,7 @@ export async function getSheetItem(db: Db, itemId: number): Promise<SheetItem | 
       state: items.state,
       axes: items.axes,
       sourceName: sourceName(),
+      alsoSeenIn: alsoSeenInNames(),
       packConfig: packs.config,
     })
     .from(items)

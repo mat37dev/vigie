@@ -7,7 +7,7 @@ import { ReviewPanel } from "@/components/review-panel";
 import { SheetForm } from "@/components/sheet-form";
 import { pageFrame, pageTitle } from "@/components/ui";
 import { getDb } from "@/db/client";
-import { formatDate, localized } from "@/inbox/format";
+import { formatDate, formatList, localized } from "@/inbox/format";
 import { firstValue, parseItemId, safeHttpUrl } from "@/inbox/params";
 import { getSheetReviews, type Review } from "@/reviews/queries";
 import { emptySheetForm, sheetFormFromSheet } from "@/sheets/form";
@@ -81,6 +81,9 @@ export default async function SheetPage({ params, searchParams }: Props) {
           <p className="mt-0 mb-2 flex flex-wrap gap-x-3.5 text-sm text-muted">
             <span className="font-bold text-ink">{item.sourceName}</span>
             <span>{formatDate(item.publishedAt ?? item.collectedAt, locale)}</span>
+            {item.alsoSeenIn.length > 0 ? (
+              <span>{t("alsoSeenIn", { sources: formatList(item.alsoSeenIn, locale) })}</span>
+            ) : null}
           </p>
           {item.excerpt ? (
             <p className="mt-0 mb-2.5 text-[0.9375rem] leading-normal wrap-anywhere">{item.excerpt}</p>

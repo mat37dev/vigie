@@ -12,6 +12,11 @@ export function formatDate(date: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: DISPLAY_TIME_ZONE }).format(date);
 }
 
+/** Names joined as a list of the locale: "A, B and C", "A, B et C". */
+export function formatList(names: readonly string[], locale: string): string {
+  return new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(names);
+}
+
 /** A date and time for the locale, in the display time zone, with the zone's short name. */
 export function formatDateTime(date: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
