@@ -297,9 +297,42 @@ The collector copies the pack files into the database before every run, so the f
 | Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page. Its items stay in the inbox. |
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |
 | Add, change or remove a key date | Shown on the calendar page and in the feed after the next run. Subscribed calendar apps update the event with the same `id` at their next refresh. |
-| Change `terms`, keywords or axes | Applies to the entries collected from then on. Stored items are not re-evaluated: a `new` item stays in the inbox with its axes, an axis that no longer exists is shown on old items under its id. A `filtered` item is promoted only if a feed returns it again and it now passes. |
+| Change `terms`, keywords or axes | Applies to the entries collected from then on. Stored items are not re-evaluated by the collector: a `new` item stays in the inbox with its axes, an axis that no longer exists is shown on old items under its id. A `filtered` item is promoted only if a feed returns it again and it now passes. To apply the change to the stored items too, run `npm run packs:refilter`, see below. |
 | Remove a pack folder | Collection for the pack stops. Nothing is deleted or marked removed: the pack, its sources and its items stay in the database and keep appearing in the inbox and on the sources page. Removing them takes a manual change in the database. |
 | Rename a pack `id` | This is a new pack. The old one stays as described above. |
+
+### Changing the terms or the axes
+
+```
+npm run packs:refilter -- home-gardening
+npm run packs:refilter -- home-gardening --apply
+```
+
+`packs:refilter -- <id>` re-evaluates the items already stored for a pack against its current `terms` and axis keywords. It is a dry run: it writes nothing and prints what would change. Add `--apply` to write the changes, all together in one transaction. It needs `DATABASE_URL` (it reads `.env`, like the collector), but it does not sync the pack: it reads the terms and axes from the files, so a pack that was never synced simply has no item to examine.
+
+```
+filtered → new (1)
+source                      title
+home-gardening/garden-news  Quel terreau pour vos semis ?
+
+new → filtered (0)
+  none
+
+axes changed (1)
+source                      title                        axes
+home-gardening/green-thumb  Mulch your beds this winter  soil → soil, sowing
+
+home-gardening: 212 items examined, 1 would become new, 0 would be set aside, 1 would change axes
+Nothing was written. To write these changes, run: npm run packs:refilter -- home-gardening --apply
+```
+
+- It examines only the items of the pack in state `new` or `filtered`. An item a member decided on (`retained` or `discarded`) and an item added by hand are never touched: a member chose them.
+- Each item is matched like the collector does, on its stored title and excerpt, with the `filter` mode of its source: the one in the pack files, or, for a source that was removed from them, the one stored when it was last synced. With `filter: all` an item always passes.
+- A `filtered` item that now passes becomes `new`, with its axes. A `new` item that no longer passes becomes `filtered`; as for any filtered item, it keeps the axes its text matches. When the state stays the same but the axes found are not the same set as the stored ones, the axes are updated.
+- Nothing else changes: the date of collection, the source, the other sources that gave the link and the statistics of the sources (which describe what happened when each run collected) stay as they were.
+- The collector deletes a `filtered` item 90 days after it was collected. Only what is still stored can come back: an item already deleted returns only if a feed gives it again.
+- Each section lists at most 50 items and counts the rest. Running the command again right after `--apply` finds nothing to change.
+- It exits with code 0 once it ran, and with code 1 on a wrong argument (no pack id, an unknown pack or option) or a database error.
 
 ## A small example
 
@@ -374,7 +407,7 @@ What the collector does with four entries:
 | "Mulch your beds this winter" | `new`, axis `soil` | `filtered`: `mulch` labels the axis but is not a term |
 | "Weekend market roundup" | `new`, no axis | `filtered` |
 
-The filtered entries are not lost. If `semis` were added to `terms`, the French article would pass the next time a feed returns it.
+The filtered entries are not lost. If `semis` were added to `terms`, the French article would pass the next time a feed returns it, or at once with `npm run packs:refilter -- home-gardening --apply`.
 
 ## Adding a pack
 

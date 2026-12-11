@@ -12,6 +12,7 @@
     "test": "vitest run",
     "packs:validate": "tsx scripts/packs-validate.ts",
     "packs:check": "tsx scripts/packs-check.ts",
+    "packs:refilter": "tsx scripts/packs-refilter.ts",
     "collect": "tsx scripts/collect.ts",
     "collect:schedule": "tsx scripts/scheduler.ts",
     "user:create": "tsx scripts/create-user.ts",
