@@ -62,6 +62,8 @@ npm run db:migrate
 npm run collect
 ```
 
+`db:migrate` can run from several places at once (your machine, the scheduled collection, the host's build): each run takes a lock in the database and a second one waits for the first. That lock needs a direct connection, not one through a connection pooler in transaction mode. A Neon pooled address (`…-pooler.…neon.tech`) is turned into the direct one automatically; for another provider whose `DATABASE_URL` goes through a pooler, set `MIGRATION_DATABASE_URL` to the direct address. The command prints which connection it used.
+
 It prints one line per source (entries read, new items, links another source of the pack had already given (duplicates), entries already known, entries dropped because they cannot be used, errors) and exits with an error only when the run itself failed or every source failed; a source that is down is reported and does not stop the others. Running it twice in a row inserts nothing the second time. Entries published more than 14 days before the previous successful run of their source (before now, on a first run) are ignored.
 
 Each run also tidies the database: items the terms set aside are deleted after 90 days, and so are the sessions past their expiry and the sign-in counters left untouched for a day.
@@ -76,13 +78,15 @@ A source can also watch the daily close of a US share (`type: stock-move`, see [
 
 ### On a schedule
 
-`.github/workflows/collect.yml` runs the collector every two hours (at minute 17, UTC) and can be started by hand from the Actions tab or with `gh workflow run Collect`. It applies pending migrations first, and its run summary lists every source. To use it in your own copy of the repository, add the connection string as a repository secret:
+`.github/workflows/collect.yml` runs the collector every two hours (at minute 17, UTC) and can be started by hand from the Actions tab or with `gh workflow run Collect`. It applies pending migrations first, and its run summary lists every source. The job runs in a GitHub environment named `collect`, which holds the connection string. To use it in your own copy of the repository, create that environment, open it to the `main` branch only, so that a workflow started from another branch can never read the production database, and add the secret to it:
 
 ```
-gh secret set DATABASE_URL
+gh api -X PUT repos/<owner>/<repo>/environments/collect -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"
+gh api -X POST repos/<owner>/<repo>/environments/collect/deployment-branch-policies -f name=main -f type=branch
+gh secret set DATABASE_URL --env collect
 ```
 
-If a pack has a `sec-filings` source, add the contact the same way (`gh secret set SEC_CONTACT`): as a secret, it stays out of the public run logs.
+(or Settings → Environments → New environment, with "Selected branches" set to `main`). If a pack has a `sec-filings` source, add the contact the same way (`gh secret set SEC_CONTACT --env collect`): as a secret, it stays out of the public run logs.
 
 GitHub treats scheduled runs as best effort: it may delay or skip some, which is why the workflow asks for more runs than needed (a run that finds nothing new costs little, since the links already stored are skipped), and it disables scheduled workflows after 60 days without activity in the repository. The sources page of the private area shows when the last collection ran and warns when none ran for more than a day.
 
@@ -167,7 +171,7 @@ The site runs on any host that can run a Next.js application next to a Postgres 
 3. Give preview deployments their own database, so that a pull request never migrates or reads the production data.
 4. Create the first users with `npm run user:create` (see [Sign in](#sign-in)), with `DATABASE_URL` pointing at the production database.
 
-Never commit a connection string or a secret: they belong in the host's settings and in repository secrets. The scheduled collection (see [Running the collector](#running-the-collector)) writes to the same production database.
+Never commit a connection string or a secret: they belong in the host's settings and in the secrets of the `collect` environment. The scheduled collection (see [Running the collector](#running-the-collector)) writes to the same production database.
 
 ### Self-hosting settings
 
