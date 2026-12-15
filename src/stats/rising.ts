@@ -10,6 +10,8 @@ import type { PackConfig } from "@/packs/schema";
 
 export const RISING_LIMIT = 5;
 export const RISING_MIN_COUNT = 3;
+/** Days of items a pack needs before its rising terms mean anything: this week and a full week before it. */
+export const RISING_MIN_DAYS = 14;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;

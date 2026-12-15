@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { FunnelChart } from "@/components/charts/funnel-chart";
 import { NotEnoughData } from "@/components/charts/not-enough-data";
 import { RisingList } from "@/components/charts/rising-list";
-import { FormatBadge } from "@/components/format-badge";
+import { HomeFeedList } from "@/components/home-feed-list";
 import { PublicHeader } from "@/components/public-header";
 import { button, pageFrame } from "@/components/ui";
 import { getDb } from "@/db/client";
@@ -17,6 +17,7 @@ import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
 import { packQuestion, publicHomePath, publicItemPath, publicPackPath, publicSiteMethodPath } from "@/public/params";
 import { getPackStats, getSiteTotals, MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
+import { RISING_MIN_DAYS } from "@/stats/rising";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -216,23 +217,18 @@ async function PackCard({ locale, card }: { locale: string; card: HomeCard }) {
       {feed.length === 0 ? (
         <p className="m-0 text-[0.9375rem] text-muted">{t("feedEmpty")}</p>
       ) : (
-        <ul data-home-feed className="m-0 list-none p-0">
-          {feed.map((entry) => (
-            <li key={entry.id} className="flex items-baseline gap-2.5 border-b border-line py-2 text-[0.9375rem]">
-              <FormatBadge format={entry.format} label={formats(entry.format)} />
-              <span className="min-w-0 wrap-anywhere">
-                <a href={entry.url} target="_blank" rel="noopener noreferrer" className="text-ink">
-                  {entry.title}
-                  <span className="sr-only"> {showcase("newTab")}</span>
-                </a>
-                <span className="text-sm text-muted">
-                  {" "}
-                  · {entry.sourceName} · {formatDate(entry.publishedAt ?? entry.collectedAt, locale)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <HomeFeedList
+          newTabLabel={showcase("newTab")}
+          rows={feed.map((entry) => ({
+            id: entry.id,
+            title: entry.title,
+            href: entry.url,
+            sourceName: entry.sourceName,
+            dateLabel: formatDate(entry.publishedAt ?? entry.collectedAt, locale),
+            format: { kind: entry.format, label: formats(entry.format) },
+            kept: entry.kept ? { label: showcase("kept"), href: publicItemPath(locale, entry.id) } : undefined,
+          }))}
+        />
       )}
       <p className="mt-4 mb-0">
         <Link href={href} className="font-bold">
@@ -250,11 +246,15 @@ async function PackRising({ locale, card, stats }: { locale: string; card: HomeC
       <h3 className="mt-0 mb-2 font-sans text-base font-bold tracking-normal">
         {localized(card.pack.config.name, locale)}
       </h3>
-      <RisingList
-        terms={stats.rising}
-        countLabel={(term) => t("risingCount", { current: term.current, previous: term.previous })}
-        emptyText={t("risingEmpty")}
-      />
+      {stats.risingReady ? (
+        <RisingList
+          terms={stats.rising}
+          countLabel={(term) => t("risingCount", { current: term.current, previous: term.previous })}
+          emptyText={t("risingEmpty")}
+        />
+      ) : (
+        <NotEnoughData text={t("notEnough", { days: RISING_MIN_DAYS })} />
+      )}
     </div>
   );
 }
