@@ -10,6 +10,7 @@ import {
   publicPackPath,
   publicSelectionPath,
   publicTrendsPath,
+  tabCurrent,
 } from "@/public/params";
 import type { PublicPack } from "@/public/queries";
 import { tab } from "./ui";
@@ -32,7 +33,18 @@ function pathOf(target: PackTab, locale: string, packId: string): string {
 }
 
 /** The pack's name and its tabs, at the top of each of its public pages; the current tab is marked. */
-export async function PackTabs({ locale, pack, current }: { locale: string; pack: PublicPack; current: PackTab }) {
+export async function PackTabs({
+  locale,
+  pack,
+  current,
+  under,
+}: {
+  locale: string;
+  pack: PublicPack;
+  current: PackTab;
+  /** Set on a page that sits under the current tab without being it, such as the articles under the digests. */
+  under?: boolean;
+}) {
   const t = await getTranslations({ locale, namespace: "PackTabs" });
   const name = localized(pack.config.name, locale);
 
@@ -48,7 +60,7 @@ export async function PackTabs({ locale, pack, current }: { locale: string; pack
           <li key={target}>
             <Link
               href={pathOf(target, locale, pack.id)}
-              aria-current={target === current ? "page" : undefined}
+              aria-current={tabCurrent(target, current, { under })}
               data-tab={target}
               className={tab}
             >

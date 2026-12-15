@@ -10,6 +10,7 @@ import {
   publicPackQuery,
   publicSelectionPath,
   publicSiteMethodPath,
+  tabCurrent,
   publicTrendsPath,
   selectionRedirect,
 } from "@/public/params";
@@ -91,6 +92,18 @@ describe("publicSiteMethodPath", () => {
   it("leads to the method page shared by every pack", () => {
     expect(publicSiteMethodPath("en")).toBe("/en/method");
     expect(publicSiteMethodPath("fr")).toBe("/fr/method");
+  });
+});
+
+describe("tabCurrent", () => {
+  it("marks the tab of the page as the page, and only that one", () => {
+    expect(tabCurrent("digests", "digests")).toBe("page");
+    expect(tabCurrent("news", "digests")).toBeUndefined();
+  });
+
+  it("marks the tab of a page under it, such as the articles under the digests, as the current section", () => {
+    expect(tabCurrent("digests", "digests", { under: true })).toBe("true");
+    expect(tabCurrent("trends", "digests", { under: true })).toBeUndefined();
   });
 });
 
