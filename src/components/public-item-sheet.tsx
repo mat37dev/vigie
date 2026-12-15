@@ -52,8 +52,9 @@ export type PublicItemSheetProps = {
 };
 
 /**
- * The public page of a retained item: what its sheet says, and nothing private (no excerpt; of the members, only the first name of whoever kept the item). It
- * takes plain strings only and renders every value as text; only http(s) addresses become links.
+ * The public page of a retained item: what its sheet says, and nothing private (no excerpt; of the members, only
+ * the first name of whoever kept the item). It takes plain strings only and renders every value as text; only
+ * http(s) addresses become links.
  */
 export function PublicItemSheet(props: PublicItemSheetProps) {
   const { labels } = props;

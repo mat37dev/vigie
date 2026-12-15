@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { oneLine, publicItemMetadata, publicMetadata, siteOrigin } from "@/public/metadata";
-import { publicPackPath } from "@/public/params";
+import { publicSelectionPath } from "@/public/params";
 
 describe("siteOrigin", () => {
   it("takes SITE_URL, else BETTER_AUTH_URL, else the local server, keeping the origin only", () => {
@@ -27,7 +27,7 @@ describe("publicMetadata", () => {
   it("gives the title, the description, the canonical address, both locales, Open Graph and a summary card", () => {
     const metadata = publicMetadata({
       locale: "en",
-      pathFor: (locale) => publicPackPath(locale, "salesforce", { tag: "lwc" }),
+      pathFor: (locale) => publicSelectionPath(locale, "salesforce", { tag: "lwc" }),
       title: "Salesforce · Vigie",
       description: "What changed\nin the platform.",
       type: "website",
@@ -38,10 +38,10 @@ describe("publicMetadata", () => {
       title: "Salesforce · Vigie",
       description: "What changed in the platform.",
       alternates: {
-        canonical: "https://vigie.example.org/en/packs/salesforce?tag=lwc",
+        canonical: "https://vigie.example.org/en/packs/salesforce/selection?tag=lwc",
         languages: {
-          fr: "https://vigie.example.org/fr/packs/salesforce?tag=lwc",
-          en: "https://vigie.example.org/en/packs/salesforce?tag=lwc",
+          fr: "https://vigie.example.org/fr/packs/salesforce/selection?tag=lwc",
+          en: "https://vigie.example.org/en/packs/salesforce/selection?tag=lwc",
         },
       },
       openGraph: {
@@ -50,7 +50,7 @@ describe("publicMetadata", () => {
         type: "website",
         locale: "en_US",
         alternateLocale: ["fr_FR"],
-        url: "https://vigie.example.org/en/packs/salesforce?tag=lwc",
+        url: "https://vigie.example.org/en/packs/salesforce/selection?tag=lwc",
         siteName: "Vigie",
       },
       twitter: { card: "summary", title: "Salesforce · Vigie", description: "What changed in the platform." },

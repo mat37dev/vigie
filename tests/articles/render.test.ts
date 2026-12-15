@@ -133,7 +133,7 @@ describe("PublicCitedItems", () => {
 
     expect(html).toContain('href="/fr/items/7"');
     expect(html).toContain("A &lt;b&gt;title&lt;/b&gt;");
-    expect(html).toContain('href="/fr/packs/salesforce?axis=ai"');
+    expect(html).toContain('href="/fr/packs/salesforce/selection?axis=ai"');
     expect(html).toContain("Résumé en anglais");
   });
 });

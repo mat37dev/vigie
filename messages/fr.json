@@ -97,10 +97,11 @@
     "clearFilters": "Effacer les filtres",
     "emptyPack": "Aucune info de cette thématique n'est encore publiée.",
     "emptyFilters": "Aucune info ne correspond à ces filtres.",
-    "methodLink": "Comment cette veille est construite : méthode et sources",
     "calendarLink": "Les dates à suivre : dates clés et agenda",
-    "digestsLink": "Ce que la veille retient chaque semaine : les synthèses",
-    "articlesLink": "Pour aller plus loin : les articles des membres"
+    "articlesLink": "Pour aller plus loin : les articles des membres",
+    "selectionTitle": "La sélection de l'équipe",
+    "selectionIntro": "Les infos que l'équipe a lues, notées sur la grille de fiabilité et gardées, avec leur résumé.",
+    "selectionMetaTitle": "Sélection · {name} · Vigie"
   },
   "PublicItem": {
     "back": "Retour à {pack}",
@@ -885,5 +886,33 @@
     "share": "{lang} {percent} %",
     "notEnough": "Pas encore assez de données : il faut au moins {days} jours de collecte.",
     "window": "{days} derniers jours"
+  },
+  "PackTabs": {
+    "label": "Rubriques de {name}",
+    "news": "Actus",
+    "selection": "Sélection",
+    "calendar": "Calendrier",
+    "digests": "Synthèses",
+    "trends": "Tendances",
+    "method": "Méthode et sources"
+  },
+  "PublicNews": {
+    "keptTitle": "Choisi par l'équipe",
+    "keptEmpty": "L'équipe n'a encore rien retenu ici. En attendant, le fil officiel ci-dessous se remplit à chaque collecte.",
+    "keptAll": "{count, plural, one {Voir la sélection (# info)} other {Voir toute la sélection (# infos)}}",
+    "filtersLabel": "Filtrer le fil officiel",
+    "anyAxis": "Tous les axes",
+    "anyFormat": "Tous les formats",
+    "asideLabel": "Tendances et dates",
+    "trendsLink": "Plus de tendances",
+    "datesTitle": "Prochaines dates",
+    "datesEmpty": "Aucune date à venir pour l'instant.",
+    "datesAll": "Tout le calendrier"
+  },
+  "PublicTrends": {
+    "metaTitle": "Tendances · {name} · Vigie",
+    "metaDescription": "Ce que la veille {name} collecte, trie et garde, en graphiques calculés à chaque visite.",
+    "title": "Tendances",
+    "intro": "Des graphiques calculés à partir des infos collectées : ce qui monte, le volume par jour, les axes, et ce que l'équipe garde. Le français et l'anglais, et l'entonnoir, portent sur les 90 derniers jours, la durée pendant laquelle les infos écartées sont conservées."
   }
 }

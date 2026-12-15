@@ -1,4 +1,9 @@
+import { hasLocale } from "next-intl";
+import type { ItemFormat } from "@/collect/format";
+import { routing } from "@/i18n/routing";
+import { localized } from "@/inbox/format";
 import { firstValue } from "@/inbox/params";
+import type { PackConfig } from "@/packs/schema";
 import { parseAxis, parseLang, parsePeriod, parseTag, type RetainedFilters } from "@/retained/params";
 
 /**
@@ -8,6 +13,18 @@ import { parseAxis, parseLang, parsePeriod, parseTag, type RetainedFilters } fro
 export type PublicFilters = Pick<RetainedFilters, "axis" | "tag" | "lang" | "period">;
 
 export type PublicPackView = PublicFilters & { page?: number };
+
+/** The filters of the official feed on the news page of a pack, and its page. */
+export type PublicNewsView = { axis?: string; format?: ItemFormat; page?: number };
+
+/** The tabs of a pack's public pages, in their order. */
+export const PACK_TABS = ["news", "selection", "calendar", "digests", "trends", "method"] as const;
+export type PackTab = (typeof PACK_TABS)[number];
+
+/** What the pack's pages put at their top: the pack's question, else its description. */
+export function packQuestion(config: PackConfig, locale: string): string {
+  return localized(config.question ?? config.description, locale);
+}
 
 /** Pack ids are slugs, like the folder names of the pack files. */
 const PACK_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -60,10 +77,43 @@ export function publicPackQuery(view: PublicPackView = {}): string {
   return query.toString();
 }
 
-/** Path of the public page of a pack, for a locale and a view. */
-export function publicPackPath(locale: string, packId: string, view: PublicPackView = {}): string {
+/** Path of the news page of a pack (its first tab), for a locale and a view of its official feed. */
+export function publicPackPath(locale: string, packId: string, view: PublicNewsView = {}): string {
+  const query = new URLSearchParams();
+  if (view.axis) query.set("axis", view.axis);
+  if (view.format) query.set("format", view.format);
+  if (view.page && view.page > 1) query.set("page", String(view.page));
+  const text = query.toString();
+  return `/${locale}/packs/${encodeURIComponent(packId)}${text ? `?${text}` : ""}`;
+}
+
+/** Path of the selection of a pack (its retained items), for a locale and a view. */
+export function publicSelectionPath(locale: string, packId: string, view: PublicPackView = {}): string {
   const query = publicPackQuery(view);
-  return `/${locale}/packs/${encodeURIComponent(packId)}${query ? `?${query}` : ""}`;
+  return `/${locale}/packs/${encodeURIComponent(packId)}/selection${query ? `?${query}` : ""}`;
+}
+
+/** Path of the trends page of a pack, for a locale. */
+export function publicTrendsPath(locale: string, packId: string): string {
+  return `/${locale}/packs/${encodeURIComponent(packId)}/trends`;
+}
+
+/** The filters that only the selection has: an old pack address that carries one was a filtered selection. */
+const SELECTION_ONLY = ["tag", "lang", "period"];
+
+/**
+ * Where to send an address of the pack page from before the tabs: the selection, with the same query, when the
+ * query holds a filter only the selection has (`tag`, `lang`, `period`); null for any other address. `axis` and
+ * `page` stay on the news page, which filters its official feed with them.
+ */
+export function selectionRedirect(pathname: string, search: string): string | null {
+  const [, locale, section, packId, ...rest] = pathname.split("/");
+  if (rest.length > 0 || section !== "packs" || !locale || !hasLocale(routing.locales, locale) || parsePackId(packId) === null) {
+    return null;
+  }
+  const query = new URLSearchParams(search);
+  if (!SELECTION_ONLY.some((key) => query.has(key))) return null;
+  return `/${locale}/packs/${packId}/selection?${query.toString()}`;
 }
 
 /** Path of the public page of a retained item, for a locale. */

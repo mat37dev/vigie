@@ -3,10 +3,16 @@ import {
   hasPublicFilters,
   parsePackId,
   parsePublicFilters,
+  packQuestion,
+  PACK_TABS,
   publicItemPath,
   publicPackPath,
   publicPackQuery,
+  publicSelectionPath,
+  publicTrendsPath,
+  selectionRedirect,
 } from "@/public/params";
+import { makePack } from "../helpers/packs";
 
 const AXES = ["components", "security"];
 
@@ -51,13 +57,70 @@ describe("hasPublicFilters", () => {
   });
 });
 
-describe("publicPackPath", () => {
+describe("publicSelectionPath", () => {
   it("writes only what differs from the default, always in the same order", () => {
+    expect(publicSelectionPath("fr", "salesforce")).toBe("/fr/packs/salesforce/selection");
+    expect(publicSelectionPath("en", "salesforce", { page: 1 })).toBe("/en/packs/salesforce/selection");
+    expect(publicSelectionPath("en", "salesforce", { page: 3, period: "30d", lang: "en", tag: "lwc", axis: "security" })).toBe(
+      "/en/packs/salesforce/selection?axis=security&tag=lwc&lang=en&period=30d&page=3",
+    );
+    expect(publicSelectionPath("fr", "salesforce", { axis: "ia-agents", page: 2 })).toBe(
+      "/fr/packs/salesforce/selection?axis=ia-agents&page=2",
+    );
+  });
+});
+
+describe("publicPackPath", () => {
+  it("is the news page of the pack, with the filters of its official feed", () => {
     expect(publicPackPath("fr", "salesforce")).toBe("/fr/packs/salesforce");
     expect(publicPackPath("en", "salesforce", { page: 1 })).toBe("/en/packs/salesforce");
-    expect(publicPackPath("en", "salesforce", { page: 3, period: "30d", lang: "en", tag: "lwc", axis: "security" })).toBe(
-      "/en/packs/salesforce?axis=security&tag=lwc&lang=en&period=30d&page=3",
+    expect(publicPackPath("en", "salesforce", { page: 2, format: "video", axis: "security" })).toBe(
+      "/en/packs/salesforce?axis=security&format=video&page=2",
     );
+  });
+});
+
+describe("publicTrendsPath", () => {
+  it("is the trends page of the pack", () => {
+    expect(publicTrendsPath("fr", "salesforce")).toBe("/fr/packs/salesforce/trends");
+  });
+});
+
+describe("PACK_TABS", () => {
+  it("lists the tabs of a pack in their order", () => {
+    expect(PACK_TABS).toEqual(["news", "selection", "calendar", "digests", "trends", "method"]);
+  });
+});
+
+describe("packQuestion", () => {
+  it("gives the question in the language of the page, else the description", () => {
+    const config = makePack("demo", []).config;
+    expect(packQuestion(config, "en")).toBe("A pack");
+
+    config.question = { fr: "Que choisir ?", en: "What to pick?" };
+    expect(packQuestion(config, "fr")).toBe("Que choisir ?");
+    expect(packQuestion(config, "en")).toBe("What to pick?");
+  });
+});
+
+describe("selectionRedirect", () => {
+  it("sends the old filtered addresses of a pack page to its selection, with the same query", () => {
+    expect(selectionRedirect("/fr/packs/salesforce", "?tag=lwc&page=2")).toBe("/fr/packs/salesforce/selection?tag=lwc&page=2");
+    expect(selectionRedirect("/en/packs/design-web", "?axis=ia&period=30d")).toBe("/en/packs/design-web/selection?axis=ia&period=30d");
+    expect(selectionRedirect("/fr/packs/salesforce", "?lang=fr")).toBe("/fr/packs/salesforce/selection?lang=fr");
+  });
+
+  it("leaves the news page and its own filters alone", () => {
+    expect(selectionRedirect("/fr/packs/salesforce", "")).toBeNull();
+    expect(selectionRedirect("/fr/packs/salesforce", "?axis=ia-agents&format=video&page=2")).toBeNull();
+  });
+
+  it("leaves every other address alone", () => {
+    expect(selectionRedirect("/fr/packs/salesforce/selection", "?tag=lwc")).toBeNull();
+    expect(selectionRedirect("/fr/packs/salesforce/method", "?tag=lwc")).toBeNull();
+    expect(selectionRedirect("/fr", "?tag=lwc")).toBeNull();
+    expect(selectionRedirect("/de/packs/salesforce", "?tag=lwc")).toBeNull();
+    expect(selectionRedirect("/fr/packs/Bad_Id", "?tag=lwc")).toBeNull();
   });
 });
 

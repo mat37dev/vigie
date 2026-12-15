@@ -173,3 +173,24 @@ test("after the change the old password is refused and the new one signs in", as
   await fillLogin(NEW_PASSWORD);
   await expect(page).toHaveURL(/\/fr\/app\/inbox$/);
 });
+
+test("a visitor reads a pack's news, with the official feed, then its selection and trends tabs", async () => {
+  await page.goto("/fr/packs/smoke");
+  const feed = page.locator("[data-showcase]");
+  // The first item was discarded above; the third one is still new.
+  await expect(feed.getByText(third)).toBeVisible();
+
+  // The page navigated from stays in the DOM, hidden: only the visible tab bar counts.
+  await page.locator('[data-tab="selection"]:visible').click();
+  await expect(page).toHaveURL(/\/fr\/packs\/smoke\/selection$/);
+  await expect(page.getByRole("heading", { level: 1, name: fr.PublicPack.selectionTitle })).toBeVisible();
+
+  await page.locator('[data-tab="trends"]:visible').click();
+  await expect(page).toHaveURL(/\/fr\/packs\/smoke\/trends$/);
+  await expect(page.getByRole("heading", { level: 1, name: fr.PublicTrends.title })).toBeVisible();
+});
+
+test("an old pack address with selection filters goes to the selection tab", async () => {
+  await page.goto("/fr/packs/smoke?tag=x");
+  await expect(page).toHaveURL(/\/fr\/packs\/smoke\/selection\?tag=x$/);
+});

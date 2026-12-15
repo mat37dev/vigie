@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { LangBadge } from "@/components/lang-badge";
 import { LastPageLink, Pagination } from "@/components/pagination";
+import { publicArticlesPath } from "@/articles/paths";
+import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { pageFrame, pageTitle } from "@/components/ui";
 import { getDb } from "@/db/client";
@@ -14,7 +16,7 @@ import { formatWeek } from "@/digests/week";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
 import { publicMetadata } from "@/public/metadata";
-import { parsePackId, publicPackPath } from "@/public/params";
+import { parsePackId } from "@/public/params";
 import { getPublicPack } from "@/public/queries";
 
 type Props = {
@@ -72,17 +74,13 @@ async function DigestsContent({ params, searchParams }: Props) {
   const page = parsePage(firstValue((await searchParams).page));
   const t = await getTranslations({ locale, namespace: "PublicDigests" });
   const name = localized(pack.config.name, locale);
+  const packText = await getTranslations({ locale, namespace: "PublicPack" });
   const { digests, total } = await listPublishedDigests(getDb(), pack.id, page);
   const lastPage = Math.max(1, Math.ceil(total / PUBLIC_DIGESTS_PAGE_SIZE));
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
-      <p className="mt-0 mb-2">
-        <Link href={publicPackPath(locale, pack.id)} className="text-[0.9375rem]">
-          <span aria-hidden="true">← </span>
-          {t("back", { pack: name })}
-        </Link>
-      </p>
+      <PackTabs locale={locale} pack={pack} current="digests" />
       <h1 className={pageTitle}>{t("title")}</h1>
       <p className="mt-2 mb-8 max-w-lede text-[1.0625rem] leading-normal">{t("intro", { name })}</p>
 
@@ -115,6 +113,13 @@ async function DigestsContent({ params, searchParams }: Props) {
       )}
 
       <Pagination locale={locale} page={page} lastPage={lastPage} pathFor={(target) => publicDigestsPath(locale, pack.id, target)} />
+
+      {/* The articles share this tab: they go further than a week. */}
+      <p className="mt-8 mb-0 text-[0.9375rem]">
+        <Link href={publicArticlesPath(locale, pack.id)} data-articles-link>
+          {packText("articlesLink")}
+        </Link>
+      </p>
     </main>
   );
 }

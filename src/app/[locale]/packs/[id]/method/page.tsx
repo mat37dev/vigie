@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
+import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { PublicSourceList, type PublicSourceEntry } from "@/components/public-source-list";
 import { pageFrame, pageTitle, sectionLabel } from "@/components/ui";
@@ -10,7 +11,7 @@ import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
 import { axisKeywords, formatRate, groupPublicSources } from "@/public/method";
-import { parsePackId, publicCalendarPath, publicMethodPath, publicPackPath } from "@/public/params";
+import { parsePackId, publicCalendarPath, publicMethodPath, publicSelectionPath } from "@/public/params";
 import { getPublicPack, listPublicSources, type PublicSource } from "@/public/queries";
 
 type Props = {
@@ -89,12 +90,7 @@ async function MethodContent({ params }: Props) {
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
-      <p className="mt-0 mb-2">
-        <Link href={publicPackPath(locale, pack.id)} className="text-[0.9375rem]">
-          <span aria-hidden="true">← </span>
-          {t("back", { pack: name })}
-        </Link>
-      </p>
+      <PackTabs locale={locale} pack={pack} current="method" />
       <h1 className={pageTitle}>{t("title")}</h1>
       <p className="mt-2 mb-0 max-w-lede text-[1.0625rem] leading-normal">{t("intro", { name })}</p>
       <p className="mt-2 mb-10 text-[0.9375rem]">
@@ -119,7 +115,7 @@ async function MethodContent({ params }: Props) {
             return (
               <li key={axis.id} data-axis={axis.id} className="border-b border-line py-3">
                 <h3 className="m-0 font-sans text-base font-bold tracking-normal">
-                  <Link href={publicPackPath(locale, pack.id, { axis: axis.id })}>{localized(axis.name, locale)}</Link>
+                  <Link href={publicSelectionPath(locale, pack.id, { axis: axis.id })}>{localized(axis.name, locale)}</Link>
                 </h3>
                 <p className="m-0 text-sm text-muted">
                   {t("keywords", { count: keywords.count })}

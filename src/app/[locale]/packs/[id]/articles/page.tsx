@@ -7,13 +7,14 @@ import { publicArticlePath, publicArticlesPath } from "@/articles/paths";
 import { listPublishedArticles, PUBLIC_ARTICLES_PAGE_SIZE } from "@/articles/queries";
 import { LangBadge } from "@/components/lang-badge";
 import { LastPageLink, Pagination } from "@/components/pagination";
+import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { pageFrame, pageTitle } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
 import { publicMetadata } from "@/public/metadata";
-import { parsePackId, publicPackPath } from "@/public/params";
+import { parsePackId } from "@/public/params";
 import { getPublicPack } from "@/public/queries";
 
 type Props = {
@@ -76,12 +77,7 @@ async function ArticlesContent({ params, searchParams }: Props) {
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
-      <p className="mt-0 mb-2">
-        <Link href={publicPackPath(locale, pack.id)} className="text-[0.9375rem]">
-          <span aria-hidden="true">← </span>
-          {t("back", { pack: name })}
-        </Link>
-      </p>
+      <PackTabs locale={locale} pack={pack} current="digests" />
       <h1 className={pageTitle}>{t("title")}</h1>
       <p className="mt-2 mb-8 max-w-lede text-[1.0625rem] leading-normal">{t("intro", { name })}</p>
 
