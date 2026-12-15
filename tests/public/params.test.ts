@@ -9,6 +9,7 @@ import {
   publicPackPath,
   publicPackQuery,
   publicSelectionPath,
+  publicSiteMethodPath,
   publicTrendsPath,
   selectionRedirect,
 } from "@/public/params";
@@ -83,6 +84,13 @@ describe("publicPackPath", () => {
 describe("publicTrendsPath", () => {
   it("is the trends page of the pack", () => {
     expect(publicTrendsPath("fr", "salesforce")).toBe("/fr/packs/salesforce/trends");
+  });
+});
+
+describe("publicSiteMethodPath", () => {
+  it("leads to the method page shared by every pack", () => {
+    expect(publicSiteMethodPath("en")).toBe("/en/method");
+    expect(publicSiteMethodPath("fr")).toBe("/fr/method");
   });
 });
 

@@ -326,8 +326,12 @@ export type LatestPublicItem = {
 
 export const LATEST_ITEMS = 6;
 
-/** The latest retained items of every pack together, the decision most recently made first. */
-export async function listLatestPublicItems(db: Db, limit: number = LATEST_ITEMS): Promise<LatestPublicItem[]> {
+/** The latest retained items of every pack together, or of one pack, the decision most recently made first. */
+export async function listLatestPublicItems(
+  db: Db,
+  limit: number = LATEST_ITEMS,
+  packId?: string,
+): Promise<LatestPublicItem[]> {
   const rows = await db
     .select({
       id: items.id,
@@ -350,7 +354,7 @@ export async function listLatestPublicItems(db: Db, limit: number = LATEST_ITEMS
     .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
     .innerJoin(packs, eq(items.packId, packs.id))
     .leftJoin(user, eq(user.id, items.decidedBy))
-    .where(eq(items.state, "retained"))
+    .where(and(eq(items.state, "retained"), packId === undefined ? undefined : eq(items.packId, packId)))
     .orderBy(sql`${items.decidedAt} desc nulls last`, desc(items.id))
     .limit(limit);
 

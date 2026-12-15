@@ -144,6 +144,11 @@ export function publicHomePath(locale: string): string {
   return `/${locale}`;
 }
 
+/** The method page shared by every pack: the watch cycle, the official feed and the reliability grid. */
+export function publicSiteMethodPath(locale: string): string {
+  return `/${locale}/method`;
+}
+
 /**
  * Path of the RSS feed of a pack, with its links in the locale. Like the calendar feed, it ends in a file
  * extension, so the proxy leaves it alone.

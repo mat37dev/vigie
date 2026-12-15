@@ -5,7 +5,8 @@ import { LatestItemRow } from "@/components/latest-item-row";
 import type { Db } from "@/db/client";
 import { eq } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
-import { itemSheets, type ItemState, type NewItemSheet, packs as packsTable } from "@/db/schema";
+import { itemSheets, type ItemState, type NewItemSheet, packs as packsTable, sources } from "@/db/schema";
+import { getHomeCards, HOME_FEED_ITEMS } from "@/public/home";
 import { publicMetadata } from "@/public/metadata";
 import { publicHomePath } from "@/public/params";
 import { LATEST_ITEMS, listLatestPublicItems, listPublicPacks } from "@/public/queries";
@@ -146,6 +147,48 @@ describe("listLatestPublicItems", () => {
     await addKept("salesforce", { state: "new", decidedAt: null, sheet: false });
 
     expect(await listLatestPublicItems(db)).toEqual([]);
+  });
+});
+
+describe("getHomeCards", () => {
+  it("gives each pack its latest kept item and the first items of its official feed", async () => {
+    // The kept items come from the pack's press source; the feed is that of its official one.
+    await db.insert(sources).values({
+      id: "salesforce/official",
+      key: "official",
+      packId: "salesforce",
+      name: "Official blog",
+      url: "https://official.example.com/feed.xml",
+      type: "rss",
+      lang: "en",
+      category: "official",
+      showcase: true,
+      method: "pull",
+      owner: "octocat",
+      filter: "all",
+    });
+    const older = await addKept("salesforce", { decidedAt: daysAgo(3), title: "Older kept" });
+    const latest = await addKept("salesforce", { decidedAt: daysAgo(1), title: "Latest kept" });
+    // Kept later, in another pack: it does not take the salesforce card.
+    await addKept("design-web", { decidedAt: daysAgo(0), title: "Design kept" });
+    const feed = [];
+    for (let day = 1; day <= HOME_FEED_ITEMS + 1; day++) {
+      feed.push(await addItem(db, "salesforce", { sourceKey: "official", state: "new", publishedAt: daysAgo(day), excerpt: EXCERPT }));
+    }
+
+    const cards = await getHomeCards(db);
+    const salesforce = cards.find((card) => card.pack.id === "salesforce");
+
+    expect(cards.map((card) => card.pack.id)).toEqual(["design-web", "empty", "salesforce"]);
+    expect(salesforce?.featured?.id).toBe(latest);
+    expect(salesforce?.featured?.id).not.toBe(older);
+    expect(salesforce?.feed.map((item) => item.id)).toEqual(feed.slice(0, HOME_FEED_ITEMS));
+  });
+
+  it("gives a pack with nothing kept and no feed an empty card", async () => {
+    const cards = await getHomeCards(db);
+
+    expect(cards.find((card) => card.pack.id === "empty")).toMatchObject({ featured: null, feed: [] });
   });
 });
 

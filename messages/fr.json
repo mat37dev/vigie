@@ -2,48 +2,29 @@
   "Home": {
     "title": "Vigie",
     "description": "Un moteur de veille technologique open source : il collecte, qualifie, publie et réajuste une veille.",
-    "repository": "Code source sur GitHub",
-    "signIn": "Se connecter",
-    "cycleTitle": "Le cycle de veille",
-    "cycleIntro": "Vigie suit une veille de bout en bout, de la question de départ jusqu'au réajustement.",
-    "cycleLoop": "Puis le cycle recommence avec une veille plus juste.",
-    "steps": {
-      "define": {
-        "name": "Définir",
-        "text": "La question à laquelle la veille répond, ses axes et ses mots-clés."
-      },
-      "sources": {
-        "name": "Choisir les sources",
-        "text": "Les flux à suivre, rangés par catégorie et confiés à un responsable."
-      },
-      "collect": {
-        "name": "Collecter",
-        "text": "Trois passages par jour, sans doublon ni vieil article."
-      },
-      "qualify": {
-        "name": "Qualifier",
-        "text": "Chacun trie sa boîte : garder, écarter, noter pourquoi ça compte."
-      },
-      "publish": {
-        "name": "Publier",
-        "text": "Ce qui a été gardé devient lisible par tous."
-      },
-      "readjust": {
-        "name": "Réajuster",
-        "text": "Le bruit de chaque source montre quoi retirer ou ajouter."
-      }
-    },
-    "packsTitle": "Thématiques",
-    "packsIntro": "Chaque thématique répond à une question. Sa page liste ce que les membres ont gardé ; sa méthode montre les sources qu'elle lit.",
-    "noPacks": "Aucune thématique n'est encore publiée.",
     "metaTitle": "Vigie · une veille technologique open source",
-    "packCount": "{count, plural, =0 {Aucun article gardé pour l'instant} one {# article gardé} other {# articles gardés}}",
-    "packItems": "Voir les articles",
-    "packMethod": "Méthode et sources",
-    "latestTitle": "Derniers articles gardés",
-    "latestIntro": "Les derniers articles que les membres ont gardés et qualifiés, toutes thématiques confondues.",
-    "latestEmpty": "Rien n'a encore été gardé.",
-    "latestEmptyText": "Les membres trient les premiers articles collectés. Ce qu'ils gardent, avec son résumé et son score, apparaîtra ici et sur la page de sa thématique."
+    "headline": "La veille {packs}, mise à jour chaque jour",
+    "lede": "Des sources lues en français et en anglais. Les publications officielles arrivent toutes seules ; les membres trient, résument et notent ce qui compte vraiment.",
+    "statsLabel": "La veille en chiffres",
+    "statCollected": "{count, plural, one {info collectée} other {infos collectées}}",
+    "statPassed": "{count, plural, one {gardée par le filtre} other {gardées par le filtre}}",
+    "statKept": "{count, plural, one {retenue et commentée} other {retenues et commentées}}",
+    "statLast": "dernière collecte",
+    "statNever": "pas encore de collecte",
+    "noPacks": "Aucune thématique n'est encore publiée.",
+    "packsLabel": "Les thématiques",
+    "featured": "À la une, choisi par l'équipe",
+    "featuredEmpty": "L'équipe n'a encore rien retenu ici.",
+    "feed": "Fil officiel",
+    "feedEmpty": "Le fil officiel se remplit à la prochaine collecte.",
+    "packAll": "Toute la veille {name}",
+    "risingTitle": "Ce qui monte cette semaine",
+    "risingIntro": "Les mots et noms qui reviennent le plus dans les titres des 7 derniers jours, comparés à la semaine d'avant. Calculé automatiquement.",
+    "funnelTitle": "Du flux à la sélection",
+    "funnelIntro": "Ce que chaque thématique a collecté sur 30 jours, ce qui passe le filtre de mots-clés, ce que les membres ont lu et ce qu'ils ont retenu.",
+    "methodLink": "La méthode de la veille",
+    "openSource": "Vigie, l'outil derrière ce site, est open source : n'importe quelle équipe peut l'installer pour sa propre veille.",
+    "repository": "Le code sur GitHub"
   },
   "Header": {
     "home": "Vigie, page d'accueil"
@@ -60,8 +41,6 @@
   },
   "Public": {
     "navigation": "Navigation principale",
-    "packs": "Thématiques",
-    "signIn": "Se connecter",
     "newTab": "(s'ouvre dans un nouvel onglet)",
     "score": "Score {score} / {total}",
     "impact": "Impact : {impact}",
@@ -69,7 +48,10 @@
     "summaryLang": {
       "fr": "Résumé en français",
       "en": "Résumé en anglais"
-    }
+    },
+    "home": "Accueil",
+    "method": "Méthode",
+    "memberArea": "Espace membre"
   },
   "PublicPack": {
     "metaTitle": "{name} · Vigie",
@@ -914,5 +896,46 @@
     "metaDescription": "Ce que la veille {name} collecte, trie et garde, en graphiques calculés à chaque visite.",
     "title": "Tendances",
     "intro": "Des graphiques calculés à partir des infos collectées : ce qui monte, le volume par jour, les axes, et ce que l'équipe garde. Le français et l'anglais, et l'entonnoir, portent sur les 90 derniers jours, la durée pendant laquelle les infos écartées sont conservées."
+  },
+  "Method": {
+    "metaTitle": "Méthode · Vigie",
+    "title": "Méthode",
+    "intro": "Comment la veille est faite, de la question de départ jusqu'au réajustement, et comment lire ce que le site publie.",
+    "cycleTitle": "Le cycle de veille",
+    "cycleIntro": "Vigie suit une veille de bout en bout, de la question de départ jusqu'au réajustement.",
+    "cycleLoop": "Puis le cycle recommence avec une veille plus juste.",
+    "steps": {
+      "define": {
+        "name": "Définir",
+        "text": "La question à laquelle la veille répond, ses axes et ses mots-clés."
+      },
+      "sources": {
+        "name": "Choisir les sources",
+        "text": "Les flux à suivre, rangés par catégorie et confiés à un responsable."
+      },
+      "collect": {
+        "name": "Collecter",
+        "text": "Plusieurs passages par jour, sans doublon ni vieil article."
+      },
+      "qualify": {
+        "name": "Qualifier",
+        "text": "Chacun trie sa boîte : garder, écarter, noter pourquoi ça compte."
+      },
+      "publish": {
+        "name": "Publier",
+        "text": "Ce qui a été gardé devient lisible par tous."
+      },
+      "readjust": {
+        "name": "Réajuster",
+        "text": "Le bruit de chaque source montre quoi retirer ou ajouter."
+      }
+    },
+    "feedTitle": "Fil officiel et sélection",
+    "feedText": "Le fil officiel montre ce que publient les sources des éditeurs, à chaque collecte, avant que l'équipe le lise : il est marqué « non trié ». La sélection, elle, ne contient que les infos qu'un membre a lues, notées sur la grille de fiabilité et retenues, avec un résumé et l'impact attendu.",
+    "gridTitle": "La grille de fiabilité",
+    "gridIntro": "Chaque info retenue est notée sur six critères ; son score est le nombre de critères remplis.",
+    "packsTitle": "Les sources de chaque thématique",
+    "packsIntro": "La page « méthode et sources » d'une thématique donne sa question, ses axes et chaque source avec ce qu'elle apporte.",
+    "packLink": "{name} : méthode et sources"
   }
 }
