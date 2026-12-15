@@ -2,10 +2,11 @@ name: Collect
 
 on:
   schedule:
-    # Every two hours, in UTC, off the hour to avoid the scheduler's busiest minutes. Scheduled runs on GitHub
-    # are best effort and may be late or skipped, so the workflow asks for more runs than needed. A run that
-    # finds nothing new costs little: the links already stored are skipped.
-    - cron: "17 */2 * * *"
+    # Four times a day, in UTC, off the hour to avoid the scheduler's busiest minutes. Scheduled runs on GitHub
+    # are best effort: many are late or skipped. The minimum is kept by the host instead: each morning a cron job
+    # of the site dispatches this workflow when the last collection is more than 12 hours old
+    # (`src/app/api/cron/collect/route.ts`). A run that finds nothing new costs little: stored links are skipped.
+    - cron: "17 1,7,13,19 * * *"
   workflow_dispatch:
 
 permissions:
