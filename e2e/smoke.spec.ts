@@ -180,11 +180,12 @@ test("a visitor reads a pack's news, with the official feed, then its selection 
   // The first item was discarded above; the third one is still new.
   await expect(feed.getByText(third)).toBeVisible();
 
-  await page.locator('[data-tab="selection"]').click();
+  // The page navigated from stays in the DOM, hidden: only the visible tab bar counts.
+  await page.locator('[data-tab="selection"]:visible').click();
   await expect(page).toHaveURL(/\/fr\/packs\/smoke\/selection$/);
   await expect(page.getByRole("heading", { level: 1, name: fr.PublicPack.selectionTitle })).toBeVisible();
 
-  await page.locator('[data-tab="trends"]').click();
+  await page.locator('[data-tab="trends"]:visible').click();
   await expect(page).toHaveURL(/\/fr\/packs\/smoke\/trends$/);
   await expect(page.getByRole("heading", { level: 1, name: fr.PublicTrends.title })).toBeVisible();
 });
