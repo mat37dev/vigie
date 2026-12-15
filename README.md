@@ -90,7 +90,7 @@ gh secret set DATABASE_URL --env collect
 
 (or Settings → Environments → New environment, with "Selected branches" set to `main`). If a pack has a `sec-filings` source, add the contact the same way (`gh secret set SEC_CONTACT --env collect`): as a secret, it stays out of the public run logs.
 
-GitHub treats scheduled runs as best effort: it may delay or skip many of them, and it disables scheduled workflows after 60 days without activity in the repository. A run asked for by hand is not skipped, so the site keeps a minimum itself: on Vercel, a cron job (`vercel.json`) calls `/api/cron/collect` each morning at 05:00 UTC, and the route starts the workflow when the last collection is more than 12 hours old. It needs two environment variables on the host:
+GitHub treats scheduled runs as best effort: it may delay or skip many of them, and it disables scheduled workflows after 60 days without activity in the repository. A run asked for by hand is not skipped, so the site keeps a minimum itself: on Vercel, a cron job (`vercel.json`) calls `/api/cron/collect` each morning at 05:00 UTC, and the route starts the workflow when the last successful collection (one that finished with at least one source read) is more than 12 hours old. It needs two environment variables on the host:
 
 - `CRON_SECRET`: a random string of at least 16 characters. Vercel sends it with each cron call; any other call is refused.
 - `GITHUB_DISPATCH_TOKEN`: a fine-grained personal access token (GitHub → Settings → Developer settings → Fine-grained tokens) limited to this repository, with the single permission *Actions: Read and write*, which lets it start workflows and nothing else. Give it an expiry date and note it, so it can be renewed in time.
