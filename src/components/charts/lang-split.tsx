@@ -1,4 +1,5 @@
 import type { LangSplit as LangSplitData } from "@/stats/queries";
+import { ChartValues } from "./bar-chart";
 
 export type LangSplitProps = {
   langs: LangSplitData;
@@ -27,27 +28,36 @@ export function LangSplit({ langs, labels, shareLabel, title }: LangSplitProps) 
   const track = width - labelWidth;
   const row = 44;
 
+  const shares = rows.map((entry) => {
+    const fr = percent(entry.fr, entry.fr + entry.en);
+    const en = entry.fr + entry.en === 0 ? 0 : 100 - fr;
+    return `${entry.label}: ${shareLabel(labels.fr, fr)}, ${shareLabel(labels.en, en)}`;
+  });
+
   return (
-    <svg role="img" viewBox={`0 0 ${width} ${rows.length * row}`} className="block h-auto w-full">
-      <title>{title}</title>
-      {rows.map((entry, index) => {
-        const y = index * row;
-        const fr = percent(entry.fr, entry.fr + entry.en);
-        const en = entry.fr + entry.en === 0 ? 0 : 100 - fr;
-        const frWidth = Math.round((fr / 100) * track);
-        return (
-          <g key={entry.label}>
-            <text x={0} y={y + 17} fontSize={12} fill="var(--color-ink)">
-              {entry.label}
-            </text>
-            <rect x={labelWidth} y={y + 6} width={frWidth} height={14} fill="var(--color-link)" />
-            <rect x={labelWidth + frWidth} y={y + 6} width={track - frWidth} height={14} fill="var(--color-line)" />
-            <text x={labelWidth} y={y + 36} fontSize={11} fill="var(--color-muted)">
-              {shareLabel(labels.fr, fr)} · {shareLabel(labels.en, en)}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
+    <>
+      <svg role="img" viewBox={`0 0 ${width} ${rows.length * row}`} className="block h-auto w-full">
+        <title>{title}</title>
+        {rows.map((entry, index) => {
+          const y = index * row;
+          const fr = percent(entry.fr, entry.fr + entry.en);
+          const en = entry.fr + entry.en === 0 ? 0 : 100 - fr;
+          const frWidth = Math.round((fr / 100) * track);
+          return (
+            <g key={entry.label}>
+              <text x={0} y={y + 17} fontSize={12} fill="var(--color-ink)">
+                {entry.label}
+              </text>
+              <rect x={labelWidth} y={y + 6} width={frWidth} height={14} fill="var(--color-link)" />
+              <rect x={labelWidth + frWidth} y={y + 6} width={track - frWidth} height={14} fill="var(--color-line)" />
+              <text x={labelWidth} y={y + 36} fontSize={11} fill="var(--color-muted)">
+                {shareLabel(labels.fr, fr)} · {shareLabel(labels.en, en)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <ChartValues items={shares} />
+    </>
   );
 }

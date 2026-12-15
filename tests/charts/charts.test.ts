@@ -41,6 +41,35 @@ describe("BarChart", () => {
     expect(out).not.toContain("NaN");
   });
 
+  it("gives screen readers every value as text, with the full label of a bar whose label is not written", () => {
+    const out = html(
+      createElement(BarChart, {
+        bars: [
+          { label: "8 Dec", value: 15 },
+          { label: "", srLabel: "9 Dec", value: 0 },
+        ],
+        orientation: "vertical",
+        title: "Items per day",
+      }),
+    );
+
+    const list = out.match(/<ul data-chart-values[^>]*class="sr-only"[^>]*>(.*?)<\/ul>/)?.[1] ?? "";
+    expect(list).toContain("<li>8 Dec: 15</li>");
+    expect(list).toContain("<li>9 Dec: 0</li>");
+  });
+
+  it("makes room for long horizontal labels, so they never run over the bars", () => {
+    const long = [
+      { label: "Outils et design systems", value: 12 },
+      { label: "IA", value: 3 },
+    ];
+    const out = html(createElement(BarChart, { bars: long, orientation: "horizontal", title: "Per axis" }));
+    const barX = Number(out.match(/<rect[^>]*? x="(\d+)"/)?.[1]);
+
+    // About 7 units per character at the 12-unit font size.
+    expect(barX).toBeGreaterThanOrEqual("Outils et design systems".length * 7);
+  });
+
   it("uses one hue from the site palette", () => {
     const out = html(createElement(BarChart, { bars, orientation: "vertical", title: "t" }));
     const fills = new Set([...out.matchAll(/<rect[^>]*fill="([^"]+)"/g)].map((match) => match[1]));
@@ -108,6 +137,7 @@ describe("LangSplit", () => {
     expect(out).toContain("French 25 %");
     expect(out).toContain("English 75 %");
     expect(out).toContain("French 50 %");
+    expect(out).toMatch(/<ul data-chart-values[^>]*class="sr-only"/);
   });
 
   it("survives no items at all", () => {
