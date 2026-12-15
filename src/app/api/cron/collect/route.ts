@@ -1,12 +1,12 @@
 import { connection } from "next/server";
 import { dispatchCollect, isAuthorizedCron, shouldTriggerCollect } from "@/collect/dispatch";
 import { getDb } from "@/db/client";
-import { getLastCollectionAt } from "@/sources/last-collection";
+import { getLastSuccessfulCollectionAt } from "@/sources/last-collection";
 
 const DEFAULT_REPOSITORY = "mat37dev/vigie";
 
 /**
- * Called once a day by the host's cron job (see `vercel.json`). When the last collection is too old, asks GitHub
+ * Called once a day by the host's cron job (see `vercel.json`). When the last successful collection is too old, asks GitHub
  * to run the collect workflow. The token never appears in an answer or a log line.
  */
 export async function GET(request: Request): Promise<Response> {
@@ -16,7 +16,8 @@ export async function GET(request: Request): Promise<Response> {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const last = await getLastCollectionAt(getDb());
+  // A run that crashed, or where every source failed, does not hold back the retrigger.
+  const last = await getLastSuccessfulCollectionAt(getDb());
   if (!shouldTriggerCollect(last, new Date())) {
     return Response.json({ triggered: false });
   }

@@ -1,4 +1,4 @@
-import { desc, sql } from "drizzle-orm";
+import { and, desc, gt, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { collectRuns } from "@/db/schema";
 
@@ -19,6 +19,20 @@ export async function getLastCollectionAt(db: Db): Promise<Date | null> {
     .select({ at: sql<Date>`coalesce(${collectRuns.finishedAt}, ${collectRuns.startedAt})`.mapWith(collectRuns.startedAt) })
     .from(collectRuns)
     .orderBy(desc(sql`coalesce(${collectRuns.finishedAt}, ${collectRuns.startedAt})`))
+    .limit(1);
+  return last?.at ?? null;
+}
+
+/**
+ * When the last successful collection run ended: one that finished, with at least one source read. A run that
+ * crashed before its end was written, or where every source failed, does not count. Null when none succeeded.
+ */
+export async function getLastSuccessfulCollectionAt(db: Db): Promise<Date | null> {
+  const [last] = await db
+    .select({ at: collectRuns.finishedAt })
+    .from(collectRuns)
+    .where(and(isNotNull(collectRuns.finishedAt), gt(collectRuns.sourcesOk, 0)))
+    .orderBy(desc(collectRuns.finishedAt))
     .limit(1);
   return last?.at ?? null;
 }

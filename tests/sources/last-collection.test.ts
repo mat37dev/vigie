@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { collectRuns } from "@/db/schema";
-import { COLLECTION_LATE_AFTER_HOURS, getLastCollectionAt, isCollectionLate } from "@/sources/last-collection";
+import {
+  COLLECTION_LATE_AFTER_HOURS,
+  getLastCollectionAt,
+  getLastSuccessfulCollectionAt,
+  isCollectionLate,
+} from "@/sources/last-collection";
 import { closeTestDb, createTestDb } from "../helpers/db";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -62,5 +67,35 @@ describe("getLastCollectionAt", () => {
     ]);
 
     expect(await getLastCollectionAt(db)).toEqual(hoursAgo(3));
+  });
+});
+
+describe("getLastSuccessfulCollectionAt", () => {
+  let db: Db;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+  });
+
+  afterEach(async () => {
+    await closeTestDb(db);
+  });
+
+  it("is null when no run succeeded", async () => {
+    await db.insert(collectRuns).values([{ startedAt: hoursAgo(3), finishedAt: hoursAgo(2.9), sourcesOk: 0, sourcesFailed: 4 }]);
+
+    expect(await getLastSuccessfulCollectionAt(db)).toBeNull();
+  });
+
+  it("skips a run that never finished and a run where every source failed", async () => {
+    await db.insert(collectRuns).values([
+      { startedAt: hoursAgo(20), finishedAt: hoursAgo(19.9), sourcesOk: 12 },
+      // Crashed before its end was written.
+      { startedAt: hoursAgo(6), finishedAt: null, sourcesOk: 0 },
+      // Finished, but nothing could be read.
+      { startedAt: hoursAgo(2), finishedAt: hoursAgo(1.9), sourcesOk: 0, sourcesFailed: 12 },
+    ]);
+
+    expect(await getLastSuccessfulCollectionAt(db)).toEqual(hoursAgo(19.9));
   });
 });
