@@ -860,5 +860,30 @@
     "empty": "Rien pour l'instant dans le fil officiel.",
     "kept": "Sélection",
     "newTab": "(s'ouvre dans un nouvel onglet)"
+  },
+  "Charts": {
+    "risingTitle": "Ce qui monte cette semaine",
+    "risingIntro": "Les mots du pack qui prennent plus de place dans les titres que la semaine d'avant, calculés automatiquement.",
+    "risingCount": "{current} cette semaine, {previous} la semaine d'avant",
+    "risingEmpty": "Rien ne ressort cette semaine.",
+    "dailyTitle": "Infos par jour",
+    "dailyChart": "Infos qui passent le filtre, par jour, du {from} au {to}",
+    "axesTitle": "Par axe",
+    "axesChart": "Infos par axe sur les {days} derniers jours",
+    "funnelTitle": "Du collecté au retenu",
+    "funnelChart": "Entonnoir de tri sur les {days} derniers jours",
+    "funnelCollected": "Collectées",
+    "funnelPassed": "Passent le filtre",
+    "funnelSorted": "Triées",
+    "funnelKept": "Retenues",
+    "langsTitle": "Français et anglais",
+    "langsChart": "Part du français et de l'anglais sur les {days} derniers jours",
+    "langFr": "Français",
+    "langEn": "Anglais",
+    "langCollected": "Collectées",
+    "langKept": "Retenues",
+    "share": "{lang} {percent} %",
+    "notEnough": "Pas encore assez de données : il faut au moins {days} jours de collecte.",
+    "window": "{days} derniers jours"
   }
 }
