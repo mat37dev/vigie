@@ -19,7 +19,7 @@
     "feedEmpty": "The official feed fills up at the next collection.",
     "packAll": "The whole {name} watch",
     "risingTitle": "Rising this week",
-    "risingIntro": "The words and names that come back most in the titles of the last 7 days, compared with the week before. Computed automatically.",
+    "risingIntro": "The words of each topic that take more room in the titles of the last 7 days than the week before. Computed automatically.",
     "funnelTitle": "From the flow to the selection",
     "funnelIntro": "What each topic collected over 30 days, what passes the keyword filter, what the members read and what they kept.",
     "methodLink": "How the watch is made",
