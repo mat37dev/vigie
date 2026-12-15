@@ -80,7 +80,7 @@ Une source peut enfin suivre une recherche Hacker News (`type: hn-search`, voir 
 
 ### Collecte planifiée
 
-`.github/workflows/collect.yml` lance la collecte toutes les deux heures (à la minute 17, UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. La tâche tourne dans un environnement GitHub nommé `collect`, qui garde l'adresse de connexion. Pour l'utiliser dans votre copie du dépôt, créez cet environnement, ouvrez-le à la seule branche `main`, pour qu'un workflow lancé depuis une autre branche ne puisse jamais lire la base de production, et ajoutez-y le secret :
+`.github/workflows/collect.yml` lance la collecte quatre fois par jour (à 01:17, 07:17, 13:17 et 19:17 UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. La tâche tourne dans un environnement GitHub nommé `collect`, qui garde l'adresse de connexion. Pour l'utiliser dans votre copie du dépôt, créez cet environnement, ouvrez-le à la seule branche `main`, pour qu'un workflow lancé depuis une autre branche ne puisse jamais lire la base de production, et ajoutez-y le secret :
 
 ```
 gh api -X PUT repos/<owner>/<repo>/environments/collect -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"
@@ -90,7 +90,12 @@ gh secret set DATABASE_URL --env collect
 
 (ou Settings → Environments → New environment, avec « Selected branches » réglé sur `main`). Si un pack a une source `sec-filings`, ajoutez le contact de la même façon (`gh secret set SEC_CONTACT --env collect`) : en secret, il reste hors des journaux publics des exécutions.
 
-GitHub traite les exécutions planifiées au mieux : il peut en retarder ou en sauter, d'où des exécutions plus nombreuses que nécessaire dans le workflow (une exécution qui ne trouve rien de nouveau coûte peu, car les liens déjà enregistrés sont ignorés), et il désactive les workflows planifiés après 60 jours sans activité dans le dépôt. La page des sources de l'espace privé indique quand la dernière collecte a eu lieu et prévient quand aucune n'a eu lieu depuis plus d'un jour.
+GitHub traite les exécutions planifiées au mieux : il peut en retarder ou en sauter beaucoup, et il désactive les workflows planifiés après 60 jours sans activité dans le dépôt. Une exécution demandée à la main n'est pas sautée, alors le site garde lui-même un minimum : sur Vercel, une tâche planifiée (`vercel.json`) appelle `/api/cron/collect` chaque matin à 05:00 UTC, et la route lance le workflow quand la dernière collecte a plus de 12 heures. Il lui faut deux variables d'environnement chez l'hébergeur :
+
+- `CRON_SECRET` : une chaîne aléatoire d'au moins 16 caractères. Vercel l'envoie à chaque appel planifié ; tout autre appel est refusé.
+- `GITHUB_DISPATCH_TOKEN` : un jeton d'accès personnel « fine-grained » (GitHub → Settings → Developer settings → Fine-grained tokens) limité à ce dépôt, avec la seule permission *Actions: Read and write*, qui lui permet de lancer des workflows et rien d'autre. Donnez-lui une date d'expiration et notez-la, pour le renouveler à temps.
+
+Sans elles, la route répond par une erreur et rien d'autre ne change : le planning GitHub continue. `GITHUB_REPOSITORY` (`propriétaire/nom`) est facultatif, pour une copie du dépôt sous un autre nom. La page des sources de l'espace privé indique quand la dernière collecte a eu lieu et prévient quand aucune n'a eu lieu depuis plus d'un jour.
 
 N'importe quelle base Postgres joignable depuis GitHub convient ; l'offre gratuite d'un Postgres hébergé suffit. Gardez une base ou une branche à part pour le développement local, afin que les essais de nouvelles sources n'atteignent jamais les données du site en ligne.
 

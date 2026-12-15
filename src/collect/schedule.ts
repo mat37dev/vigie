@@ -1,7 +1,7 @@
 /**
  * The default times of the self-hosted scheduler, in UTC. The scheduler is punctual, so three runs a day are
- * enough; the workflow on GitHub Actions (`.github/workflows/collect.yml`) asks for more, because GitHub may
- * delay or skip scheduled runs.
+ * enough. The workflow on GitHub Actions (`.github/workflows/collect.yml`) may be delayed or skipped by GitHub, so
+ * on Vercel a morning cron job starts it when the last collection is too old (`src/collect/dispatch.ts`).
  */
 export const DEFAULT_COLLECT_TIMES = "05:17,11:17,17:17";
 

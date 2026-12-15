@@ -80,7 +80,7 @@ A source can also follow a Hacker News search (`type: hn-search`, see [packs/REA
 
 ### On a schedule
 
-`.github/workflows/collect.yml` runs the collector every two hours (at minute 17, UTC) and can be started by hand from the Actions tab or with `gh workflow run Collect`. It applies pending migrations first, and its run summary lists every source. The job runs in a GitHub environment named `collect`, which holds the connection string. To use it in your own copy of the repository, create that environment, open it to the `main` branch only, so that a workflow started from another branch can never read the production database, and add the secret to it:
+`.github/workflows/collect.yml` runs the collector four times a day (at 01:17, 07:17, 13:17 and 19:17 UTC) and can be started by hand from the Actions tab or with `gh workflow run Collect`. It applies pending migrations first, and its run summary lists every source. The job runs in a GitHub environment named `collect`, which holds the connection string. To use it in your own copy of the repository, create that environment, open it to the `main` branch only, so that a workflow started from another branch can never read the production database, and add the secret to it:
 
 ```
 gh api -X PUT repos/<owner>/<repo>/environments/collect -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"
@@ -90,7 +90,12 @@ gh secret set DATABASE_URL --env collect
 
 (or Settings → Environments → New environment, with "Selected branches" set to `main`). If a pack has a `sec-filings` source, add the contact the same way (`gh secret set SEC_CONTACT --env collect`): as a secret, it stays out of the public run logs.
 
-GitHub treats scheduled runs as best effort: it may delay or skip some, which is why the workflow asks for more runs than needed (a run that finds nothing new costs little, since the links already stored are skipped), and it disables scheduled workflows after 60 days without activity in the repository. The sources page of the private area shows when the last collection ran and warns when none ran for more than a day.
+GitHub treats scheduled runs as best effort: it may delay or skip many of them, and it disables scheduled workflows after 60 days without activity in the repository. A run asked for by hand is not skipped, so the site keeps a minimum itself: on Vercel, a cron job (`vercel.json`) calls `/api/cron/collect` each morning at 05:00 UTC, and the route starts the workflow when the last collection is more than 12 hours old. It needs two environment variables on the host:
+
+- `CRON_SECRET`: a random string of at least 16 characters. Vercel sends it with each cron call; any other call is refused.
+- `GITHUB_DISPATCH_TOKEN`: a fine-grained personal access token (GitHub → Settings → Developer settings → Fine-grained tokens) limited to this repository, with the single permission *Actions: Read and write*, which lets it start workflows and nothing else. Give it an expiry date and note it, so it can be renewed in time.
+
+Without them, the route answers with an error and nothing else changes: the GitHub schedule keeps running. `GITHUB_REPOSITORY` (`owner/name`) is optional, for a copy of the repository under another name. The sources page of the private area shows when the last collection ran and warns when none ran for more than a day.
 
 Any Postgres reachable from GitHub works; the free tier of a hosted Postgres is enough. Use a separate database or branch for local development, so that tests of new sources never reach the data of the live site.
 
