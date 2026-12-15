@@ -36,6 +36,8 @@ An item has one of four states: `new` (in the inbox), `filtered` (kept for 90 da
 | `id` | slug | yes | behaviour | Must equal the folder name. Items are stored per pack, so renaming it starts a new pack. |
 | `name` | `{ fr, en }` | yes | display | Name of the pack, shown on the inbox tabs and the sources page. |
 | `description` | `{ fr, en }` | yes | descriptive | One or two sentences on what the pack watches. |
+| `question` | `{ fr, en }` | no | display | The question the watch answers, shown at the top of the pack's pages and of its card on the home page. Without it, they show the description. |
+| `readjusted` | `YYYY-MM-DD` | no | display | The day the sources were last readjusted. Update it in the pull request of each readjustment: the private area reminds the next one a month later. |
 | `terms` | list of strings | yes, at least one | behaviour | The gate: for a source with `filter: terms`, an entry must contain one of them. See [How terms match](#how-terms-match). |
 | `axes` | list | yes (may be empty) | behaviour | Themes the pack is split into. Axis ids are unique within the pack. |
 | `tags` | list of strings | no, default `[]` | descriptive | Free-form labels for the pack. |
@@ -103,6 +105,7 @@ The file has a single key, `sources`, holding a list (which may be empty). Sourc
 | `method` | `push` or `pull` | yes | descriptive | How the source reaches you. It does not change how the feed is fetched. |
 | `owner` | string | yes | behaviour | GitHub login of the member who looks after the source: letters, digits and single hyphens, 1 to 39 characters. See [Owners](#owners). |
 | `filter` | `terms` or `all` | no, default `terms` | behaviour | `terms` stores an entry as `new` only if it matches the pack `terms`; `all` stores every entry as `new`. |
+| `showcase` | `true` or `false` | no, default `true` for `category: official`, `false` otherwise | display | Whether the source's items appear in the pack's official feed: the public list of what the source publishes, shown as it arrives, before anyone sorted it. Items that do not pass the filter or that a member discarded never appear. Set `true` on an official channel filed under another category, `false` on an official source too noisy to show unsorted. Only the title, link, date, source, format and axes are shown, never the excerpt. |
 
 Categories: `press`, `experts`, `video-podcast`, `events`, `communities`, `official`, `search`.
 
