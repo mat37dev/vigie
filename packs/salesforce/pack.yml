@@ -8,6 +8,7 @@ description:
 terms:
   - Salesforce
   - Agentforce
+  - AIforce
   - MuleSoft
   - Trailhead
   - Dreamforce
@@ -52,6 +53,7 @@ axes:
         - salesforce cli
         - data cloud
         - data 360
+        - headless 360
       en:
         - release notes
         - spring '2*
@@ -80,6 +82,7 @@ axes:
         - metadata api
         - data cloud
         - data 360
+        - headless 360
     queries:
       - '("Salesforce" OR "Apex" OR "Lightning Web Components") AND ("release notes" OR "API version" OR "feature retirement" OR "end of support")'
       - '("Salesforce" OR "Apex" OR "LWC") AND ("notes de version" OR "fin de support" OR "mise à jour saisonnière" OR "version d''API")'
@@ -90,6 +93,7 @@ axes:
     keywords:
       fr:
         - agentforce
+        - aiforce
         - einstein gpt
         - einstein copilot
         - einstein trust layer
@@ -102,8 +106,11 @@ axes:
         - modèle de langage
         - modèles de langage
         - prompt builder
+        - serveur mcp
+        - serveurs mcp
       en:
         - agentforce
+        - aiforce
         - einstein gpt
         - einstein copilot
         - einstein trust layer
@@ -117,6 +124,7 @@ axes:
         - large language model*
         - llm*
         - model context protocol
+        - mcp server*
         - agent script
     queries:
       - '("Agentforce" OR "Einstein Copilot" OR "Prompt Builder") AND ("AI agents" OR "reasoning engine" OR "LLM")'
@@ -129,13 +137,18 @@ axes:
       fr:
         - résultats trimestriels
         - résultats financiers
-        - rachat*
-        - rachet*
-        - acquiert
-        - a acquis
-        - va acquérir
-        - s'offre
-        - met la main sur
+        - salesforce rachète
+        - salesforce va racheter
+        - rachat par salesforce
+        - racheté par salesforce
+        - rachetée par salesforce
+        - salesforce acquiert
+        - salesforce a acquis
+        - acquis par salesforce
+        - acquise par salesforce
+        - salesforce va acquérir
+        - salesforce s'offre
+        - salesforce met la main sur
         - parts de marché
         - servicenow
         - hubspot
@@ -148,7 +161,7 @@ axes:
         - offres d'emploi
         - emploi salesforce
         - emplois salesforce
-        - recrute*
+        - salesforce recrute*
         - dreamforce
         - trailblazerdx
         - tdx
@@ -157,8 +170,11 @@ axes:
         - earnings call
         - quarterly results
         - salesforce acquisition*
-        - acquires
+        - salesforce acquires
         - salesforce to acquire
+        - salesforce to buy
+        - salesforce buys
+        - salesforce in talks to buy
         - agreement to acquire
         - acquired by salesforce
         - market share

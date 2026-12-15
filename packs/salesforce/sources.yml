@@ -71,24 +71,6 @@ sources:
     method: push
     owner: mat37dev
     filter: all
-  - id: gh-salesforce-cli
-    name: Salesforce CLI releases
-    url: https://github.com/salesforcecli/cli/releases.atom
-    type: rss
-    lang: en
-    category: official
-    method: push
-    owner: mat37dev
-    filter: all
-  - id: gh-salesforcedx-vscode
-    name: Salesforce Extensions for VS Code releases
-    url: https://github.com/forcedotcom/salesforcedx-vscode/releases.atom
-    type: rss
-    lang: en
-    category: official
-    method: push
-    owner: mat37dev
-    filter: all
   - id: gh-lwc
     name: Lightning Web Components releases
     url: https://github.com/salesforce/lwc/releases.atom
@@ -259,7 +241,7 @@ sources:
     category: search
     method: push
     owner: mat37dev
-    filter: all
+    filter: terms
   - id: google-alerts-fr
     name: Google Alerts (français)
     url: https://www.google.com/alerts/feeds/16412867806629454647/16628147956641003361
