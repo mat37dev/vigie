@@ -13,6 +13,7 @@ import { publicDigestPath } from "@/digests/paths";
 import { formatDate, localized } from "@/inbox/format";
 import { parseItemId } from "@/inbox/params";
 import { CRITERIA } from "@/sheets/fields";
+import { keptLabel } from "@/public/members";
 import { publicItemMetadata } from "@/public/metadata";
 import { publicPackPath } from "@/public/params";
 import { getPublicItem } from "@/public/queries";
@@ -77,7 +78,7 @@ async function ItemContent({ params }: Props) {
         sourceName={item.sourceName}
         format={{ kind: item.format, label: formats(item.format) }}
         publishedLabel={t("published", { date: formatDate(item.publishedAt ?? item.collectedAt, locale) })}
-        keptLabel={item.decidedAt ? t("kept", { date: formatDate(item.decidedAt, locale) }) : undefined}
+        keptLabel={keptLabel(t, item, (date) => formatDate(date, locale))}
         pack={{ name: packName, href: publicPackPath(locale, item.pack.id) }}
         axis={{
           name: axis ? localized(axis.name, locale) : item.axis,

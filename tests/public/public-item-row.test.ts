@@ -84,3 +84,15 @@ describe("PublicItemRow", () => {
     expect(markup).not.toContain("<img");
   });
 });
+
+describe("PublicItemRow kept label", () => {
+  it("says who kept the item and when, next to the date", () => {
+    const html = render({ keptLabel: "Kept on 11 Dec 2026 by Mathieu" });
+
+    expect(html).toContain("Kept on 11 Dec 2026 by Mathieu");
+  });
+
+  it("shows no kept label when none is given", () => {
+    expect(render()).not.toContain("Kept on");
+  });
+});

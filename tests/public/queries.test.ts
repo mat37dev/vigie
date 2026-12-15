@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { itemSheets, type NewItem, type NewItemSheet, packs } from "@/db/schema";
+import { user } from "@/db/auth-schema";
+import { items, itemSheets, type NewItem, type NewItemSheet, packs } from "@/db/schema";
 import { getPublicItem, getPublicPack, listPublicItems } from "@/public/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack, addUser } from "../helpers/inbox";
@@ -23,6 +24,7 @@ beforeEach(async () => {
     { key: "manual", type: "manual", lang: "en", name: "Added by hand", owner: "vigie" },
   ]);
   await addUser(db, "alice");
+  await db.update(user).set({ name: "Alice Martin" }).where(eq(user.id, "alice"));
 });
 
 afterEach(async () => {
@@ -117,6 +119,7 @@ describe("listPublicItems", () => {
       impact: "high",
       axis: "components",
       tags: ["lwc", "release"],
+      keptBy: "Alice",
     });
   });
 
@@ -128,6 +131,34 @@ describe("listPublicItems", () => {
 
     expect(serialized).not.toContain("PRIVATE-EXCERPT");
     expect(serialized).not.toContain("alice");
+  });
+
+  it("names who kept an item by their first name only", async () => {
+    await addKept();
+
+    const result = await listPublicItems(db, { packId: PACK, page: 1 });
+
+    expect(result.items[0].keptBy).toBe("Alice");
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain("Martin");
+    expect(serialized).not.toContain("alice@");
+  });
+
+  it("drops the name once the account is gone", async () => {
+    await addKept();
+    await db.delete(user).where(eq(user.id, "alice"));
+
+    expect((await listPublicItems(db, { packId: PACK, page: 1 })).items[0].keptBy).toBeNull();
+  });
+
+  it("forgets an item sent back to the inbox, and its name with it", async () => {
+    const id = await addKept();
+    await db.update(items).set({ state: "new", decidedBy: null, decidedAt: null }).where(eq(items.id, id));
+
+    const result = await listPublicItems(db, { packId: PACK, page: 1 });
+
+    expect(result.items).toEqual([]);
+    expect(await getPublicItem(db, id)).toBeNull();
   });
 
   it("shows the source name typed for an item added by hand, and the item's own language as its source's", async () => {
@@ -250,6 +281,7 @@ describe("getPublicItem", () => {
       axis: "components",
       tags: ["lwc"],
       links: ["https://example.org/a"],
+      keptBy: "Alice",
     });
     expect(JSON.stringify(item)).not.toContain("PRIVATE-EXCERPT");
     expect(JSON.stringify(item)).not.toContain("alice");

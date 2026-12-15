@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LatestItemRow } from "@/components/latest-item-row";
 import type { Db } from "@/db/client";
 import { eq } from "drizzle-orm";
+import { user } from "@/db/auth-schema";
 import { itemSheets, type ItemState, type NewItemSheet, packs as packsTable } from "@/db/schema";
 import { publicMetadata } from "@/public/metadata";
 import { publicHomePath } from "@/public/params";
@@ -25,6 +26,7 @@ beforeEach(async () => {
   await addPack(db, "design-web");
   await addPack(db, "empty");
   await addUser(db, "alice");
+  await db.update(user).set({ name: "Alice Martin" }).where(eq(user.id, "alice"));
 });
 
 afterEach(async () => {
@@ -133,6 +135,7 @@ describe("listLatestPublicItems", () => {
       summary: "What changed.",
       summaryLang: "en",
       score: 4,
+      keptBy: "Alice",
     });
     const text = JSON.stringify(item);
     expect(text).not.toContain(EXCERPT);

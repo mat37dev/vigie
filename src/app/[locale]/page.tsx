@@ -9,6 +9,7 @@ import { button, buttonPrimary, pageFrame } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { CRITERIA } from "@/sheets/fields";
+import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
 import { publicHomePath, publicItemPath, publicMethodPath, publicPackPath } from "@/public/params";
 import { listLatestPublicItems, listPublicPacks } from "@/public/queries";
@@ -180,7 +181,7 @@ async function LatestItems({ locale }: { locale: string }) {
           title={latest.title}
           href={publicItemPath(locale, latest.id)}
           pack={{ name: localized(latest.pack.config.name, locale), href: publicPackPath(locale, latest.pack.id) }}
-          keptLabel={latest.decidedAt ? item("kept", { date: formatDate(latest.decidedAt, locale) }) : undefined}
+          keptLabel={keptLabel(item, latest, (date) => formatDate(date, locale))}
           scoreLabel={pub("score", { score: latest.score, total: CRITERIA.length })}
           summary={latest.summary}
           summaryLang={latest.summaryLang}
