@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, isNull, min, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { items, packs, sources } from "@/db/schema";
+import { collectRuns, items, packs, sources } from "@/db/schema";
 import { addDays, startOfDay } from "@/digests/week";
 import { DISPLAY_TIME_ZONE } from "@/i18n/config";
 import type { PackConfig } from "@/packs/schema";
@@ -135,24 +135,32 @@ async function countAxes(db: Db, packId: string, since: Date): Promise<Map<strin
   return new Map(rows.map((row) => [row.axis, row.count]));
 }
 
-/** The figures of the home page: every pack still followed, and the end of the last collection. */
+/**
+ * The figures of the home page. "Collected" adds up what every collection run brought in, so it keeps growing once
+ * the filtered items are purged (`FILTERED_RETENTION_DAYS`), plus the items members added by hand to a pack still
+ * followed. "Passed" and "kept" count the items of the packs still followed. Also the end of the last collection.
+ */
 export async function getSiteTotals(
   db: Db,
 ): Promise<{ collected: number; passed: number; kept: number; lastCollectionAt: Date | null }> {
-  const [[totals], lastCollectionAt] = await Promise.all([
+  const followed = and(eq(items.packId, packs.id), isNull(packs.archivedAt));
+  const [[runs], [totals], lastCollectionAt] = await Promise.all([
+    db
+      .select({ brought: sql<number>`coalesce(sum(${collectRuns.itemsNew} + ${collectRuns.itemsFiltered}), 0)::int` })
+      .from(collectRuns),
     db
       .select({
-        collected: sql<number>`count(${items.id})::int`,
+        manual: count(sql`${sources.type} = 'manual'`),
         passed: count(sql`${items.state} <> 'filtered'`),
         kept: count(sql`${items.state} = 'retained'`),
       })
       .from(items)
-      .innerJoin(packs, eq(items.packId, packs.id))
-      .where(isNull(packs.archivedAt)),
+      .innerJoin(packs, followed)
+      .innerJoin(sources, eq(items.sourceId, sources.id)),
     getLastCollectionAt(db),
   ]);
   return {
-    collected: totals?.collected ?? 0,
+    collected: (runs?.brought ?? 0) + (totals?.manual ?? 0),
     passed: totals?.passed ?? 0,
     kept: totals?.kept ?? 0,
     lastCollectionAt,
