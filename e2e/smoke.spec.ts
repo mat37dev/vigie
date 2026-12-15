@@ -177,7 +177,8 @@ test("after the change the old password is refused and the new one signs in", as
 test("a visitor reads a pack's news, with the official feed, then its selection and trends tabs", async () => {
   await page.goto("/fr/packs/smoke");
   const feed = page.locator("[data-showcase]");
-  await expect(feed.getByText(first)).toBeVisible();
+  // The first item was discarded above; the third one is still new.
+  await expect(feed.getByText(third)).toBeVisible();
 
   await page.locator('[data-tab="selection"]').click();
   await expect(page).toHaveURL(/\/fr\/packs\/smoke\/selection$/);
