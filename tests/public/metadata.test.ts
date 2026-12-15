@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { oneLine, publicItemMetadata, publicMetadata, siteOrigin } from "@/public/metadata";
-import { publicPackPath } from "@/public/params";
+import { publicSelectionPath } from "@/public/params";
 
 describe("siteOrigin", () => {
   it("takes SITE_URL, else BETTER_AUTH_URL, else the local server, keeping the origin only", () => {
@@ -27,7 +27,7 @@ describe("publicMetadata", () => {
   it("gives the title, the description, the canonical address, both locales, Open Graph and a summary card", () => {
     const metadata = publicMetadata({
       locale: "en",
-      pathFor: (locale) => publicPackPath(locale, "salesforce", { tag: "lwc" }),
+      pathFor: (locale) => publicSelectionPath(locale, "salesforce", { tag: "lwc" }),
       title: "Salesforce · Vigie",
       description: "What changed\nin the platform.",
       type: "website",

@@ -15,7 +15,7 @@ import { parseItemId } from "@/inbox/params";
 import { CRITERIA } from "@/sheets/fields";
 import { keptLabel } from "@/public/members";
 import { publicItemMetadata } from "@/public/metadata";
-import { publicPackPath } from "@/public/params";
+import { publicPackPath, publicSelectionPath } from "@/public/params";
 import { getPublicItem } from "@/public/queries";
 
 type Props = {
@@ -82,7 +82,7 @@ async function ItemContent({ params }: Props) {
         pack={{ name: packName, href: publicPackPath(locale, item.pack.id) }}
         axis={{
           name: axis ? localized(axis.name, locale) : item.axis,
-          href: publicPackPath(locale, item.pack.id, { axis: item.axis }),
+          href: publicSelectionPath(locale, item.pack.id, { axis: item.axis }),
         }}
         summary={item.summary}
         summaryLang={item.summaryLang}
@@ -99,7 +99,7 @@ async function ItemContent({ params }: Props) {
         impact={item.impact}
         impactLabel={sheet(`impacts.${item.impact}`)}
         impactNote={item.impactNote}
-        tags={item.tags.map((tag) => ({ name: tag, href: publicPackPath(locale, item.pack.id, { tag }) }))}
+        tags={item.tags.map((tag) => ({ name: tag, href: publicSelectionPath(locale, item.pack.id, { tag }) }))}
         links={item.links}
         labels={{
           back: t("back", { pack: packName }),

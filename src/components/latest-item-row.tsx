@@ -20,7 +20,8 @@ export type LatestItemRowProps = {
 
 /**
  * One of the latest kept items on the home page: enough to want to read it, the rest is on its page. Like the
- * other public rows, it takes plain strings only and shows nothing private: no excerpt, of the members only the first name of whoever kept the item.
+ * other public rows, it takes plain strings only and shows nothing private: no excerpt, and of the members only
+ * the first name of whoever kept the item.
  */
 export function LatestItemRow(props: LatestItemRowProps) {
   return (

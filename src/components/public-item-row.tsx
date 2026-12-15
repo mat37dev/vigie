@@ -38,7 +38,8 @@ export type PublicItemRowProps = {
 };
 
 /**
- * One retained item on a public page, with what its sheet says and nothing private: no excerpt, of the members only the first name of whoever kept the item.
+ * One retained item on a public page, with what its sheet says and nothing private: no excerpt, and of the
+ * members only the first name of whoever kept the item.
  * It takes plain strings only, so it needs no translation context.
  */
 export function PublicItemRow({

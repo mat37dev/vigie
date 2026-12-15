@@ -2,43 +2,40 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { cache, Suspense } from "react";
-import { publicArticlesPath } from "@/articles/paths";
+import { type ItemFormat, isItemFormat } from "@/collect/format";
+import { KeyDateList } from "@/components/key-date-list";
+import { LatestItemRow } from "@/components/latest-item-row";
+import { AxesBlock, DailyBlock, FunnelBlock, RisingBlock } from "@/components/pack-charts";
+import { PackTabs } from "@/components/pack-tabs";
 import { LastPageLink, Pagination } from "@/components/pagination";
 import { PublicHeader } from "@/components/public-header";
-import { PublicItemRow } from "@/components/public-item-row";
-import {
-  button,
-  pageFrame,
-  pageTitle,
-  sectionLabel,
-  textInput,
-  toggleDivider,
-  toggleGroup,
-  toggleLink,
-} from "@/components/ui";
+import { ShowcaseList } from "@/components/showcase-list";
+import { pageFrame, pageTitle } from "@/components/ui";
 import { getDb } from "@/db/client";
-import { publicDigestsPath } from "@/digests/paths";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
-import { periodStart, RETAINED_PERIODS, SOURCE_LANGS } from "@/retained/params";
-import { listRetainedTags } from "@/retained/queries";
-import { CRITERIA } from "@/sheets/fields";
+import { formatKeyDate, splitKeyDates, todayIn } from "@/public/calendar";
 import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
 import {
-  hasPublicFilters,
+  packQuestion,
   parsePackId,
-  parsePublicFilters,
   publicCalendarPath,
   publicFeedPath,
   publicItemPath,
-  publicMethodPath,
   publicPackPath,
-  type PublicFilters,
-  type PublicPackView,
+  publicSelectionPath,
+  publicTrendsPath,
+  type PublicNewsView,
 } from "@/public/params";
-import { getPublicPack, listPublicItems, PUBLIC_PAGE_SIZE } from "@/public/queries";
+import { getPublicPack, listPublicItems } from "@/public/queries";
+import { listShowcase, SHOWCASE_PAGE_SIZE } from "@/public/showcase";
+import { youtubeThumbnail, youtubeVideoId } from "@/public/youtube";
+import { parseAxis } from "@/retained/params";
+import { CRITERIA } from "@/sheets/fields";
+import { getPackStats } from "@/stats/queries";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
@@ -47,8 +44,12 @@ type Props = {
 
 type Query = Record<string, string | string[] | undefined>;
 
-const filterLabel = "flex min-w-44 max-w-xs flex-1 flex-col gap-1 text-sm font-bold";
-const axisChip =
+/** The formats a visitor can filter the official feed by: those the official sources publish. */
+const FEED_FORMATS: readonly ItemFormat[] = ["article", "video", "podcast", "release"];
+const KEPT_CARDS = 2;
+const NEXT_DATES = 3;
+
+const chip =
   "inline-flex min-h-9 items-center rounded-full border border-line-strong px-3 text-sm text-ink no-underline hover:bg-hover aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:font-bold aria-[current=true]:text-paper";
 
 // The metadata and the page read the same pack: one query per request.
@@ -57,9 +58,14 @@ const loadPack = cache(async (id: string) => {
   return packId === null ? null : getPublicPack(getDb(), packId);
 });
 
-/** The view an address asks for: its known filters and its page. */
-function viewOf(query: Query, axes: readonly string[]): { filters: PublicFilters; page: number } {
-  return { filters: parsePublicFilters(query, axes), page: parsePage(firstValue(query.page)) };
+/** The view of the official feed an address asks for; unknown values are left out. */
+function viewOf(query: Query, axes: readonly string[]): PublicNewsView {
+  const format = firstValue(query.format);
+  return {
+    axis: parseAxis(firstValue(query.axis), axes),
+    format: isItemFormat(format) && FEED_FORMATS.includes(format) ? format : undefined,
+    page: parsePage(firstValue(query.page)),
+  };
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -68,269 +74,212 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!pack) {
     notFound();
   }
-  const { filters, page } = viewOf(await searchParams, pack.config.axes.map((axis) => axis.id));
+  const view = viewOf(await searchParams, pack.config.axes.map((axis) => axis.id));
   const t = await getTranslations({ locale, namespace: "PublicPack" });
   const feed = await getTranslations({ locale, namespace: "PublicFeed" });
+  const name = localized(pack.config.name, locale);
   return publicMetadata({
     locale,
-    // A filtered view is an address of its own, so a shared filter keeps it; unknown values are left out.
-    pathFor: (target) => publicPackPath(target, pack.id, { ...filters, page }),
-    title: t("metaTitle", { name: localized(pack.config.name, locale) }),
-    description: localized(pack.config.description, locale),
+    pathFor: (target) => publicPackPath(target, pack.id, view),
+    title: t("metaTitle", { name }),
+    description: packQuestion(pack.config, locale),
     type: "website",
-    feed: { path: publicFeedPath(locale, pack.id), title: feed("feedName", { name: localized(pack.config.name, locale) }) },
+    feed: { path: publicFeedPath(locale, pack.id), title: feed("feedName", { name }) },
   });
 }
 
 /**
- * The public page of a pack: its retained items with what their sheet says, readable without an account. The
- * header needs no data and is part of the static shell; the list reads the database at request time, so a
- * kept, edited or returned item shows at once, without a cache to invalidate.
+ * The news of a pack, its first tab: the latest items the team kept, the official feed as it arrives, and a
+ * column of charts and next dates. Everything is read at request time, so the page follows each collection.
  */
-export default async function PublicPackPage({ params, searchParams }: Props) {
+export default async function PublicPackNewsPage({ params, searchParams }: Props) {
   const locale = await getLocale();
 
   return (
     <>
       <PublicHeader locale={locale} current="packs" />
       <Suspense fallback={<main className={`${pageFrame} flex-1`} />}>
-        <PackContent params={params} searchParams={searchParams} />
+        <PackNews params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function PackContent({ params, searchParams }: Props) {
+async function PackNews({ params, searchParams }: Props) {
   const { locale, id } = await params;
   const pack = await loadPack(id);
   if (!pack) {
     notFound();
   }
+  await connection();
   const query = await searchParams;
-  const t = await getTranslations({ locale, namespace: "PublicPack" });
-  const pub = await getTranslations({ locale, namespace: "Public" });
-  const sheet = await getTranslations({ locale, namespace: "Sheet" });
-  const feed = await getTranslations({ locale, namespace: "PublicFeed" });
+  const t = await getTranslations({ locale, namespace: "PublicNews" });
+  const packText = await getTranslations({ locale, namespace: "PublicPack" });
+  const showcase = await getTranslations({ locale, namespace: "Showcase" });
   const formats = await getTranslations({ locale, namespace: "Formats" });
-  const kept = await getTranslations({ locale, namespace: "PublicItem" });
+  const pub = await getTranslations({ locale, namespace: "Public" });
+  const item = await getTranslations({ locale, namespace: "PublicItem" });
+  const calendar = await getTranslations({ locale, namespace: "PublicCalendar" });
   const db = getDb();
+  const now = new Date();
 
   const axes = pack.config.axes.map((axis) => ({ id: axis.id, name: localized(axis.name, locale) }));
-  const { filters, page } = viewOf(query, axes.map((axis) => axis.id));
-  const [{ items, total, packTotal }, tags] = await Promise.all([
-    listPublicItems(db, {
-      packId: pack.id,
-      page,
-      axis: filters.axis,
-      tag: filters.tag,
-      lang: filters.lang,
-      since: periodStart(filters.period, new Date()),
-    }),
-    listRetainedTags(db, pack.id),
-  ]);
-
-  const lastPage = Math.max(1, Math.ceil(total / PUBLIC_PAGE_SIZE));
-  const pathOf = (view: PublicPackView) => publicPackPath(locale, pack.id, view);
-  const filtered = hasPublicFilters(filters);
   const axisNames = new Map(axes.map((axis) => [axis.id, axis.name]));
-  // A tag typed in the address may be used by no sheet: it is still offered, so the select shows it.
-  const tagChoices = filters.tag && !tags.includes(filters.tag) ? [filters.tag, ...tags].sort() : tags;
-  const periodNames = { all: t("periods.all"), "7d": t("periods.7d"), "30d": t("periods.30d") };
-
-  const active: Array<{ key: keyof PublicFilters; name: string; value: string }> = [];
-  if (filters.axis) active.push({ key: "axis", name: t("axis"), value: axisNames.get(filters.axis) ?? filters.axis });
-  if (filters.tag) active.push({ key: "tag", name: t("tag"), value: filters.tag });
-  if (filters.lang) active.push({ key: "lang", name: t("lang"), value: sheet(`langs.${filters.lang}`) });
-  if (filters.period) active.push({ key: "period", name: t("period"), value: periodNames[filters.period] });
+  const view = viewOf(query, axes.map((axis) => axis.id));
+  const page = view.page ?? 1;
+  const [kept, feed, week, month] = await Promise.all([
+    listPublicItems(db, { packId: pack.id, page: 1 }),
+    listShowcase(db, { packId: pack.id, page, axis: view.axis, format: view.format }),
+    getPackStats(db, pack.id, now, 7),
+    getPackStats(db, pack.id, now, 30),
+  ]);
+  const lastPage = Math.max(1, Math.ceil(feed.total / SHOWCASE_PAGE_SIZE));
+  const name = localized(pack.config.name, locale);
+  const upcoming = splitKeyDates(pack.config.dates ?? [], todayIn(now)).upcoming.slice(0, NEXT_DATES);
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
-      <div className="mb-6">
-        <h1 className={pageTitle}>{localized(pack.config.name, locale)}</h1>
-        <p className="mt-2 mb-0 max-w-lede text-[1.0625rem] leading-normal">{localized(pack.config.description, locale)}</p>
-        {pack.archivedAt ? (
-          <p role="note" className="mt-3 mb-0 max-w-lede border-l-4 border-line bg-surface px-3.5 py-2.5">
-            {t("archived")}
-          </p>
-        ) : null}
-        <ul className="mt-2 mb-0 flex list-none flex-col gap-1 p-0 text-[0.9375rem]">
-          <li>
-            <Link href={publicMethodPath(locale, pack.id)}>{t("methodLink")}</Link>
-          </li>
-          <li>
-            <Link href={publicCalendarPath(locale, pack.id)}>{t("calendarLink")}</Link>
-          </li>
-          <li>
-            <Link href={publicDigestsPath(locale, pack.id)}>{t("digestsLink")}</Link>
-          </li>
-          <li>
-            <Link href={publicArticlesPath(locale, pack.id)}>{t("articlesLink")}</Link>
-          </li>
-          <li>
-            {/* A file for feed readers, not a page: a plain link, not a client-side navigation. */}
-            <a href={publicFeedPath(locale, pack.id)} type="application/rss+xml" data-feed-link>
-              {feed("feedLink")}
-            </a>
-          </li>
-        </ul>
-      </div>
+      <PackTabs locale={locale} pack={pack} current="news" />
+      <h1 className={`${pageTitle} max-w-lede`}>{packQuestion(pack.config, locale)}</h1>
+      {pack.archivedAt ? (
+        <p role="note" className="mt-3 mb-0 max-w-lede border-l-4 border-line bg-surface px-3.5 py-2.5">
+          {packText("archived")}
+        </p>
+      ) : null}
 
-      <nav aria-labelledby="pack-axes" className="mb-6">
-        <h2 id="pack-axes" className={sectionLabel}>
-          {t("axes")}
-        </h2>
-        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-          {[undefined, ...axes].map((axis) => (
-            <li key={axis?.id ?? "all"}>
-              <Link
-                href={pathOf({ ...filters, axis: axis?.id })}
-                aria-current={filters.axis === axis?.id ? "true" : undefined}
-                className={axisChip}
-              >
-                {axis ? axis.name : t("anyAxis")}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      {packTotal === 0 ? (
-        <p className="max-w-measure font-bold">{t("emptyPack")}</p>
-      ) : (
-        <>
-          <section aria-label={t("filters")} className="mb-2 border-t border-line pt-5">
-            <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span id="filter-lang" className="text-sm font-bold">
-                  {t("lang")}
-                </span>
-                <nav className={toggleGroup} aria-labelledby="filter-lang">
-                  {[undefined, ...SOURCE_LANGS].map((lang, index) => (
-                    <Link
-                      key={lang ?? "all"}
-                      href={pathOf({ ...filters, lang })}
-                      aria-current={filters.lang === lang ? "true" : undefined}
-                      className={index === 0 ? toggleLink : `${toggleLink} ${toggleDivider}`}
-                    >
-                      {lang ? sheet(`langs.${lang}`) : t("anyLang")}
-                    </Link>
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)_20rem] gap-10 max-[60rem]:grid-cols-1">
+        <div className="min-w-0">
+          <section data-kept-cards aria-labelledby="kept-title" className="mb-10">
+            <h2 id="kept-title" className="m-0 text-[1.75rem]">
+              {t("keptTitle")}
+            </h2>
+            {kept.items.length === 0 ? (
+              <p className="mt-2 mb-0 max-w-measure text-muted">{t("keptEmpty")}</p>
+            ) : (
+              <>
+                <ul className="m-0 list-none p-0">
+                  {kept.items.slice(0, KEPT_CARDS).map((entry) => (
+                    <LatestItemRow
+                      key={entry.id}
+                      title={entry.title}
+                      href={publicItemPath(locale, entry.id)}
+                      pack={{ name, href: publicPackPath(locale, pack.id) }}
+                      keptLabel={keptLabel(item, entry, (date) => formatDate(date, locale))}
+                      scoreLabel={pub("score", { score: entry.score, total: CRITERIA.length })}
+                      summary={entry.summary}
+                      summaryLang={entry.summaryLang}
+                      langBadge={
+                        entry.summaryLang === locale
+                          ? undefined
+                          : { code: entry.summaryLang.toUpperCase(), label: pub(`summaryLang.${entry.summaryLang}`) }
+                      }
+                    />
                   ))}
-                </nav>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span id="filter-period" className="text-sm font-bold">
-                  {t("period")}
-                </span>
-                <nav className={toggleGroup} aria-labelledby="filter-period">
-                  {[undefined, ...[...RETAINED_PERIODS].reverse()].map((period, index) => (
-                    <Link
-                      key={period ?? "all"}
-                      href={pathOf({ ...filters, period })}
-                      aria-current={filters.period === period ? "true" : undefined}
-                      className={index === 0 ? toggleLink : `${toggleLink} ${toggleDivider}`}
-                    >
-                      {periodNames[period ?? "all"]}
-                    </Link>
-                  ))}
-                </nav>
-              </div>
-            </div>
-            {tagChoices.length > 0 ? (
-              <form method="get" action={pathOf({})} className="mb-3 flex flex-wrap items-end gap-3">
-                {filters.axis ? <input type="hidden" name="axis" value={filters.axis} /> : null}
-                <label className={filterLabel}>
-                  {t("tag")}
-                  <select name="tag" defaultValue={filters.tag ?? ""} className={textInput}>
-                    <option value="">{t("anyTag")}</option>
-                    {tagChoices.map((tag) => (
-                      <option key={tag} value={tag}>
-                        {tag}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {filters.lang ? <input type="hidden" name="lang" value={filters.lang} /> : null}
-                {filters.period ? <input type="hidden" name="period" value={filters.period} /> : null}
-                <button type="submit" className={button}>
-                  {t("apply")}
-                </button>
-              </form>
-            ) : null}
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.9375rem]">
-              <p className="m-0 text-muted tabular-nums">
-                {filtered ? t("countFiltered", { count: total, total: packTotal }) : t("count", { count: packTotal })}
-              </p>
-              {active.length > 0 ? (
-                <>
-                  <span className="text-muted">{t("activeFilters")}</span>
-                  <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                    {active.map((filter) => (
-                      <li key={filter.key}>
-                        <Link
-                          href={pathOf({ ...filters, [filter.key]: undefined })}
-                          aria-label={t("removeFilter", { name: filter.name, value: filter.value })}
-                          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 text-sm text-ink no-underline hover:bg-hover"
-                        >
-                          {t("filterChip", { name: filter.name, value: filter.value })}
-                          <span aria-hidden="true">×</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                  <Link href={pathOf({})} className="text-sm">
-                    {t("clearFilters")}
-                  </Link>
-                </>
-              ) : null}
-            </div>
+                </ul>
+                <p className="mt-3 mb-0 text-[0.9375rem]">
+                  <Link href={publicSelectionPath(locale, pack.id)}>{t("keptAll", { count: kept.packTotal })}</Link>
+                </p>
+              </>
+            )}
           </section>
 
-          {items.length > 0 ? (
-            <ul className="m-0 list-none p-0">
-              {items.map((item) => {
-                return (
-                  <PublicItemRow
-                    key={item.id}
-                    title={item.title}
-                    link={{ href: publicItemPath(locale, item.id) }}
-                    sourceName={item.sourceName}
-                    format={{ kind: item.format, label: formats(item.format) }}
-                    dateLabel={formatDate(item.publishedAt ?? item.collectedAt, locale)}
-                    keptLabel={keptLabel(kept, item, (date) => formatDate(date, locale))}
-                    summary={item.summary}
-                    summaryLang={item.summaryLang}
-                    langBadge={
-                      item.summaryLang === locale
-                        ? undefined
-                        : { code: item.summaryLang.toUpperCase(), label: pub(`summaryLang.${item.summaryLang}`) }
-                    }
-                    scoreLabel={pub("score", { score: item.score, total: CRITERIA.length })}
-                    impact={item.impact}
-                    impactLabel={pub("impact", { impact: sheet(`impacts.${item.impact}`) })}
-                    axis={{ name: axisNames.get(item.axis) ?? item.axis, href: pathOf({ axis: item.axis }) }}
-                    tags={item.tags.map((tag) => ({ name: tag, href: pathOf({ tag }) }))}
-                    tagsLabel={pub("tags")}
-                  />
-                );
-              })}
+          <nav aria-label={t("filtersLabel")} className="mb-4 flex flex-col gap-2">
+            <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+              {[undefined, ...axes].map((axis) => (
+                <li key={axis?.id ?? "all"}>
+                  <Link
+                    href={publicPackPath(locale, pack.id, { ...view, axis: axis?.id, page: 1 })}
+                    aria-current={view.axis === axis?.id ? "true" : undefined}
+                    className={chip}
+                  >
+                    {axis ? axis.name : t("anyAxis")}
+                  </Link>
+                </li>
+              ))}
             </ul>
-          ) : total > 0 ? (
-            <LastPageLink locale={locale} href={pathOf({ ...filters, page: lastPage })} />
-          ) : (
-            <p>
-              {t("emptyFilters")} <Link href={pathOf({})}>{t("clearFilters")}</Link>
-            </p>
-          )}
+            <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+              {[undefined, ...FEED_FORMATS].map((format) => (
+                <li key={format ?? "all"}>
+                  <Link
+                    href={publicPackPath(locale, pack.id, { ...view, format, page: 1 })}
+                    aria-current={view.format === format ? "true" : undefined}
+                    className={chip}
+                  >
+                    {format ? formats(format) : t("anyFormat")}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
+          {feed.items.length === 0 && feed.total > 0 ? (
+            <LastPageLink locale={locale} href={publicPackPath(locale, pack.id, { ...view, page: lastPage })} />
+          ) : (
+            <ShowcaseList
+              title={showcase("title")}
+              unsortedLabel={showcase("unsorted")}
+              intro={showcase("intro")}
+              newTabLabel={showcase("newTab")}
+              emptyText={showcase("empty")}
+              rows={feed.items.map((entry) => {
+                const video = youtubeVideoId(entry.url);
+                return {
+                  id: entry.id,
+                  title: entry.title,
+                  href: entry.url,
+                  sourceName: entry.sourceName,
+                  dateLabel: formatDate(entry.publishedAt ?? entry.collectedAt, locale),
+                  format: { kind: entry.format, label: formats(entry.format) },
+                  axes: entry.axes.map((axis) => axisNames.get(axis) ?? axis),
+                  thumbnail: video ? youtubeThumbnail(video) : null,
+                  kept: entry.kept ? { label: showcase("kept"), href: publicItemPath(locale, entry.id) } : undefined,
+                };
+              })}
+            />
+          )}
           <Pagination
             locale={locale}
             page={page}
             lastPage={lastPage}
-            pathFor={(target) => pathOf({ ...filters, page: target })}
+            pathFor={(target) => publicPackPath(locale, pack.id, { ...view, page: target })}
           />
-        </>
-      )}
+        </div>
+
+        <aside aria-label={t("asideLabel")} className="flex flex-col gap-8">
+          <RisingBlock locale={locale} stats={week} heading="h2" />
+          <DailyBlock locale={locale} stats={week} days={7} heading="h2" />
+          <AxesBlock locale={locale} stats={month} days={30} config={pack.config} heading="h2" />
+          <FunnelBlock locale={locale} stats={month} days={30} heading="h2" />
+          <p className="m-0 text-[0.9375rem]">
+            <Link href={publicTrendsPath(locale, pack.id)}>{t("trendsLink")}</Link>
+          </p>
+          <section data-next-dates>
+            <h2 className="mt-0 mb-2 font-sans text-base font-bold tracking-normal">{t("datesTitle")}</h2>
+            {upcoming.length === 0 ? (
+              <p className="m-0 text-sm text-muted">{t("datesEmpty")}</p>
+            ) : (
+              <KeyDateList
+                entries={upcoming.map((entry) => ({
+                  id: entry.id,
+                  start: entry.start,
+                  dateLabel: formatKeyDate(entry, locale),
+                  label: localized(entry.label, locale),
+                  link: entry.link
+                    ? {
+                        href: entry.link,
+                        text: calendar("moreInfo"),
+                        label: calendar("moreInfoLabel", { label: localized(entry.label, locale) }),
+                      }
+                    : undefined,
+                }))}
+              />
+            )}
+            <p className="mt-2 mb-0 text-[0.9375rem]">
+              <Link href={publicCalendarPath(locale, pack.id)}>{t("datesAll")}</Link>
+            </p>
+          </section>
+        </aside>
+      </div>
     </main>
   );
 }

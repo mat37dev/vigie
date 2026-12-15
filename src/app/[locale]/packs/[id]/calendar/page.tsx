@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
 import { KeyDateList } from "@/components/key-date-list";
+import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { button, buttonPrimary, pageFrame, pageTitle, sectionLabel } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { localized } from "@/inbox/format";
 import { type CalendarEntry, dayStatus, formatKeyDate, splitKeyDates, todayIn } from "@/public/calendar";
 import { publicMetadata, siteOrigin } from "@/public/metadata";
-import { parsePackId, publicCalendarFeedPath, publicCalendarPath, publicPackPath } from "@/public/params";
+import { parsePackId, publicCalendarFeedPath, publicCalendarPath, publicSelectionPath } from "@/public/params";
 import { getPublicPack, type PublicPack } from "@/public/queries";
 
 type Props = {
@@ -85,12 +85,7 @@ async function CalendarContent({ params }: Props) {
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
-      <p className="mt-0 mb-2">
-        <Link href={publicPackPath(locale, pack.id)} className="text-[0.9375rem]">
-          <span aria-hidden="true">← </span>
-          {t("back", { pack: name })}
-        </Link>
-      </p>
+      <PackTabs locale={locale} pack={pack} current="calendar" />
       <h1 className={pageTitle}>{t("title")}</h1>
       <p className="mt-2 mb-6 max-w-lede text-[1.0625rem] leading-normal">{t("intro", { name })}</p>
 
@@ -157,7 +152,7 @@ async function entriesOf(entries: CalendarEntry[], pack: PublicPack, locale: str
       dateLabel: formatKeyDate(entry, locale),
       label,
       status: status ? t(status) : undefined,
-      axis: axisName && entry.axis ? { name: axisName, href: publicPackPath(locale, pack.id, { axis: entry.axis }), label: t("axisLabel", { name: axisName }) } : undefined,
+      axis: axisName && entry.axis ? { name: axisName, href: publicSelectionPath(locale, pack.id, { axis: entry.axis }), label: t("axisLabel", { name: axisName }) } : undefined,
       link: entry.link ? { href: entry.link, text: t("moreInfo"), label: t("moreInfoLabel", { label }) } : undefined,
     };
   });

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { SheetLang } from "@/db/schema";
-import { publicItemPath, publicPackPath } from "@/public/params";
+import { publicItemPath, publicSelectionPath } from "@/public/params";
 import { LangBadge } from "./lang-badge";
 import { sectionLabel } from "./ui";
 
@@ -40,7 +40,7 @@ export function PublicCitedItems({ locale, packId, items, heading, countLabel, a
             </h3>
             <p className="mt-1 mb-1 text-[0.8125rem]">
               <Link
-                href={publicPackPath(locale, packId, { axis: item.axis })}
+                href={publicSelectionPath(locale, packId, { axis: item.axis })}
                 className="rounded bg-chip px-2 py-px text-ink no-underline hover:underline"
               >
                 {axisName(item.axis)}
