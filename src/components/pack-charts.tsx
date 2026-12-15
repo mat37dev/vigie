@@ -60,6 +60,7 @@ export async function DailyBlock({ locale, stats, days, heading }: ChartProps) {
           title={t("dailyChart", { from: formatDate(new Date(`${first}T12:00:00Z`), locale), to: formatDate(new Date(`${last}T12:00:00Z`), locale) })}
           bars={stats.daily.map((day, index) => ({
             label: index % every === 0 || index === stats.daily.length - 1 ? shortDay(day.day, locale) : "",
+            srLabel: shortDay(day.day, locale),
             value: day.count,
           }))}
         />

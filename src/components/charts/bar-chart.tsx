@@ -1,10 +1,16 @@
 /*
  * The charts of the public pages are drawn on the server as SVG, without a chart library: a handful of simple
  * shapes. One hue per chart (the link colour, which follows the dark theme), the value written on every bar, and
- * a title that says what the chart shows, read by screen readers instead of the shapes.
+ * a title that says what the chart shows. The shapes say nothing to a screen reader, so every chart is followed by
+ * its values as a list only screen readers read.
  */
 
-export type Bar = { label: string; value: number };
+export type Bar = {
+  label: string;
+  value: number;
+  /** The label screen readers hear when the written one is shortened or left out, such as every other day. */
+  srLabel?: string;
+};
 
 export type BarChartProps = {
   bars: Bar[];
@@ -23,8 +29,27 @@ function scaleOf(bars: readonly Bar[]): number {
 }
 
 export function BarChart({ bars, orientation, title }: BarChartProps) {
-  return orientation === "vertical" ? <VerticalBars bars={bars} title={title} /> : <HorizontalBars bars={bars} title={title} />;
+  return (
+    <>
+      {orientation === "vertical" ? <VerticalBars bars={bars} title={title} /> : <HorizontalBars bars={bars} title={title} />}
+      <ChartValues items={bars.map((bar) => `${bar.srLabel ?? bar.label}: ${bar.value}`)} />
+    </>
+  );
 }
+
+/** The values of a chart as text, for screen readers only. */
+export function ChartValues({ items }: { items: string[] }) {
+  return (
+    <ul data-chart-values className="sr-only">
+      {items.map((item, index) => (
+        <li key={index}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** About how wide a label is at the 12-unit font size, in units of the drawing. */
+const LABEL_UNIT = 7;
 
 function VerticalBars({ bars, title }: { bars: Bar[]; title: string }) {
   const slot = 40;
@@ -61,10 +86,12 @@ function VerticalBars({ bars, title }: { bars: Bar[]; title: string }) {
 
 function HorizontalBars({ bars, title }: { bars: Bar[]; title: string }) {
   const row = 26;
-  const width = 320;
-  const labelWidth = 120;
+  // The label column fits the longest label, so a long axis name never runs over its bar; the drawing grows wider
+  // instead and is scaled down to the space it has.
+  const labelWidth = Math.max(60, ...bars.map((bar) => bar.label.length * LABEL_UNIT)) + 8;
   const valueWidth = 36;
-  const track = width - labelWidth - valueWidth;
+  const track = 200;
+  const width = labelWidth + track + valueWidth;
   const height = Math.max(row, bars.length * row);
   const max = scaleOf(bars);
 
