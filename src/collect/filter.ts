@@ -25,7 +25,7 @@ function escapeRegExp(value: string): string {
  * the text or a character that is not a letter or a digit. A trailing `*` lifts the end boundary, so the
  * term matches the beginning of a word. Returns null for terms that are empty once trimmed.
  */
-function compileTerm(term: string): RegExp | null {
+export function compileTerm(term: string): RegExp | null {
   let stem = fold(term).trim();
   const prefix = stem.endsWith("*");
   if (prefix) stem = stem.slice(0, -1).trim();
