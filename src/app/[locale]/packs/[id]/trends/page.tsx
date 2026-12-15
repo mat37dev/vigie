@@ -68,7 +68,7 @@ async function Trends({ params }: Props) {
   const t = await getTranslations({ locale, namespace: "PublicTrends" });
   const db = getDb();
   const now = new Date();
-  const [month, quarter] = await Promise.all([getPackStats(db, pack.id, now, 30), getPackStats(db, pack.id, now, 90)]);
+  const [month, quarter] = await Promise.all([getPackStats(db, pack.id, now, 30), getPackStats(db, pack.id, now, 90, { rising: false })]);
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>

@@ -50,8 +50,18 @@ const collectedDay = sql<string>`to_char(${items.collectedAt} at time zone ${sql
 
 const count = (where: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${where})::int`;
 
-/** The charts of one pack over the last `days` days. */
-export async function getPackStats(db: Db, packId: string, now: Date, days: StatsWindow): Promise<PackStats> {
+/**
+ * The charts of one pack over the last `days` days. Rising terms always read the last 14 days, whatever the
+ * window; a caller that does not show them passes `rising: false` and the titles are not loaded.
+ */
+export async function getPackStats(
+  db: Db,
+  packId: string,
+  now: Date,
+  days: StatsWindow,
+  opts: { rising?: boolean } = {},
+): Promise<PackStats> {
+  const withRising = opts.rising ?? true;
   const today = todayIn(now);
   const firstDay = addDays(today, -(days - 1));
   const since = startOfDay(firstDay);
@@ -80,11 +90,13 @@ export async function getPackStats(db: Db, packId: string, now: Date, days: Stat
       .innerJoin(sources, eq(items.sourceId, sources.id))
       .where(inWindow),
     db.select({ at: min(items.collectedAt) }).from(items).where(eq(items.packId, packId)),
-    db
-      .select({ title: items.title, collectedAt: items.collectedAt, axes: items.axes })
-      .from(items)
-      .where(and(eq(items.packId, packId), passed, gte(items.collectedAt, new Date(now.getTime() - 14 * DAY_MS))))
-      .orderBy(asc(items.id)),
+    withRising
+      ? db
+          .select({ title: items.title, collectedAt: items.collectedAt, axes: items.axes })
+          .from(items)
+          .where(and(eq(items.packId, packId), passed, gte(items.collectedAt, new Date(now.getTime() - 14 * DAY_MS))))
+          .orderBy(asc(items.id))
+      : Promise.resolve([]),
   ]);
 
   const counts = new Map(perDay.map((row) => [row.day, row.count]));
@@ -119,7 +131,7 @@ export async function getPackStats(db: Db, packId: string, now: Date, days: Stat
       kept: { fr: totals?.keptFr ?? 0, en: totals?.keptEn ?? 0 },
     },
     daysOfData,
-    rising: config && risingReady ? risingTerms(recent, packVocabulary(config), now) : [],
+    rising: config && risingReady && withRising ? risingTerms(recent, packVocabulary(config), now) : [],
     risingReady,
   };
 }

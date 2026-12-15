@@ -131,6 +131,20 @@ describe("getPackStats", () => {
   });
 });
 
+describe("rising terms left out", () => {
+  it("are not computed when the caller does not show them", async () => {
+    await add({ title: "An old post", collectedAt: daysAgo(20) });
+    for (let index = 0; index < 3; index += 1) {
+      await add({ title: "A new LWC component", collectedAt: daysAgo(1) });
+    }
+
+    const stats = await getPackStats(db, PACK, NOW, 30, { rising: false });
+
+    expect(stats.rising).toEqual([]);
+    expect(stats.funnel.collected).toBe(4);
+  });
+});
+
 describe("rising terms on a young pack", () => {
   it("waits for two weeks of data, since an empty week before would make every word rise", async () => {
     expect(RISING_MIN_DAYS).toBe(14);

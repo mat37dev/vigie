@@ -5,11 +5,10 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PublicHeader } from "@/components/public-header";
 import { pageFrame, pageTitle } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
 import { publicMethodPath, publicSiteMethodPath } from "@/public/params";
-import { listPublicPacks } from "@/public/queries";
+import { requestPublicPacks } from "@/public/request-packs";
 import { CRITERIA } from "@/sheets/fields";
 
 // The six steps of the watch cycle, in order. The last one leads back to the first.
@@ -119,7 +118,7 @@ export default async function MethodPage() {
 
 async function PackMethodLinks({ locale }: { locale: string }) {
   await connection();
-  const packs = await listPublicPacks(getDb());
+  const packs = await requestPublicPacks();
   const t = await getTranslations({ locale, namespace: "Method" });
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">

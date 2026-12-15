@@ -2,10 +2,9 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getDb } from "@/db/client";
 import { localized } from "@/inbox/format";
 import { publicHomePath, publicPackPath, publicSiteMethodPath } from "@/public/params";
-import { listPublicPacks } from "@/public/queries";
+import { requestPublicPacks } from "@/public/request-packs";
 import { SiteHeader } from "./site-header";
 import { navLink } from "./ui";
 
@@ -53,7 +52,7 @@ export async function PublicHeader({ locale, current }: { locale: string; curren
 /** One link per pack still followed, read from the database at request time. */
 async function PackLinks({ locale }: { locale: string }) {
   await connection();
-  const packs = await listPublicPacks(getDb());
+  const packs = await requestPublicPacks();
   return packs.map((pack) => (
     <Link key={pack.id} href={publicPackPath(locale, pack.id)} data-pack-link={pack.id} className={navLink}>
       {localized(pack.config.name, locale)}

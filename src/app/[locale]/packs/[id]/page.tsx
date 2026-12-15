@@ -131,7 +131,7 @@ async function PackNews({ params, searchParams }: Props) {
     listPublicItems(db, { packId: pack.id, page: 1 }),
     listShowcase(db, { packId: pack.id, page, axis: view.axis, format: view.format }),
     getPackStats(db, pack.id, now, 7),
-    getPackStats(db, pack.id, now, 30),
+    getPackStats(db, pack.id, now, 30, { rising: false }),
   ]);
   const lastPage = Math.max(1, Math.ceil(feed.total / SHOWCASE_PAGE_SIZE));
   const name = localized(pack.config.name, locale);
