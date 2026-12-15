@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { collectRuns, packs } from "@/db/schema";
+import { collectRuns, packs, sources } from "@/db/schema";
 import { RISING_MIN_DAYS } from "@/stats/rising";
 import { getPackStats, getSiteTotals, MIN_DAYS_OF_DATA } from "@/stats/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
@@ -159,7 +159,12 @@ describe("getSiteTotals", () => {
     await addPack(db, "gone");
     await add({ state: "retained" }, "gone");
     await db.update(packs).set({ archivedAt: daysAgo(1) }).where(eq(packs.id, "gone"));
-    await db.insert(collectRuns).values({ startedAt: daysAgo(1), finishedAt: new Date(daysAgo(1).getTime() + HOUR) });
+    await db.insert(collectRuns).values({
+      startedAt: daysAgo(1),
+      finishedAt: new Date(daysAgo(1).getTime() + HOUR),
+      itemsNew: 2,
+      itemsFiltered: 2,
+    });
 
     expect(await getSiteTotals(db)).toEqual({
       collected: 4,
@@ -167,6 +172,35 @@ describe("getSiteTotals", () => {
       kept: 1,
       lastCollectionAt: new Date(daysAgo(1).getTime() + HOUR),
     });
+  });
+
+  it("counts every item the collection brought in, even once the filtered ones are purged, and those added by hand", async () => {
+    // Two runs brought 3 new items and 5 filtered ones; the filtered ones are gone from the table since.
+    await db.insert(collectRuns).values([
+      { startedAt: daysAgo(100), finishedAt: daysAgo(100), itemsNew: 2, itemsFiltered: 4 },
+      { startedAt: daysAgo(1), finishedAt: daysAgo(1), itemsNew: 1, itemsFiltered: 1 },
+    ]);
+    await add({ state: "new" });
+    await add({ state: "new" });
+    await add({ state: "new" });
+    await add({ state: "filtered" });
+    // An item a member added by hand, through the pack's manual source: no run counts it.
+    await db.insert(sources).values({
+      id: `${PACK}/manual`,
+      key: "manual",
+      packId: PACK,
+      name: "Added by hand",
+      url: "",
+      type: "manual",
+      lang: "en",
+      category: "search",
+      method: "pull",
+      owner: "",
+      filter: "all",
+    });
+    await add({ sourceKey: "manual", state: "retained" });
+
+    expect((await getSiteTotals(db)).collected).toBe(9);
   });
 
   it("gives zeros and no collection on an empty site", async () => {
