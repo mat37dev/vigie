@@ -13,6 +13,7 @@ import { getDb } from "@/db/client";
 import { formatDate, formatDateTime, localized } from "@/inbox/format";
 import { CRITERIA } from "@/sheets/fields";
 import { getHomeCards, type HomeCard } from "@/public/home";
+import { requestPublicPacks } from "@/public/request-packs";
 import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
 import { packQuestion, publicHomePath, publicItemPath, publicPackPath, publicSiteMethodPath } from "@/public/params";
@@ -72,13 +73,10 @@ async function Front({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "Home" });
   const db = getDb();
   const now = new Date();
-  const [cards, totals] = await Promise.all([getHomeCards(db), getSiteTotals(db)]);
+  const [cards, totals] = await Promise.all([getHomeCards(db, await requestPublicPacks()), getSiteTotals(db)]);
+  // One window per pack: the funnel covers 30 days, and the rising terms read the last two weeks whatever the window.
   const stats = await Promise.all(
-    cards.map(async (card) => ({
-      card,
-      week: await getPackStats(db, card.pack.id, now, 7),
-      month: await getPackStats(db, card.pack.id, now, 30),
-    })),
+    cards.map(async (card) => ({ card, month: await getPackStats(db, card.pack.id, now, 30) })),
   );
   const names = cards.map((card) => localized(card.pack.config.name, locale));
   const packs = new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
@@ -124,8 +122,8 @@ async function Front({ locale }: { locale: string }) {
             </h2>
             <p className="mt-2 mb-5 max-w-lede text-muted">{t("risingIntro")}</p>
             <div className="grid grid-cols-2 gap-8 max-[52rem]:grid-cols-1">
-              {stats.map(({ card, week }) => (
-                <PackRising key={card.pack.id} locale={locale} card={card} stats={week} />
+              {stats.map(({ card, month }) => (
+                <PackRising key={card.pack.id} locale={locale} card={card} stats={month} />
               ))}
             </div>
           </section>

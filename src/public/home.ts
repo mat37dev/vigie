@@ -8,9 +8,9 @@ export const HOME_FEED_ITEMS = 3;
 /** The card of a pack on the home page: the item the team kept last, and the latest of its official feed. */
 export type HomeCard = { pack: PublicPackSummary; featured: LatestPublicItem | null; feed: ShowcaseItem[] };
 
-/** One card per pack still followed, in the order of `listPublicPacks`. */
-export async function getHomeCards(db: Db): Promise<HomeCard[]> {
-  const packs = await listPublicPacks(db);
+/** One card per pack still followed, in the order of `listPublicPacks`; a caller that already read the packs passes them. */
+export async function getHomeCards(db: Db, known?: PublicPackSummary[]): Promise<HomeCard[]> {
+  const packs = known ?? (await listPublicPacks(db));
   return Promise.all(
     packs.map(async (pack) => {
       const [[featured], feed] = await Promise.all([
