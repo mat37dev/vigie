@@ -77,7 +77,7 @@ async function ArticlesContent({ params, searchParams }: Props) {
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
-      <PackTabs locale={locale} pack={pack} current="digests" />
+      <PackTabs locale={locale} pack={pack} current="digests" under />
       <h1 className={pageTitle}>{t("title")}</h1>
       <p className="mt-2 mb-8 max-w-lede text-[1.0625rem] leading-normal">{t("intro", { name })}</p>
 

@@ -21,6 +21,17 @@ export type PublicNewsView = { axis?: string; format?: ItemFormat; page?: number
 export const PACK_TABS = ["news", "selection", "calendar", "digests", "trends", "method"] as const;
 export type PackTab = (typeof PACK_TABS)[number];
 
+/**
+ * The `aria-current` of a pack tab: "page" on the tab of the page shown; "true" when the page sits under that tab
+ * without being it (the articles, reached from the digests), so it is not announced as the page itself.
+ */
+export function tabCurrent(target: PackTab, current: PackTab, opts: { under?: boolean } = {}): "page" | "true" | undefined {
+  if (target !== current) {
+    return undefined;
+  }
+  return opts.under ? "true" : "page";
+}
+
 /** What the pack's pages put at their top: the pack's question, else its description. */
 export function packQuestion(config: PackConfig, locale: string): string {
   return localized(config.question ?? config.description, locale);

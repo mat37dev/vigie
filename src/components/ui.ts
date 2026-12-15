@@ -31,7 +31,7 @@ export const textInput =
 
 /** A pack tab above a list; the current one is marked in yellow like the header. */
 export const tab =
-  "relative inline-flex min-h-11 items-center text-lg text-muted no-underline hover:text-ink aria-[current=page]:font-bold aria-[current=page]:text-ink aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:-bottom-px aria-[current=page]:after:h-1 aria-[current=page]:after:bg-signal";
+  "relative inline-flex min-h-11 items-center text-lg text-muted no-underline hover:text-ink aria-[current]:font-bold aria-[current]:text-ink aria-[current]:after:absolute aria-[current]:after:inset-x-0 aria-[current]:after:-bottom-px aria-[current]:after:h-1 aria-[current]:after:bg-signal";
 
 /** Choices side by side, such as "All sources" and "My sources". */
 export const toggleGroup = "inline-flex overflow-hidden rounded-lg border-[1.5px] border-line-strong";
