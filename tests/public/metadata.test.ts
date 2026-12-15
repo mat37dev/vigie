@@ -38,10 +38,10 @@ describe("publicMetadata", () => {
       title: "Salesforce · Vigie",
       description: "What changed in the platform.",
       alternates: {
-        canonical: "https://vigie.example.org/en/packs/salesforce?tag=lwc",
+        canonical: "https://vigie.example.org/en/packs/salesforce/selection?tag=lwc",
         languages: {
-          fr: "https://vigie.example.org/fr/packs/salesforce?tag=lwc",
-          en: "https://vigie.example.org/en/packs/salesforce?tag=lwc",
+          fr: "https://vigie.example.org/fr/packs/salesforce/selection?tag=lwc",
+          en: "https://vigie.example.org/en/packs/salesforce/selection?tag=lwc",
         },
       },
       openGraph: {
@@ -50,7 +50,7 @@ describe("publicMetadata", () => {
         type: "website",
         locale: "en_US",
         alternateLocale: ["fr_FR"],
-        url: "https://vigie.example.org/en/packs/salesforce?tag=lwc",
+        url: "https://vigie.example.org/en/packs/salesforce/selection?tag=lwc",
         siteName: "Vigie",
       },
       twitter: { card: "summary", title: "Salesforce · Vigie", description: "What changed in the platform." },
