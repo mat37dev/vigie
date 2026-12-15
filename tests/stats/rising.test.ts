@@ -44,10 +44,13 @@ describe("risingTerms", () => {
     expect(risingTerms(rows, ["Salesforce"], NOW)).toEqual([]);
   });
 
-  it("matches a prefix term and shows it without its star", () => {
-    const rows = [...titles(3, "Two agents ship", 1), ...titles(3, "Nothing", 8)];
+  it("matches a prefix term and shows it with an ellipsis instead of its star, so a cut word reads as cut", () => {
+    const rows = [...titles(3, "Two agents ship", 1), ...titles(3, "Spring '27 is out", 1), ...titles(3, "Nothing", 8)];
 
-    expect(risingTerms(rows, ["agent*"], NOW)).toEqual([{ term: "agent", current: 3, previous: 0 }]);
+    expect(risingTerms(rows, ["agent*", "spring '2*"], NOW)).toEqual([
+      { term: "agent…", current: 3, previous: 0 },
+      { term: "spring '2…", current: 3, previous: 0 },
+    ]);
   });
 
   it("ignores accents and case", () => {

@@ -19,7 +19,7 @@
     "feedEmpty": "Le fil officiel se remplit à la prochaine collecte.",
     "packAll": "Toute la veille {name}",
     "risingTitle": "Ce qui monte cette semaine",
-    "risingIntro": "Les mots et noms qui reviennent le plus dans les titres des 7 derniers jours, comparés à la semaine d'avant. Calculé automatiquement.",
+    "risingIntro": "Les mots de chaque thématique qui prennent plus de place dans les titres des 7 derniers jours que la semaine d'avant. Calculé automatiquement.",
     "funnelTitle": "Du flux à la sélection",
     "funnelIntro": "Ce que chaque thématique a collecté sur 30 jours, ce qui passe le filtre de mots-clés, ce que les membres ont lu et ce qu'ils ont retenu.",
     "methodLink": "La méthode de la veille",

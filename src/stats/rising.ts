@@ -34,11 +34,17 @@ export function packVocabulary(config: PackConfig): string[] {
   return words;
 }
 
+/** A pack term as a visitor reads it: a prefix term such as `spring '2*` ends with an ellipsis, "spring '2…". */
+function shownTerm(word: string): string {
+  const trimmed = word.trim();
+  return trimmed.endsWith("*") ? `${trimmed.slice(0, -1).trim()}…` : trimmed;
+}
+
 /**
  * The terms whose share of titles rose from the week before `now` (the 7 days before it, excluded, to `now`
  * included) compared with the 7 days before that; at least `RISING_MIN_COUNT` titles this week. Ranked by rise of
  * share, then by count this week, then by name; `RISING_LIMIT` at most. A term is shown as written in the pack,
- * without its trailing `*`.
+ * a prefix term with an ellipsis instead of its `*` (see `shownTerm`).
  */
 export function risingTerms(
   titles: ReadonlyArray<{ title: string; collectedAt: Date }>,
@@ -64,7 +70,7 @@ export function risingTerms(
     const before = previous.filter((title) => pattern.test(title)).length;
     const rise = count / current.length - (previous.length === 0 ? 0 : before / previous.length);
     if (rise <= 0) continue;
-    ranked.push({ term: word.trim().replace(/\*$/, "").trim(), current: count, previous: before, rise });
+    ranked.push({ term: shownTerm(word), current: count, previous: before, rise });
   }
 
   return ranked
