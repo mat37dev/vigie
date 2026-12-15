@@ -1,0 +1,91 @@
+/*
+ * The charts of the public pages are drawn on the server as SVG, without a chart library: a handful of simple
+ * shapes. One hue per chart (the link colour, which follows the dark theme), the value written on every bar, and
+ * a title that says what the chart shows, read by screen readers instead of the shapes.
+ */
+
+export type Bar = { label: string; value: number };
+
+export type BarChartProps = {
+  bars: Bar[];
+  orientation: "vertical" | "horizontal";
+  /** What the chart shows, such as "Items per day, 8 to 14 December". */
+  title: string;
+};
+
+const FILL = "var(--color-link)";
+const TEXT = "var(--color-ink)";
+const MUTED = "var(--color-muted)";
+
+/** The largest value, at least 1, so that a chart of zeros draws flat bars instead of dividing by zero. */
+function scaleOf(bars: readonly Bar[]): number {
+  return Math.max(1, ...bars.map((bar) => bar.value));
+}
+
+export function BarChart({ bars, orientation, title }: BarChartProps) {
+  return orientation === "vertical" ? <VerticalBars bars={bars} title={title} /> : <HorizontalBars bars={bars} title={title} />;
+}
+
+function VerticalBars({ bars, title }: { bars: Bar[]; title: string }) {
+  const slot = 40;
+  const barWidth = 26;
+  const plot = 100;
+  const top = 18;
+  const height = top + plot + 20;
+  const width = Math.max(slot, bars.length * slot);
+  const max = scaleOf(bars);
+
+  return (
+    <svg role="img" viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full" preserveAspectRatio="xMidYMid meet">
+      <title>{title}</title>
+      <line x1={0} x2={width} y1={top + plot} y2={top + plot} stroke="var(--color-line-strong)" strokeWidth={1} />
+      {bars.map((bar, index) => {
+        const barHeight = Math.round((bar.value / max) * plot);
+        const x = index * slot + (slot - barWidth) / 2;
+        const center = index * slot + slot / 2;
+        return (
+          <g key={`${bar.label}-${index}`}>
+            <rect data-value={bar.value} x={x} y={top + plot - barHeight} width={barWidth} height={barHeight} rx={2} fill={FILL} />
+            <text x={center} y={top + plot - barHeight - 4} textAnchor="middle" fontSize={11} fill={TEXT}>
+              {bar.value}
+            </text>
+            <text x={center} y={height - 5} textAnchor="middle" fontSize={10} fill={MUTED}>
+              {bar.label}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function HorizontalBars({ bars, title }: { bars: Bar[]; title: string }) {
+  const row = 26;
+  const width = 320;
+  const labelWidth = 120;
+  const valueWidth = 36;
+  const track = width - labelWidth - valueWidth;
+  const height = Math.max(row, bars.length * row);
+  const max = scaleOf(bars);
+
+  return (
+    <svg role="img" viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full">
+      <title>{title}</title>
+      {bars.map((bar, index) => {
+        const y = index * row;
+        const barWidth = Math.round((bar.value / max) * track);
+        return (
+          <g key={`${bar.label}-${index}`}>
+            <text x={0} y={y + 17} fontSize={12} fill={TEXT}>
+              {bar.label}
+            </text>
+            <rect data-value={bar.value} x={labelWidth} y={y + 6} width={barWidth} height={14} rx={2} fill={FILL} />
+            <text x={labelWidth + barWidth + 6} y={y + 17} fontSize={12} fill={TEXT}>
+              {bar.value}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

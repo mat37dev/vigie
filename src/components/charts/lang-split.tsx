@@ -1,0 +1,53 @@
+import type { LangSplit as LangSplitData } from "@/stats/queries";
+
+export type LangSplitProps = {
+  langs: LangSplitData;
+  labels: { fr: string; en: string; collected: string; kept: string };
+  /** Such as "French 25 %", in the page's own way of writing a percentage. */
+  shareLabel: (lang: string, percent: number) => string;
+  title: string;
+};
+
+/** A whole number percentage; 0 for an empty total. */
+function percent(part: number, total: number): number {
+  return total === 0 ? 0 : Math.round((part / total) * 100);
+}
+
+/**
+ * The share of French and English among the collected and the kept items: two bars cut in two, the French part
+ * in the link colour and the English part in the line colour, each part named with its percentage.
+ */
+export function LangSplit({ langs, labels, shareLabel, title }: LangSplitProps) {
+  const rows = [
+    { label: labels.collected, ...langs.collected },
+    { label: labels.kept, ...langs.kept },
+  ];
+  const width = 320;
+  const labelWidth = 90;
+  const track = width - labelWidth;
+  const row = 44;
+
+  return (
+    <svg role="img" viewBox={`0 0 ${width} ${rows.length * row}`} className="block h-auto w-full">
+      <title>{title}</title>
+      {rows.map((entry, index) => {
+        const y = index * row;
+        const fr = percent(entry.fr, entry.fr + entry.en);
+        const en = entry.fr + entry.en === 0 ? 0 : 100 - fr;
+        const frWidth = Math.round((fr / 100) * track);
+        return (
+          <g key={entry.label}>
+            <text x={0} y={y + 17} fontSize={12} fill="var(--color-ink)">
+              {entry.label}
+            </text>
+            <rect x={labelWidth} y={y + 6} width={frWidth} height={14} fill="var(--color-link)" />
+            <rect x={labelWidth + frWidth} y={y + 6} width={track - frWidth} height={14} fill="var(--color-line)" />
+            <text x={labelWidth} y={y + 36} fontSize={11} fill="var(--color-muted)">
+              {shareLabel(labels.fr, fr)} · {shareLabel(labels.en, en)}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

@@ -860,5 +860,30 @@
     "empty": "Nothing in the official feed yet.",
     "kept": "Selection",
     "newTab": "(opens in a new tab)"
+  },
+  "Charts": {
+    "risingTitle": "Rising this week",
+    "risingIntro": "The pack's own words that take more room in the titles than the week before, computed automatically.",
+    "risingCount": "{current} this week, {previous} the week before",
+    "risingEmpty": "Nothing stands out this week.",
+    "dailyTitle": "Items per day",
+    "dailyChart": "Items past the filter, per day, from {from} to {to}",
+    "axesTitle": "Per axis",
+    "axesChart": "Items per axis over the last {days} days",
+    "funnelTitle": "From collected to kept",
+    "funnelChart": "Sorting funnel over the last {days} days",
+    "funnelCollected": "Collected",
+    "funnelPassed": "Past the filter",
+    "funnelSorted": "Sorted",
+    "funnelKept": "Kept",
+    "langsTitle": "French and English",
+    "langsChart": "Share of French and English over the last {days} days",
+    "langFr": "French",
+    "langEn": "English",
+    "langCollected": "Collected",
+    "langKept": "Kept",
+    "share": "{lang} {percent}%",
+    "notEnough": "Not enough data yet: charts need at least {days} days of collection.",
+    "window": "last {days} days"
   }
 }
