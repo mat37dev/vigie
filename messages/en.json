@@ -155,7 +155,9 @@
     "sources": "Source health",
     "signOut": "Sign out",
     "toReviewCount": "{count, plural, one {# sheet to review} other {# sheets to review}}",
-    "account": "Account"
+    "account": "Account",
+    "today": "Today",
+    "toSortCount": "{count, plural, one {# item to sort} other {# items to sort}}"
   },
   "Inbox": {
     "title": "Inbox",
@@ -937,5 +939,65 @@
     "packsTitle": "The sources of each topic",
     "packsIntro": "The \"method and sources\" page of a topic gives its question, its axes and each source with what it brings.",
     "packLink": "{name}: method and sources"
+  },
+  "Today": {
+    "metaTitle": "Today · Vigie",
+    "hello": "Hello {name}",
+    "helloAnonymous": "Hello",
+    "summary": "{date} · {packs}",
+    "today": "Today",
+    "week": "This week",
+    "later": "Later",
+    "allDone": "Nothing else today. The items of the next collection will arrive in the inbox.",
+    "done": "Done",
+    "tasks": {
+      "sort": {
+        "title": "{count, plural, =0 {Nothing to sort in {pack}} one {Sort # {pack} item} other {Sort # {pack} items}}",
+        "text": "Keep, set aside, or leave for later.",
+        "late": "{late, plural, one {# has waited for more than {days} days: start with it.} other {# have waited for more than {days} days: start with them.}}",
+        "doneText": "The inbox is empty.",
+        "action": "Start sorting"
+      },
+      "crossCheck": {
+        "title": "{count, plural, =0 {{pack} sheets cross-checked} one {Cross-check # {pack} sheet} other {Cross-check # {pack} sheets}}",
+        "text": "The \"cross-checked by two other sources\" criterion is not ticked: add two links that say the same.",
+        "doneText": "Every kept sheet is cross-checked.",
+        "action": "Open the kept items"
+      },
+      "review": {
+        "title": "{count, plural, =0 {Sheets to review} one {Review # sheet} other {Review # sheets}}",
+        "text": "Other members asked you to review their sheet.",
+        "doneText": "Nothing waiting.",
+        "action": "Review"
+      },
+      "digest": {
+        "title": "Publish this week's {pack} digest",
+        "text": "It takes up the items kept since Monday. To publish by Sunday, in French or in English.",
+        "doneText": "This week's digest is published.",
+        "action": "Write"
+      },
+      "readjust": {
+        "title": "Readjust the {pack} sources",
+        "text": "The last readjustment is a month old: the table shows which sources bring something and which make noise.",
+        "doneText": "Next readjustment on {date}, a month after the last one.",
+        "action": "See the table"
+      }
+    },
+    "rhythmTitle": "Your rhythm",
+    "rhythmChart": "Items sorted per day, week of {week}",
+    "healthTitle": "State of the watch",
+    "lastCollection": "Last collection",
+    "noCollection": "none",
+    "collectionLate": "late",
+    "failingSources": "Failing sources",
+    "kept": "Kept items",
+    "publishedDigests": "Published digests",
+    "routineTitle": "The routine",
+    "routine": {
+      "daily": "Every day: sort your inbox, about ten minutes.",
+      "weekly": "Every week: publish a digest.",
+      "monthly": "Every month: readjust the sources.",
+      "always": "All along: review the others' sheets."
+    }
   }
 }

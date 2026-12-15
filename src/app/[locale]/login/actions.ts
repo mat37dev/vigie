@@ -3,6 +3,7 @@
 import { parseSetCookieHeader, toCookieOptions } from "better-auth/cookies";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { todayPath } from "@/today/paths";
 import { getAuth } from "@/auth/auth";
 import { authRequest } from "@/auth/handler";
 import { hasLocale } from "next-intl";
@@ -46,5 +47,5 @@ export async function signIn(formData: FormData): Promise<void> {
       cookieStore.set(name, attributes.value, toCookieOptions(attributes));
     }
   }
-  redirect(`/${locale}/app/inbox`);
+  redirect(todayPath(locale));
 }

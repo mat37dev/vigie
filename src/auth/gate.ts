@@ -1,6 +1,7 @@
 import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
 import { parseLocale } from "@/inbox/params";
+import { todayPath } from "@/today/paths";
 
 const NAVIGATION_METHODS = new Set(["GET", "HEAD"]);
 
@@ -27,8 +28,8 @@ export function privateRedirect(pathname: string, hasSessionCookie: boolean, met
   return `/${locale}/login`;
 }
 
-/** Where to go after a sign-out attempt: the login page once the session is gone, the inbox with a flag if not. */
+/** Where to go after a sign-out attempt: the login page once the session is gone, the "Today" page with a flag if not. */
 export function signOutTarget(locale: unknown, signedOut: boolean): string {
   const safe = parseLocale(locale);
-  return signedOut ? `/${safe}/login` : `/${safe}/app/inbox?signout=failed`;
+  return signedOut ? `/${safe}/login` : `${todayPath(safe)}?signout=failed`;
 }

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { collectRuns, digests, itemSheets, type NewItemSheet, packs, sheetReviews, sources } from "@/db/schema";
-import { getToday, memberPackIds } from "@/today/queries";
+import { countToSort, getToday, memberPackIds } from "@/today/queries";
 import type { TodayTask } from "@/today/tasks";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem as addAnyItem, addPack, addUser } from "../helpers/inbox";
@@ -82,6 +82,17 @@ describe("memberPackIds", () => {
     await db.update(sources).set({ removedAt: TUESDAY }).where(eq(sources.id, "salesforce/blog"));
 
     expect(await memberPackIds(db, "alice")).toEqual(["design-web", "salesforce"]);
+  });
+});
+
+describe("countToSort", () => {
+  it("counts the new items of the member's packs only", async () => {
+    await addItem(db, "salesforce", {});
+    await addItem(db, "salesforce", { state: "filtered" });
+    await addItem(db, "design-web", {});
+
+    expect(await countToSort(db, "alice")).toBe(1);
+    expect(await countToSort(db, "bruno")).toBe(2);
   });
 });
 
@@ -166,6 +177,7 @@ describe("getToday", () => {
     expect(task((await getToday(db, ALICE, TUESDAY)).tasks, "readjust", "salesforce")).toMatchObject({
       when: "later",
       done: true,
+      due: "2027-01-01",
     });
 
     await setReadjusted("salesforce", "2026-11-15");

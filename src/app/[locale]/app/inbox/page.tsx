@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { requireUser } from "@/auth/session";
+import { SignOutFailed } from "@/components/sign-out-failed";
 import { InboxFocus } from "@/components/inbox-focus";
 import { InboxShortcuts } from "@/components/inbox-shortcuts";
 import { ItemRow } from "@/components/item-row";
@@ -373,13 +374,5 @@ export default async function InboxPage({ params, searchParams }: Props) {
         labels={{ undo: t("undo"), close: t("closeUndo"), stale: t("undoStale") }}
       />
     </main>
-  );
-}
-
-function SignOutFailed({ message }: { message: string }) {
-  return (
-    <p role="alert" className="m-0 border-l-4 border-error bg-surface px-3.5 py-2.5 font-bold text-error">
-      {message}
-    </p>
   );
 }

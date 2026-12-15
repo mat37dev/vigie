@@ -6,6 +6,8 @@ import { NavLink } from "@/components/nav-link";
 import { SiteHeader } from "@/components/site-header";
 import { getDb } from "@/db/client";
 import { countToReview } from "@/reviews/queries";
+import { todayPath } from "@/today/paths";
+import { countToSort } from "@/today/queries";
 import { signOut } from "./actions";
 
 type Props = {
@@ -18,14 +20,19 @@ type Props = {
 async function Shell({ locale, children }: { locale: string; children: React.ReactNode }) {
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: "App" });
-  // One count per page, for the sheets other members asked this member to review.
-  const toReview = await countToReview(getDb(), user.id);
+  // Two light counts per page: the new items of the member's packs, and the sheets others asked them to review.
+  const db = getDb();
+  const [toSort, toReview] = await Promise.all([countToSort(db, user.handle), countToReview(db, user.id)]);
   const header = await getTranslations({ locale, namespace: "Header" });
 
   return (
     <>
       <SiteHeader locale={locale} homeLabel={header("home")}>
         <nav className="flex flex-wrap gap-x-6" aria-label={t("navigation")}>
+          <NavLink href={todayPath(locale)}>
+            {t("today")}
+            <NavCount count={toSort} label={t("toSortCount", { count: toSort })} />
+          </NavLink>
           <NavLink href={`/${locale}/app/inbox`}>{t("inbox")}</NavLink>
           <NavLink href={`/${locale}/app/retained`}>
             {t("retained")}
