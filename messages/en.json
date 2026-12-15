@@ -107,6 +107,7 @@
     "readOriginal": "Read the original",
     "published": "Published on {date}",
     "kept": "Kept on {date}",
+    "keptBy": "Kept on {date} by {name}",
     "pack": "Topic",
     "axis": "Axis",
     "summary": "Summary",

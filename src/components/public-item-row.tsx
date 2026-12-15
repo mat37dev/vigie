@@ -15,6 +15,8 @@ export type PublicItemRowProps = {
   sourceName: string;
   /** The publication date, or the collection date when the feed gave none. */
   dateLabel: string;
+  /** Such as "Kept on 11 Dec 2026 by Mathieu"; left out where the page already says it. */
+  keptLabel?: string;
   /** What kind of content it is, with its word in the page language, such as "Video". */
   format?: { kind: ItemFormat; label: string };
   summary: string;
@@ -36,7 +38,7 @@ export type PublicItemRowProps = {
 };
 
 /**
- * One retained item on a public page, with what its sheet says and nothing private: no excerpt, no member.
+ * One retained item on a public page, with what its sheet says and nothing private: no excerpt, of the members only the first name of whoever kept the item.
  * It takes plain strings only, so it needs no translation context.
  */
 export function PublicItemRow({
@@ -44,6 +46,7 @@ export function PublicItemRow({
   link,
   sourceName,
   dateLabel,
+  keptLabel,
   format,
   summary,
   summaryLang,
@@ -77,6 +80,7 @@ export function PublicItemRow({
         {format ? <FormatBadge format={format.kind} label={format.label} /> : null}
         <span className="font-bold text-ink">{sourceName}</span>
         <span>{dateLabel}</span>
+        {keptLabel ? <span data-kept>{keptLabel}</span> : null}
       </p>
       <p data-badges className="mt-0 mb-2 flex flex-wrap gap-1.5 text-[0.8125rem]">
         <span data-score className={`${badge} border-line-strong font-bold tabular-nums`}>

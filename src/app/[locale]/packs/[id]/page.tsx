@@ -24,6 +24,7 @@ import { firstValue, parsePage } from "@/inbox/params";
 import { periodStart, RETAINED_PERIODS, SOURCE_LANGS } from "@/retained/params";
 import { listRetainedTags } from "@/retained/queries";
 import { CRITERIA } from "@/sheets/fields";
+import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
 import {
   hasPublicFilters,
@@ -111,6 +112,7 @@ async function PackContent({ params, searchParams }: Props) {
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
   const feed = await getTranslations({ locale, namespace: "PublicFeed" });
   const formats = await getTranslations({ locale, namespace: "Formats" });
+  const kept = await getTranslations({ locale, namespace: "PublicItem" });
   const db = getDb();
 
   const axes = pack.config.axes.map((axis) => ({ id: axis.id, name: localized(axis.name, locale) }));
@@ -295,6 +297,7 @@ async function PackContent({ params, searchParams }: Props) {
                     sourceName={item.sourceName}
                     format={{ kind: item.format, label: formats(item.format) }}
                     dateLabel={formatDate(item.publishedAt ?? item.collectedAt, locale)}
+                    keptLabel={keptLabel(kept, item, (date) => formatDate(date, locale))}
                     summary={item.summary}
                     summaryLang={item.summaryLang}
                     langBadge={

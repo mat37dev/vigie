@@ -1,5 +1,6 @@
 import { and, arrayContains, asc, desc, eq, gte, isNull, sql, type SQL } from "drizzle-orm";
 import type { ItemFormat } from "@/collect/format";
+import { user } from "@/db/auth-schema";
 import type { Db } from "@/db/client";
 import { items, itemSheets, packs, sources, type Impact, type SheetLang } from "@/db/schema";
 import { sourceName } from "@/inbox/queries";
@@ -7,12 +8,21 @@ import type { PackConfig, SourceConfig } from "@/packs/schema";
 import type { SourceLang } from "@/retained/params";
 import { sourceLang } from "@/retained/queries";
 import { sheetScore, type Criterion } from "@/sheets/fields";
+import { firstName } from "./members";
 import { countDecisionsBySource } from "@/sources/decisions";
 
 /*
  * What the public pages read. Only retained items are public, and only what their sheet says about them: the
- * queries select the public columns one by one, so the feed excerpt and the members never leave the database.
+ * queries select the public columns one by one, so the feed excerpt never leaves the database. Of the members,
+ * only the first name of whoever kept an item comes out (`keptBy`).
  */
+
+/** The account name of the member who kept the item, null once the account is gone; reduced by `firstName`. */
+const keeperName = () => user.name;
+
+function keptByOf(name: string | null): string | null {
+  return name === null ? null : firstName(name);
+}
 
 export const PUBLIC_PAGE_SIZE = 20;
 
@@ -38,6 +48,8 @@ export type PublicItem = {
   impact: Impact;
   axis: string;
   tags: string[];
+  /** First name of the member who kept the item; null once their account is gone. */
+  keptBy: string | null;
 };
 
 export type PublicItemsQuery = {
@@ -117,10 +129,12 @@ export async function listPublicItems(
         impact: itemSheets.impact,
         axis: itemSheets.axis,
         tags: itemSheets.tags,
+        keeper: keeperName(),
       })
       .from(items)
       .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
       .innerJoin(sources, eq(items.sourceId, sources.id))
+      .leftJoin(user, eq(user.id, items.decidedBy))
       .where(matching)
       .orderBy(sql`${items.decidedAt} desc nulls last`, desc(items.id))
       .limit(PUBLIC_PAGE_SIZE)
@@ -130,9 +144,10 @@ export async function listPublicItems(
   ]);
 
   const listed = rows.map(
-    ({ authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...row }): PublicItem => ({
+    ({ authorIdentity, intention, freshness, evidence, crossChecked, relevance, keeper, ...row }): PublicItem => ({
       ...row,
       score: sheetScore({ authorIdentity, intention, freshness, evidence, crossChecked, relevance }),
+      keptBy: keptByOf(keeper),
     }),
   );
   return { items: listed, total, packTotal };
@@ -160,6 +175,8 @@ export type PublicItemDetails = {
   tags: string[];
   /** As stored; the page renders only the http(s) ones as links. */
   links: string[];
+  /** First name of the member who kept the item; null once their account is gone. */
+  keptBy: string | null;
 };
 
 /** A retained item with its sheet; null when it does not exist or is not retained. */
@@ -190,23 +207,37 @@ export async function getPublicItem(db: Db, itemId: number): Promise<PublicItemD
       axis: itemSheets.axis,
       tags: itemSheets.tags,
       links: itemSheets.links,
+      keeper: keeperName(),
     })
     .from(items)
     .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
     .innerJoin(sources, eq(items.sourceId, sources.id))
     .innerJoin(packs, eq(items.packId, packs.id))
+    .leftJoin(user, eq(user.id, items.decidedBy))
     .where(and(eq(items.id, itemId), eq(items.state, "retained")));
   if (!row) {
     return null;
   }
-  const { packId, packConfig, packArchivedAt, authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...rest } =
-    row;
+  const {
+    packId,
+    packConfig,
+    packArchivedAt,
+    authorIdentity,
+    intention,
+    freshness,
+    evidence,
+    crossChecked,
+    relevance,
+    keeper,
+    ...rest
+  } = row;
   const criteria = { authorIdentity, intention, freshness, evidence, crossChecked, relevance };
   return {
     ...rest,
     pack: { id: packId, config: packConfig, archivedAt: packArchivedAt },
     criteria,
     score: sheetScore(criteria),
+    keptBy: keptByOf(keeper),
   };
 }
 
@@ -289,6 +320,8 @@ export type LatestPublicItem = {
   summary: string;
   summaryLang: SheetLang;
   score: number;
+  /** First name of the member who kept the item; null once their account is gone. */
+  keptBy: string | null;
 };
 
 export const LATEST_ITEMS = 6;
@@ -311,19 +344,22 @@ export async function listLatestPublicItems(db: Db, limit: number = LATEST_ITEMS
       evidence: itemSheets.evidence,
       crossChecked: itemSheets.crossChecked,
       relevance: itemSheets.relevance,
+      keeper: keeperName(),
     })
     .from(items)
     .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
     .innerJoin(packs, eq(items.packId, packs.id))
+    .leftJoin(user, eq(user.id, items.decidedBy))
     .where(eq(items.state, "retained"))
     .orderBy(sql`${items.decidedAt} desc nulls last`, desc(items.id))
     .limit(limit);
 
   return rows.map(
-    ({ packId, packConfig, packArchivedAt, authorIdentity, intention, freshness, evidence, crossChecked, relevance, ...row }) => ({
+    ({ packId, packConfig, packArchivedAt, authorIdentity, intention, freshness, evidence, crossChecked, relevance, keeper, ...row }) => ({
       ...row,
       pack: { id: packId, config: packConfig, archivedAt: packArchivedAt },
       score: sheetScore({ authorIdentity, intention, freshness, evidence, crossChecked, relevance }),
+      keptBy: keptByOf(keeper),
     }),
   );
 }

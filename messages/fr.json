@@ -107,6 +107,7 @@
     "readOriginal": "Lire l'article d'origine",
     "published": "Publiée le {date}",
     "kept": "Gardée le {date}",
+    "keptBy": "Gardée le {date} par {name}",
     "pack": "Thématique",
     "axis": "Axe",
     "summary": "Résumé",
