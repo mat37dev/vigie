@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { packs as packsTable, sources as sourcesTable } from "@/db/schema";
-import { MANUAL_SOURCE_KEY, type Pack, sourceAddress } from "@/packs/schema";
+import { MANUAL_SOURCE_KEY, type Pack, showcaseOf, sourceAddress } from "@/packs/schema";
 
 /** The packs a sync archived because their folder is gone, and those it brought back. */
 export type SyncResult = { archived: string[]; restored: string[] };
@@ -40,6 +40,7 @@ export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<SyncR
           method: source.method,
           owner: source.owner,
           filter: source.filter,
+          showcase: showcaseOf(source),
         };
         await tx
           .insert(sourcesTable)

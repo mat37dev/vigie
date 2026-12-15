@@ -62,6 +62,8 @@ export const sources = pgTable("sources", {
   method: text("method").$type<SourceConfig["method"]>().notNull(),
   owner: text("owner").notNull(),
   filter: text("filter").$type<SourceConfig["filter"]>().notNull(),
+  /** Whether the source's items go to the pack's official feed (`showcaseOf`); false for the items added by hand. */
+  showcase: boolean("showcase").notNull().default(false),
   firstSeenAt: timestamptz("first_seen_at").notNull().defaultNow(),
   removedAt: timestamptz("removed_at"),
   lastRunAt: timestamptz("last_run_at"),

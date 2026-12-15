@@ -101,6 +101,10 @@ export const packConfigSchema = z
     id: slug,
     name: localized,
     description: localized,
+    /** The question the watch answers, shown at the top of the pack's pages; the description stands in without it. */
+    question: localized.optional(),
+    /** The day the sources were last readjusted, updated by the readjustment pull request. */
+    readjusted: isoDay.optional(),
     terms: z.array(term).min(1, "must contain at least one term"),
     axes: z.array(axis).superRefine((axes, ctx) => rejectDuplicateIds(axes, "axis", ctx)),
     tags: z.array(text).default([]),
@@ -135,6 +139,8 @@ const sourceBase = {
   method: z.enum(["push", "pull"]),
   owner: githubLogin,
   filter: z.enum(["terms", "all"]).default("terms"),
+  /** Whether the items of the source go to the pack's official feed; see `showcaseOf` for the default. */
+  showcase: z.boolean().optional(),
 };
 
 const rssSource = z.strictObject({
@@ -273,6 +279,14 @@ export function sourceAddress(source: SourceConfig): string {
     case "hn-search":
       return hnSearchUrl(source.query, source.points);
   }
+}
+
+/**
+ * Whether the items of a source appear in the official feed of its pack, published as they arrive, before any
+ * sorting: what the file says, else only the official sources.
+ */
+export function showcaseOf(source: SourceConfig): boolean {
+  return source.showcase ?? source.category === "official";
 }
 
 /** The first and last day of a key date, both included, as `YYYY-MM-DD`; the same day twice for a one-day date. */

@@ -39,6 +39,19 @@ describe("syncPacks", () => {
     expect((await sourceRow("sf/b")).lang).toBe("fr");
   });
 
+  it("stores whether each source feeds the official feed, and follows a change of the flag", async () => {
+    const official = makeSource("blog", { category: "official" });
+    const press = makeSource("press", { category: "press" });
+    const channel = makeSource("channel", { category: "video-podcast", showcase: true });
+    await syncPacks(db, [makePack("sf", [official, press, channel])], T1);
+    expect((await sourceRow("sf/blog")).showcase).toBe(true);
+    expect((await sourceRow("sf/press")).showcase).toBe(false);
+    expect((await sourceRow("sf/channel")).showcase).toBe(true);
+
+    await syncPacks(db, [makePack("sf", [{ ...official, showcase: false }, press, channel])], T2);
+    expect((await sourceRow("sf/blog")).showcase).toBe(false);
+  });
+
   it("refreshes the fields of an existing source and keeps its first_seen_at", async () => {
     await syncPacks(db, [makePack("sf", [makeSource("a")])], T1);
     const changed = makeSource("a", {
