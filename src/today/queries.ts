@@ -40,6 +40,19 @@ export async function memberPackIds(db: Db, handle: string): Promise<string[]> {
   return (owned.length > 0 ? owned : rows).map((row) => row.id);
 }
 
+/** How many new items wait in the member's packs: the count beside the "Today" link, one query after the packs. */
+export async function countToSort(db: Db, handle: string): Promise<number> {
+  const packIds = await memberPackIds(db, handle);
+  if (packIds.length === 0) {
+    return 0;
+  }
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(items)
+    .where(and(eq(items.state, "new"), inArray(items.packId, packIds)));
+  return row?.count ?? 0;
+}
+
 const countBy = (rows: Array<{ packId: string; count: number }>) => new Map(rows.map((row) => [row.packId, row.count]));
 
 /**
@@ -119,6 +132,7 @@ export async function getToday(db: Db, member: { id: string; handle: string }, n
       tasks.push({
         kind: "readjust",
         packId,
+        due: next.due,
         count: next.overdue ? 1 : 0,
         when: next.overdue ? "today" : "later",
         done: !next.overdue,

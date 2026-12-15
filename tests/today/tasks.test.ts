@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DIGEST_DUE_FROM_WEEKDAY, nextReadjustment, SORT_LATE_AFTER_DAYS } from "@/today/tasks";
+import { todayPath } from "@/today/paths";
+import { DIGEST_DUE_FROM_WEEKDAY, nextReadjustment, SORT_LATE_AFTER_DAYS, weekdayOf } from "@/today/tasks";
 
 describe("nextReadjustment", () => {
   it("falls a calendar month after the last readjustment", () => {
@@ -26,5 +27,19 @@ describe("the thresholds", () => {
   it("are four days for a late item and Thursday for the digest", () => {
     expect(SORT_LATE_AFTER_DAYS).toBe(4);
     expect(DIGEST_DUE_FROM_WEEKDAY).toBe(4);
+  });
+});
+
+describe("weekdayOf", () => {
+  it("counts from Monday, 1, to Sunday, 7", () => {
+    expect(weekdayOf("2026-12-14")).toBe(1);
+    expect(weekdayOf("2026-12-17")).toBe(4);
+    expect(weekdayOf("2026-12-20")).toBe(7);
+  });
+});
+
+describe("todayPath", () => {
+  it("leads to the first page of the members' area", () => {
+    expect(todayPath("fr")).toBe("/fr/app/today");
   });
 });

@@ -16,6 +16,8 @@ export type TodayTask = {
   /** For sorting: how many of the new items wait for longer than `SORT_LATE_AFTER_DAYS` days. */
   late?: number;
   packId?: string;
+  /** For the readjustment: the day it falls, `YYYY-MM-DD`. */
+  due?: string;
   when: "today" | "week" | "later";
   done: boolean;
 };

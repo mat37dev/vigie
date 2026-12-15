@@ -47,9 +47,9 @@ describe("privateRedirect methods", () => {
 describe("signOutTarget", () => {
   it("goes to the login page when the session is gone and keeps the member in the app otherwise", () => {
     expect(signOutTarget("en", true)).toBe("/en/login");
-    expect(signOutTarget("fr", false)).toBe("/fr/app/inbox?signout=failed");
+    expect(signOutTarget("fr", false)).toBe("/fr/app/today?signout=failed");
     expect(signOutTarget("//evil.example", true)).toBe("/fr/login");
-    expect(signOutTarget(undefined, false)).toBe("/fr/app/inbox?signout=failed");
+    expect(signOutTarget(undefined, false)).toBe("/fr/app/today?signout=failed");
   });
 });
 

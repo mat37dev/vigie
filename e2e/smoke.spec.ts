@@ -50,10 +50,16 @@ test("a wrong password shows the generic error and stays on the login page", asy
   await expect(page).toHaveURL(/\/fr\/login\?error=1$/);
 });
 
-test("the right password lands on the inbox, which lists the fixture items", async () => {
+test("the right password lands on the tasks of the day, whose sorting task opens the inbox", async () => {
   await fillLogin(USER_PASSWORD);
 
-  await expect(page).toHaveURL(/\/fr\/app\/inbox$/);
+  await expect(page).toHaveURL(/\/fr\/app\/today$/);
+  // The fixture user owns the fixture source: the task counts the three new items of its pack.
+  const sort = page.locator('[data-task="sort"]');
+  await expect(sort.getByRole("heading", { level: 3 })).toContainText(String(FEED_ITEMS.length));
+  await sort.getByRole("link", { name: fr.Today.tasks.sort.action }).click();
+
+  await expect(page).toHaveURL(/\/fr\/app\/inbox\?pack=smoke$/);
   await expect(page.getByRole("heading", { name: fr.Inbox.title, level: 1 })).toBeVisible();
   for (const title of [first, second, third]) {
     await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
@@ -143,7 +149,7 @@ const NEW_PASSWORD = "smoke-test-new-password";
 
 test("a member changes their password from the account page", async () => {
   await fillLogin(USER_PASSWORD);
-  await expect(page).toHaveURL(/\/fr\/app\/inbox$/);
+  await expect(page).toHaveURL(/\/fr\/app\/today$/);
   await page.getByRole("link", { name: fr.App.account }).click();
   await expect(page.getByRole("heading", { name: fr.Account.title, level: 1 })).toBeVisible();
 
@@ -171,7 +177,7 @@ test("after the change the old password is refused and the new one signs in", as
   await fillLogin(USER_PASSWORD);
   await expect(page).toHaveURL(/\/fr\/login\?error=1$/);
   await fillLogin(NEW_PASSWORD);
-  await expect(page).toHaveURL(/\/fr\/app\/inbox$/);
+  await expect(page).toHaveURL(/\/fr\/app\/today$/);
 });
 
 test("a visitor reads a pack's news, with the official feed, then its selection and trends tabs", async () => {

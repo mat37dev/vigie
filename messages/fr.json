@@ -155,7 +155,9 @@
     "sources": "État des sources",
     "signOut": "Se déconnecter",
     "toReviewCount": "{count, plural, one {# fiche à relire} other {# fiches à relire}}",
-    "account": "Mon compte"
+    "account": "Mon compte",
+    "today": "Aujourd'hui",
+    "toSortCount": "{count, plural, one {# info à trier} other {# infos à trier}}"
   },
   "Inbox": {
     "title": "Boîte à trier",
@@ -937,5 +939,65 @@
     "packsTitle": "Les sources de chaque thématique",
     "packsIntro": "La page « méthode et sources » d'une thématique donne sa question, ses axes et chaque source avec ce qu'elle apporte.",
     "packLink": "{name} : méthode et sources"
+  },
+  "Today": {
+    "metaTitle": "Aujourd'hui · Vigie",
+    "hello": "Bonjour {name}",
+    "helloAnonymous": "Bonjour",
+    "summary": "{date} · {packs}",
+    "today": "Aujourd'hui",
+    "week": "Cette semaine",
+    "later": "Plus tard",
+    "allDone": "Rien d'autre aujourd'hui. Les infos de la prochaine collecte arriveront dans la boîte à trier.",
+    "done": "Fait",
+    "tasks": {
+      "sort": {
+        "title": "{count, plural, =0 {Rien à trier dans {pack}} one {Trier # info {pack}} other {Trier # infos {pack}}}",
+        "text": "Garder, écarter, ou laisser pour plus tard.",
+        "late": "{late, plural, one {# attend depuis plus de {days} jours : commence par elle.} other {# attendent depuis plus de {days} jours : commence par elles.}}",
+        "doneText": "La boîte est vide.",
+        "action": "Commencer le tri"
+      },
+      "crossCheck": {
+        "title": "{count, plural, =0 {Fiches {pack} recoupées} one {Recouper # fiche {pack}} other {Recouper # fiches {pack}}}",
+        "text": "Le critère « recoupé par deux autres sources » n'est pas coché : ajoute deux liens qui disent la même chose.",
+        "doneText": "Toutes les fiches retenues sont recoupées.",
+        "action": "Ouvrir les retenues"
+      },
+      "review": {
+        "title": "{count, plural, =0 {Fiches à relire} one {Relire # fiche} other {Relire # fiches}}",
+        "text": "D'autres membres t'ont demandé de relire leur fiche.",
+        "doneText": "Rien en attente.",
+        "action": "Relire"
+      },
+      "digest": {
+        "title": "Publier la synthèse {pack} de la semaine",
+        "text": "Elle reprend les infos retenues depuis lundi. À publier d'ici dimanche, en français ou en anglais.",
+        "doneText": "La synthèse de la semaine est publiée.",
+        "action": "Rédiger"
+      },
+      "readjust": {
+        "title": "Réajuster les sources {pack}",
+        "text": "Le dernier réajustement date d'un mois : le tableau montre quelles sources apportent ou font du bruit.",
+        "doneText": "Prochain réajustement le {date}, un mois après le dernier.",
+        "action": "Voir le tableau"
+      }
+    },
+    "rhythmTitle": "Ton rythme",
+    "rhythmChart": "Infos triées par jour, semaine du {week}",
+    "healthTitle": "État de la veille",
+    "lastCollection": "Dernière collecte",
+    "noCollection": "aucune",
+    "collectionLate": "en retard",
+    "failingSources": "Sources en erreur",
+    "kept": "Infos retenues",
+    "publishedDigests": "Synthèses publiées",
+    "routineTitle": "La routine",
+    "routine": {
+      "daily": "Chaque jour : trier sa boîte, une dizaine de minutes.",
+      "weekly": "Chaque semaine : publier une synthèse.",
+      "monthly": "Chaque mois : réajuster les sources.",
+      "always": "En continu : relire les fiches des autres."
+    }
   }
 }
