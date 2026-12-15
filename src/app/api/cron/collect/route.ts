@@ -1,9 +1,7 @@
+import { connection } from "next/server";
 import { dispatchCollect, isAuthorizedCron, shouldTriggerCollect } from "@/collect/dispatch";
 import { getDb } from "@/db/client";
 import { getLastCollectionAt } from "@/sources/last-collection";
-
-// Read at request time: the answer depends on the database and the clock.
-export const dynamic = "force-dynamic";
 
 const DEFAULT_REPOSITORY = "mat37dev/vigie";
 
@@ -12,6 +10,8 @@ const DEFAULT_REPOSITORY = "mat37dev/vigie";
  * to run the collect workflow. The token never appears in an answer or a log line.
  */
 export async function GET(request: Request): Promise<Response> {
+  // Read at request time: the answer depends on the database and the clock.
+  await connection();
   if (!isAuthorizedCron(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
