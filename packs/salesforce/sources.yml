@@ -71,6 +71,8 @@ sources:
     method: push
     owner: mat37dev
     filter: all
+    # Financial releases: kept for the market axis, too dry to show unsorted.
+    showcase: false
   - id: gh-lwc
     name: Lightning Web Components releases
     url: https://github.com/salesforce/lwc/releases.atom
@@ -143,6 +145,7 @@ sources:
     method: push
     owner: mat37dev
     filter: all
+    showcase: true
   - id: yt-salesforce
     name: Salesforce (YouTube)
     url: https://www.youtube.com/feeds/videos.xml?channel_id=UCUpquzY878NEaZm5bc7m2sQ
@@ -152,9 +155,41 @@ sources:
     method: push
     owner: mat37dev
     filter: all
+    showcase: true
   - id: yt-salesforce-admins
     name: Salesforce Admins (YouTube)
     url: https://www.youtube.com/feeds/videos.xml?channel_id=UCJZ40ShB_oLStzaYT4m9WWQ
+    type: rss
+    lang: en
+    category: video-podcast
+    method: push
+    owner: mat37dev
+    filter: all
+    showcase: true
+  - id: yt-salesforce-france
+    name: Salesforce France (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCQ0ULMZ_qvEJP1Q2wVLfxZg
+    type: rss
+    lang: fr
+    category: video-podcast
+    method: push
+    owner: mat37dev
+    filter: all
+    showcase: true
+  - id: yt-salesforce-architects
+    name: Salesforce Architects (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UC9OaSDoddWJ7Zwu83nANsCA
+    type: rss
+    lang: en
+    category: video-podcast
+    method: push
+    owner: mat37dev
+    filter: all
+    showcase: true
+  # Case-by-case help videos: collected for sorting, left out of the official feed (video-podcast default).
+  - id: yt-salesforce-support
+    name: Salesforce Support (YouTube)
+    url: https://www.youtube.com/feeds/videos.xml?channel_id=UCbrOrrE0lOR2LcfycryZwHw
     type: rss
     lang: en
     category: video-podcast

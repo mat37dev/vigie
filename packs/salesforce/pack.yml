@@ -5,6 +5,10 @@ name:
 description:
   fr: Évolutions de la plateforme Salesforce, IA et agents, et marché de l'écosystème, pour décider où investir son temps de formation et de développement.
   en: Salesforce platform changes, AI and agents, and the ecosystem market, to decide where to invest learning and development time.
+question:
+  fr: Où investir son temps de formation et de développement Salesforce ?
+  en: Where should Salesforce learning and development time go?
+readjusted: 2026-12-15
 terms:
   - Salesforce
   - Agentforce
@@ -207,3 +211,40 @@ tags:
   - earnings
   - acquisition
   - event
+dates:
+  - id: spring-27-sandbox-preview
+    start: 2027-01-08
+    end: 2027-01-09
+    label:
+      fr: "Spring '27 : mise à jour des sandboxes en préversion"
+      en: "Spring '27: preview sandboxes upgraded"
+    link: https://help.salesforce.com/s/articleView?id=000391927&language=en_US&type=1
+    axis: plateforme
+  - id: spring-27-first-production
+    date: 2027-01-15
+    label:
+      fr: "Spring '27 : premières instances de production"
+      en: "Spring '27: first production instances"
+    link: https://admin.salesforce.com/blog/2026/admin-release-countdown-get-ready-for-spring-27
+    axis: plateforme
+  - id: spring-27-all-instances
+    date: 2027-02-20
+    label:
+      fr: "Spring '27 sur toutes les instances"
+      en: "Spring '27 on every instance"
+    link: https://admin.salesforce.com/blog/2026/admin-release-countdown-get-ready-for-spring-27
+    axis: plateforme
+  - id: tdx-2027
+    start: 2027-03-10
+    end: 2027-03-11
+    label:
+      fr: TDX 2027, San Francisco
+      en: TDX 2027, San Francisco
+    link: https://www.salesforce.com/trailblazerdx/faq/
+  - id: dreamforce-2027
+    start: 2027-09-21
+    end: 2027-09-23
+    label:
+      fr: Dreamforce 2027, San Francisco
+      en: Dreamforce 2027, San Francisco
+    link: https://www.salesforce.com/dreamforce/faq/
