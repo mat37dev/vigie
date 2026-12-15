@@ -3,6 +3,7 @@ import { formatDate, localized } from "@/inbox/format";
 import type { PackConfig } from "@/packs/schema";
 import { shortDay } from "@/public/chart-labels";
 import { MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
+import { RISING_MIN_DAYS } from "@/stats/rising";
 import { BarChart } from "./charts/bar-chart";
 import { FunnelChart } from "./charts/funnel-chart";
 import { LangSplit } from "./charts/lang-split";
@@ -31,11 +32,15 @@ export async function RisingBlock({ locale, stats, heading }: Omit<ChartProps, "
     <section data-chart="rising">
       <Heading level={heading}>{t("risingTitle")}</Heading>
       <p className="mt-0 mb-2 text-sm text-muted">{t("risingIntro")}</p>
-      <RisingList
-        terms={stats.rising}
-        countLabel={(term) => t("risingCount", { current: term.current, previous: term.previous })}
-        emptyText={t("risingEmpty")}
-      />
+      {stats.risingReady ? (
+        <RisingList
+          terms={stats.rising}
+          countLabel={(term) => t("risingCount", { current: term.current, previous: term.previous })}
+          emptyText={t("risingEmpty")}
+        />
+      ) : (
+        <NotEnoughData text={t("notEnough", { days: RISING_MIN_DAYS })} />
+      )}
     </section>
   );
 }

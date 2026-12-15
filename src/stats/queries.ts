@@ -7,7 +7,7 @@ import type { PackConfig } from "@/packs/schema";
 import { todayIn } from "@/public/calendar";
 import { sourceLang } from "@/retained/queries";
 import { getLastCollectionAt } from "@/sources/last-collection";
-import { packVocabulary, type RisingTerm, risingTerms } from "./rising";
+import { packVocabulary, RISING_MIN_DAYS, type RisingTerm, risingTerms } from "./rising";
 
 /*
  * The figures behind the charts of the public pages, computed from the items at each request. A window of `days`
@@ -36,6 +36,11 @@ export type PackStats = {
   /** Days from the first item of the pack to today, both included, at most the window; 0 without items. */
   daysOfData: number;
   rising: RisingTerm[];
+  /**
+   * Whether the pack has `RISING_MIN_DAYS` days of items. Before that the week before is empty or partial, every
+   * word would "rise", so `rising` stays empty and the charts say there is not enough data yet.
+   */
+  risingReady: boolean;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -92,12 +97,13 @@ export async function getPackStats(db: Db, packId: string, now: Date, days: Stat
   const axisRows = await countAxes(db, packId, since);
   const byAxis = (config?.axes ?? []).map((axis) => ({ axis: axis.id, count: axisRows.get(axis.id) ?? 0 }));
 
-  let daysOfData = 0;
+  let span = 0;
   if (first?.at) {
     const firstSeen = todayIn(first.at);
-    const span = Math.round((Date.parse(today) - Date.parse(firstSeen)) / DAY_MS) + 1;
-    daysOfData = Math.min(Math.max(span, 0), days);
+    span = Math.max(Math.round((Date.parse(today) - Date.parse(firstSeen)) / DAY_MS) + 1, 0);
   }
+  const daysOfData = Math.min(span, days);
+  const risingReady = span >= RISING_MIN_DAYS;
 
   return {
     daily,
@@ -113,7 +119,8 @@ export async function getPackStats(db: Db, packId: string, now: Date, days: Stat
       kept: { fr: totals?.keptFr ?? 0, en: totals?.keptEn ?? 0 },
     },
     daysOfData,
-    rising: config ? risingTerms(recent, packVocabulary(config), now) : [],
+    rising: config && risingReady ? risingTerms(recent, packVocabulary(config), now) : [],
+    risingReady,
   };
 }
 
