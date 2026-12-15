@@ -149,7 +149,7 @@ const NEW_PASSWORD = "smoke-test-new-password";
 
 test("a member changes their password from the account page", async () => {
   await fillLogin(USER_PASSWORD);
-  await expect(page).toHaveURL(/\/fr\/app\/inbox$/);
+  await expect(page).toHaveURL(/\/fr\/app\/today$/);
   await page.getByRole("link", { name: fr.App.account }).click();
   await expect(page.getByRole("heading", { name: fr.Account.title, level: 1 })).toBeVisible();
 
