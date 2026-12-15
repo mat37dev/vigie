@@ -15,7 +15,8 @@ export function contentSecurityPolicy(options: { development: boolean }): string
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${options.development ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    // The thumbnails of the YouTube videos in the official feed (src/public/youtube.ts).
+    "img-src 'self' data: blob: https://i.ytimg.com",
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",

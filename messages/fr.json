@@ -851,5 +851,13 @@
     "release": "Mises à jour",
     "filing": "Documents officiels",
     "market": "Bourse"
+  },
+  "Showcase": {
+    "title": "Fil officiel",
+    "unsorted": "Non trié",
+    "intro": "Ce que publient les sources officielles, à chaque collecte, avant que l'équipe le lise. La sélection, elle, est lue et notée par l'équipe.",
+    "empty": "Rien pour l'instant dans le fil officiel.",
+    "kept": "Sélection",
+    "newTab": "(s'ouvre dans un nouvel onglet)"
   }
 }

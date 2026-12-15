@@ -851,5 +851,13 @@
     "release": "Releases",
     "filing": "Filings",
     "market": "Market moves"
+  },
+  "Showcase": {
+    "title": "Official feed",
+    "unsorted": "Unsorted",
+    "intro": "What the official sources publish, at each collection, before the team reads it. The selection is read and rated by the team.",
+    "empty": "Nothing in the official feed yet.",
+    "kept": "Selection",
+    "newTab": "(opens in a new tab)"
   }
 }

@@ -29,6 +29,8 @@ describe("security headers", () => {
     expect(policy.get("default-src")).toBe("'self'");
     expect(policy.get("script-src")).toBe("'self' 'unsafe-inline'");
     expect(policy.get("connect-src")).toBe("'self'");
+    // The thumbnails of the YouTube videos of the official feed, and nothing else from outside.
+    expect(policy.get("img-src")).toBe("'self' data: blob: https://i.ytimg.com");
     expect(policy.get("form-action")).toBe("'self'");
     expect(policy.get("object-src")).toBe("'none'");
     expect(policy.get("frame-ancestors")).toBe("'none'");
