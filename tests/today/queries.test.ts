@@ -1,0 +1,232 @@
+import { eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Db } from "@/db/client";
+import { collectRuns, digests, itemSheets, type NewItemSheet, packs, sheetReviews, sources } from "@/db/schema";
+import { getToday, memberPackIds } from "@/today/queries";
+import type { TodayTask } from "@/today/tasks";
+import { closeTestDb, createTestDb } from "../helpers/db";
+import { addItem as addAnyItem, addPack, addUser } from "../helpers/inbox";
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+// Tuesday 15 December 2026 and Thursday 17 December 2026, at noon in Paris.
+const TUESDAY = new Date(Date.UTC(2026, 11, 15, 11, 0, 0));
+const THURSDAY = new Date(Date.UTC(2026, 11, 17, 11, 0, 0));
+const ALICE = { id: "alice", handle: "alice" };
+
+let db: Db;
+
+/** Every pack of this file has a `blog` source. */
+const addItem = (database: Db, pack: string, overrides: Parameters<typeof addAnyItem>[2] = {}) =>
+  addAnyItem(database, pack, { sourceKey: "blog", ...overrides });
+
+beforeEach(async () => {
+  db = await createTestDb();
+  await addPack(db, "salesforce", [
+    { key: "blog", owner: "Alice" },
+    { key: "news", owner: "bruno" },
+  ]);
+  await addPack(db, "design-web", [{ key: "blog", owner: "bruno" }]);
+  await addUser(db, "alice");
+  await addUser(db, "bruno");
+});
+
+afterEach(async () => {
+  await closeTestDb(db);
+});
+
+const SHEET: Omit<NewItemSheet, "itemId"> = {
+  summary: "What changed.",
+  summaryLang: "en",
+  authorIdentity: true,
+  intention: true,
+  freshness: true,
+  evidence: true,
+  crossChecked: true,
+  relevance: true,
+  impact: "medium",
+  impactNote: "It matters.",
+  axis: "components",
+  tags: [],
+  links: [],
+  authorId: "alice",
+};
+
+async function addKept(pack: string, crossChecked: boolean): Promise<number> {
+  const id = await addItem(db, pack, { state: "retained", decidedBy: "alice", decidedAt: new Date(TUESDAY.getTime() - DAY) });
+  await db.insert(itemSheets).values({ itemId: id, ...SHEET, crossChecked });
+  return id;
+}
+
+async function setReadjusted(pack: string, readjusted: string): Promise<void> {
+  const [row] = await db.select({ config: packs.config }).from(packs).where(eq(packs.id, pack));
+  await db.update(packs).set({ config: { ...row.config, readjusted } }).where(eq(packs.id, pack));
+}
+
+const task = (tasks: TodayTask[], kind: TodayTask["kind"], packId?: string) =>
+  tasks.find((entry) => entry.kind === kind && entry.packId === packId);
+
+describe("memberPackIds", () => {
+  it("gives the packs where the member owns a source, ignoring case", async () => {
+    expect(await memberPackIds(db, "alice")).toEqual(["salesforce"]);
+    expect(await memberPackIds(db, "Bruno")).toEqual(["design-web", "salesforce"]);
+  });
+
+  it("gives every pack still followed to a member who owns no source", async () => {
+    await db.update(packs).set({ archivedAt: TUESDAY }).where(eq(packs.id, "design-web"));
+
+    expect(await memberPackIds(db, "carla")).toEqual(["salesforce"]);
+  });
+
+  it("leaves out archived packs and removed sources", async () => {
+    await db.update(sources).set({ removedAt: TUESDAY }).where(eq(sources.id, "salesforce/blog"));
+
+    expect(await memberPackIds(db, "alice")).toEqual(["design-web", "salesforce"]);
+  });
+});
+
+describe("getToday", () => {
+  it("counts the new items of the member's packs, and those waiting for more than four days", async () => {
+    await addItem(db, "salesforce", { collectedAt: new Date(TUESDAY.getTime() - HOUR) });
+    await addItem(db, "salesforce", { collectedAt: new Date(TUESDAY.getTime() - 5 * DAY) });
+    await addItem(db, "salesforce", { state: "filtered" });
+    await addItem(db, "design-web", {});
+
+    const today = await getToday(db, ALICE, TUESDAY);
+
+    expect(today.packIds).toEqual(["salesforce"]);
+    expect(task(today.tasks, "sort", "salesforce")).toMatchObject({ count: 2, late: 1, when: "today", done: false });
+    expect(task(today.tasks, "sort", "design-web")).toBeUndefined();
+  });
+
+  it("marks sorting done when nothing is new", async () => {
+    const today = await getToday(db, ALICE, TUESDAY);
+
+    expect(task(today.tasks, "sort", "salesforce")).toMatchObject({ count: 0, done: true });
+  });
+
+  it("counts the kept items whose sheet is not cross-checked", async () => {
+    await addKept("salesforce", false);
+    await addKept("salesforce", true);
+    await addKept("design-web", false);
+
+    const today = await getToday(db, ALICE, TUESDAY);
+
+    expect(task(today.tasks, "crossCheck", "salesforce")).toMatchObject({ count: 1, done: false });
+  });
+
+  it("gives one review task, with the requests others made", async () => {
+    const id = await addKept("salesforce", true);
+    await db.insert(sheetReviews).values({ itemId: id, requestedBy: "bruno" });
+
+    const today = await getToday(db, ALICE, TUESDAY);
+
+    expect(today.tasks.filter((entry) => entry.kind === "review")).toEqual([
+      expect.objectContaining({ kind: "review", count: 1, done: false }),
+    ]);
+  });
+
+  it("asks for the digest this week, and today from Thursday, until one is published", async () => {
+    expect(task((await getToday(db, ALICE, TUESDAY)).tasks, "digest", "salesforce")).toMatchObject({
+      when: "week",
+      done: false,
+    });
+    expect(task((await getToday(db, ALICE, THURSDAY)).tasks, "digest", "salesforce")).toMatchObject({
+      when: "today",
+      done: false,
+    });
+
+    await db.insert(digests).values({ packId: "salesforce", week: "2026-12-14", title: "Week", lang: "fr", state: "draft" });
+    expect(task((await getToday(db, ALICE, THURSDAY)).tasks, "digest", "salesforce")?.done).toBe(false);
+
+    await db
+      .update(digests)
+      .set({ state: "published", publishedAt: TUESDAY })
+      .where(eq(digests.packId, "salesforce"));
+    expect(task((await getToday(db, ALICE, THURSDAY)).tasks, "digest", "salesforce")?.done).toBe(true);
+  });
+
+  it("does not count a digest of last week", async () => {
+    await db.insert(digests).values({
+      packId: "salesforce",
+      week: "2026-12-07",
+      title: "Week",
+      lang: "en",
+      state: "published",
+      publishedAt: TUESDAY,
+    });
+
+    expect(task((await getToday(db, ALICE, THURSDAY)).tasks, "digest", "salesforce")?.done).toBe(false);
+  });
+
+  it("shows the readjustment later while it is less than a month old, and today once it is due", async () => {
+    expect(task((await getToday(db, ALICE, TUESDAY)).tasks, "readjust", "salesforce")).toBeUndefined();
+
+    await setReadjusted("salesforce", "2026-12-01");
+    expect(task((await getToday(db, ALICE, TUESDAY)).tasks, "readjust", "salesforce")).toMatchObject({
+      when: "later",
+      done: true,
+    });
+
+    await setReadjusted("salesforce", "2026-11-15");
+    expect(task((await getToday(db, ALICE, TUESDAY)).tasks, "readjust", "salesforce")).toMatchObject({
+      when: "today",
+      done: false,
+    });
+  });
+
+  it("counts the member's sorting per day of the current week, in Paris time", async () => {
+    // Sunday 23:30 UTC is already Monday in Paris.
+    await addItem(db, "salesforce", { state: "discarded", decidedBy: "alice", decidedAt: new Date(Date.UTC(2026, 11, 13, 23, 30)) });
+    await addItem(db, "salesforce", { state: "discarded", decidedBy: "alice", decidedAt: new Date(Date.UTC(2026, 11, 15, 9, 0)) });
+    await addItem(db, "salesforce", { state: "discarded", decidedBy: "alice", decidedAt: new Date(Date.UTC(2026, 11, 15, 10, 0)) });
+    // Someone else's, and last week's.
+    await addItem(db, "salesforce", { state: "discarded", decidedBy: "bruno", decidedAt: TUESDAY });
+    await addItem(db, "salesforce", { state: "discarded", decidedBy: "alice", decidedAt: new Date(Date.UTC(2026, 11, 13, 12, 0)) });
+
+    const { rhythm } = await getToday(db, ALICE, TUESDAY);
+
+    expect(rhythm).toEqual([
+      { day: "2026-12-14", count: 1 },
+      { day: "2026-12-15", count: 2 },
+      { day: "2026-12-16", count: 0 },
+      { day: "2026-12-17", count: 0 },
+      { day: "2026-12-18", count: 0 },
+      { day: "2026-12-19", count: 0 },
+      { day: "2026-12-20", count: 0 },
+    ]);
+  });
+
+  it("reports the health of the watch: the last collection, failing sources, kept items and published digests", async () => {
+    await db.insert(collectRuns).values({ startedAt: new Date(TUESDAY.getTime() - 30 * HOUR), finishedAt: new Date(TUESDAY.getTime() - 30 * HOUR) });
+    await db.update(sources).set({ lastStatus: "error" }).where(eq(sources.id, "salesforce/news"));
+    await db.update(sources).set({ lastStatus: "error" }).where(eq(sources.id, "design-web/blog"));
+    await addKept("salesforce", true);
+    await db.insert(digests).values({ packId: "salesforce", week: "2026-12-07", title: "W", lang: "en", state: "published", publishedAt: TUESDAY });
+
+    let today = await getToday(db, ALICE, TUESDAY);
+    expect(today.health).toEqual({
+      lastCollectionAt: new Date(TUESDAY.getTime() - 30 * HOUR),
+      late: true,
+      failingSources: 1,
+      kept: 1,
+      publishedDigests: 1,
+    });
+
+    await db.insert(collectRuns).values({ startedAt: new Date(TUESDAY.getTime() - HOUR), finishedAt: new Date(TUESDAY.getTime() - HOUR) });
+    today = await getToday(db, ALICE, TUESDAY);
+    expect(today.health.late).toBe(false);
+  });
+
+  it("covers every pack for a member who owns no source", async () => {
+    await addUser(db, "carla");
+
+    const today = await getToday(db, { id: "carla", handle: "carla" }, TUESDAY);
+
+    expect(today.packIds).toEqual(["design-web", "salesforce"]);
+    expect(today.tasks.filter((entry) => entry.kind === "sort").map((entry) => entry.packId)).toEqual([
+      "design-web",
+      "salesforce",
+    ]);
+  });
+});
