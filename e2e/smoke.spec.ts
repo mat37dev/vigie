@@ -194,3 +194,18 @@ test("an old pack address with selection filters goes to the selection tab", asy
   await page.goto("/fr/packs/smoke?tag=x");
   await expect(page).toHaveURL(/\/fr\/packs\/smoke\/selection\?tag=x$/);
 });
+
+test("the home page shows the card of each pack with its official feed", async () => {
+  await page.goto("/fr");
+  const card = page.locator('[data-pack="smoke"]');
+  await expect(card.locator("[data-home-feed]").getByText(third)).toBeVisible();
+  await expect(page.locator("[data-site-totals]")).toBeVisible();
+});
+
+test("the method link of the header leads to the six steps of the watch cycle", async () => {
+  await page.goto("/fr");
+  await page.getByRole("navigation", { name: fr.Public.navigation }).getByRole("link", { name: fr.Public.method }).click();
+  await expect(page).toHaveURL(/\/fr\/method$/);
+  await expect(page.getByRole("heading", { level: 1, name: fr.Method.title })).toBeVisible();
+  await expect(page.locator("[data-cycle] ol > li")).toHaveCount(6);
+});

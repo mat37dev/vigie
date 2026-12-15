@@ -2,48 +2,29 @@
   "Home": {
     "title": "Vigie",
     "description": "An open-source tech watch engine: it collects, qualifies, publishes and readjusts a watch.",
-    "repository": "Source code on GitHub",
-    "signIn": "Sign in",
-    "cycleTitle": "The watch cycle",
-    "cycleIntro": "Vigie follows a watch from end to end, from the starting question to the readjustment.",
-    "cycleLoop": "Then the cycle starts again, with a sharper watch.",
-    "steps": {
-      "define": {
-        "name": "Define",
-        "text": "The question the watch answers, its axes and its keywords."
-      },
-      "sources": {
-        "name": "Pick the sources",
-        "text": "The feeds to follow, sorted by category, each with an owner."
-      },
-      "collect": {
-        "name": "Collect",
-        "text": "Three runs a day, with no duplicates and no old posts."
-      },
-      "qualify": {
-        "name": "Qualify",
-        "text": "Each member sorts their inbox: keep, discard, note why it matters."
-      },
-      "publish": {
-        "name": "Publish",
-        "text": "What was kept becomes readable by everyone."
-      },
-      "readjust": {
-        "name": "Readjust",
-        "text": "The noise of each source shows what to remove or add."
-      }
-    },
-    "packsTitle": "Topics",
-    "packsIntro": "Each topic answers a question. Its page lists what the members kept; its method shows the sources it reads.",
-    "noPacks": "No topic has been published yet.",
     "metaTitle": "Vigie · an open-source tech watch",
-    "packCount": "{count, plural, =0 {No item kept yet} one {# item kept} other {# items kept}}",
-    "packItems": "See the items",
-    "packMethod": "Method and sources",
-    "latestTitle": "Latest kept",
-    "latestIntro": "The last items the members kept and qualified, every topic together.",
-    "latestEmpty": "Nothing has been kept yet.",
-    "latestEmptyText": "The members are sorting the first collected items. What they keep, with its summary and its score, will show here and on the page of its topic."
+    "headline": "The {packs} watch, updated every day",
+    "lede": "Sources read in French and in English. Official publications come in on their own; the members sort, summarise and rate what really matters.",
+    "statsLabel": "The watch in figures",
+    "statCollected": "{count, plural, one {item collected} other {items collected}}",
+    "statPassed": "{count, plural, one {kept by the filter} other {kept by the filter}}",
+    "statKept": "{count, plural, one {kept and annotated} other {kept and annotated}}",
+    "statLast": "last collection",
+    "statNever": "no collection yet",
+    "noPacks": "No topic is published yet.",
+    "packsLabel": "The topics",
+    "featured": "Featured, picked by the team",
+    "featuredEmpty": "The team has kept nothing here yet.",
+    "feed": "Official feed",
+    "feedEmpty": "The official feed fills up at the next collection.",
+    "packAll": "The whole {name} watch",
+    "risingTitle": "Rising this week",
+    "risingIntro": "The words and names that come back most in the titles of the last 7 days, compared with the week before. Computed automatically.",
+    "funnelTitle": "From the flow to the selection",
+    "funnelIntro": "What each topic collected over 30 days, what passes the keyword filter, what the members read and what they kept.",
+    "methodLink": "How the watch is made",
+    "openSource": "Vigie, the tool behind this site, is open source: any team can install it for its own watch.",
+    "repository": "The code on GitHub"
   },
   "Header": {
     "home": "Vigie, home page"
@@ -60,8 +41,6 @@
   },
   "Public": {
     "navigation": "Main navigation",
-    "packs": "Topics",
-    "signIn": "Sign in",
     "newTab": "(opens in a new tab)",
     "score": "Score {score} / {total}",
     "impact": "Impact: {impact}",
@@ -69,7 +48,10 @@
     "summaryLang": {
       "fr": "Summary in French",
       "en": "Summary in English"
-    }
+    },
+    "home": "Home",
+    "method": "Method",
+    "memberArea": "Members' area"
   },
   "PublicPack": {
     "metaTitle": "{name} · Vigie",
@@ -914,5 +896,46 @@
     "metaDescription": "What the {name} watch collects, sorts and keeps, as charts computed at each visit.",
     "title": "Trends",
     "intro": "Charts computed from the collected items: what is rising, the volume per day, the axes, and what the team keeps. French and English, and the funnel, cover the last 90 days, how long the set-aside items are kept."
+  },
+  "Method": {
+    "metaTitle": "Method · Vigie",
+    "title": "Method",
+    "intro": "How the watch is made, from the starting question to the readjustment, and how to read what the site publishes.",
+    "cycleTitle": "The watch cycle",
+    "cycleIntro": "Vigie follows a watch from end to end, from the starting question to the readjustment.",
+    "cycleLoop": "Then the cycle starts again, with a sharper watch.",
+    "steps": {
+      "define": {
+        "name": "Define",
+        "text": "The question the watch answers, its axes and its keywords."
+      },
+      "sources": {
+        "name": "Pick the sources",
+        "text": "The feeds to follow, sorted by category, each with an owner."
+      },
+      "collect": {
+        "name": "Collect",
+        "text": "Several runs a day, with no duplicates and no old posts."
+      },
+      "qualify": {
+        "name": "Qualify",
+        "text": "Each member sorts their inbox: keep, discard, note why it matters."
+      },
+      "publish": {
+        "name": "Publish",
+        "text": "What was kept becomes readable by everyone."
+      },
+      "readjust": {
+        "name": "Readjust",
+        "text": "The noise of each source shows what to remove or add."
+      }
+    },
+    "feedTitle": "Official feed and selection",
+    "feedText": "The official feed shows what the vendors' sources publish, at each collection, before the team reads it: it is marked \"unsorted\". The selection holds only the items a member read, rated on the reliability grid and kept, with a summary and the expected impact.",
+    "gridTitle": "The reliability grid",
+    "gridIntro": "Each kept item is rated on six criteria; its score is the number of criteria met.",
+    "packsTitle": "The sources of each topic",
+    "packsIntro": "The \"method and sources\" page of a topic gives its question, its axes and each source with what it brings.",
+    "packLink": "{name}: method and sources"
   }
 }

@@ -1,23 +1,26 @@
 import type { Metadata } from "next";
-import { useLocale, useTranslations } from "next-intl";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { LatestItemRow } from "@/components/latest-item-row";
-import { button, buttonPrimary, pageFrame } from "@/components/ui";
+import { FunnelChart } from "@/components/charts/funnel-chart";
+import { NotEnoughData } from "@/components/charts/not-enough-data";
+import { RisingList } from "@/components/charts/rising-list";
+import { FormatBadge } from "@/components/format-badge";
+import { PublicHeader } from "@/components/public-header";
+import { button, pageFrame } from "@/components/ui";
 import { getDb } from "@/db/client";
-import { formatDate, localized } from "@/inbox/format";
+import { formatDate, formatDateTime, localized } from "@/inbox/format";
 import { CRITERIA } from "@/sheets/fields";
+import { getHomeCards, type HomeCard } from "@/public/home";
 import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
-import { publicHomePath, publicItemPath, publicMethodPath, publicPackPath } from "@/public/params";
-import { listLatestPublicItems, listPublicPacks } from "@/public/queries";
-
-// The six steps of the watch cycle, in order. The last one leads back to the first.
-const STEPS = ["define", "sources", "collect", "qualify", "publish", "readjust"] as const;
+import { packQuestion, publicHomePath, publicItemPath, publicPackPath, publicSiteMethodPath } from "@/public/params";
+import { getPackStats, getSiteTotals, MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
 
 type Props = { params: Promise<{ locale: string }> };
+
+const REPOSITORY = "https://github.com/mat37dev/vigie";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
@@ -31,167 +34,247 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default function HomePage() {
-  const t = useTranslations("Home");
-  const locale = useLocale();
-
-  return (
-    <main className={`${pageFrame} flex-1 pb-16`}>
-      <section className="pt-[clamp(3rem,9vw,6rem)] pb-12">
-        {/* The wordmark set large, standing on a horizon line with the signal yellow at its start. */}
-        <div className="relative pb-7">
-          <h1 className="relative z-10 m-0 font-mark text-[clamp(6rem,24vw,13rem)] leading-[0.82] font-extrabold tracking-[0.01em]">
-            {t("title")}
-          </h1>
-          <span aria-hidden="true" className="absolute inset-x-0 bottom-[3px] h-0.5 bg-ink" />
-          <span aria-hidden="true" className="absolute bottom-0 left-0 h-2 w-28 bg-signal" />
-        </div>
-        <p className="mt-7 mb-0 max-w-lede text-[clamp(1.1875rem,2.4vw,1.375rem)] leading-[1.45]">
-          {t("description")}
-        </p>
-        <p className="mt-8 mb-0 flex flex-wrap gap-3">
-          <Link href={`/${locale}/login`} className={buttonPrimary}>
-            {t("signIn")}
-          </Link>
-          <a href="https://github.com/mat37dev/vigie" className={button}>
-            {t("repository")}
-          </a>
-        </p>
-      </section>
-
-      <section id="packs" aria-labelledby="packs-title" className="mb-14 scroll-mt-4">
-        <h2 id="packs-title" className="m-0 text-[2rem]">
-          {t("packsTitle")}
-        </h2>
-        <p className="mt-2 mb-5 max-w-lede text-muted">{t("packsIntro")}</p>
-        <Suspense fallback={null}>
-          <PackList locale={locale} />
-        </Suspense>
-      </section>
-
-      <section aria-labelledby="latest-title" className="mb-16">
-        <h2 id="latest-title" className="m-0 text-[2rem]">
-          {t("latestTitle")}
-        </h2>
-        <p className="mt-2 mb-3 max-w-lede text-muted">{t("latestIntro")}</p>
-        <Suspense fallback={null}>
-          <LatestItems locale={locale} />
-        </Suspense>
-      </section>
-
-      <section aria-labelledby="cycle-title">
-        <h2 id="cycle-title" className="m-0 text-[2rem]">
-          {t("cycleTitle")}
-        </h2>
-        <p className="mt-2 mb-8 max-w-lede text-muted">{t("cycleIntro")}</p>
-
-        {/* The cycle drawn as a route: a line through six stops, across on wide screens and down on phones. */}
-        <ol className="m-0 grid list-none grid-cols-6 gap-5 p-0 max-[52rem]:grid-cols-1 max-[52rem]:gap-6 max-[52rem]:pl-8">
-          {STEPS.map((step, index) => (
-            <li key={step} className="relative pt-[1.875rem] max-[52rem]:pt-0">
-              <span
-                aria-hidden="true"
-                className="absolute top-0 left-0 z-10 size-3.5 rounded-full border-2 border-ink bg-signal max-[52rem]:top-[0.3rem] max-[52rem]:-left-8"
-              />
-              {index < STEPS.length - 1 ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-[6px] left-0 h-0.5 w-[calc(100%+1.25rem)] bg-ink max-[52rem]:top-[0.3rem] max-[52rem]:left-[calc(-2rem+6px)] max-[52rem]:h-[calc(100%+1.5rem)] max-[52rem]:w-0.5"
-                />
-              ) : null}
-              <h3 className="mt-0 mb-1.5 text-[1.375rem]">{t(`steps.${step}.name`)}</h3>
-              <p className="m-0 text-[0.9375rem] leading-[1.45] text-muted">{t(`steps.${step}.text`)}</p>
-            </li>
-          ))}
-        </ol>
-
-        <p className="relative mt-6 mb-0 pt-8 text-[0.9375rem] text-muted max-[52rem]:pt-0 max-[52rem]:pl-8">
-          {/* The dashed way back, from the last stop to the first. */}
-          <span
-            aria-hidden="true"
-            className="absolute top-0 right-[calc((100%-6.25rem)/6-7px)] left-[7px] h-5 rounded-b-xl border-2 border-t-0 border-dashed border-line-strong max-[52rem]:hidden"
-          />
-          {t("cycleLoop")}
-        </p>
-      </section>
-    </main>
-  );
-}
-
 /**
- * Each pack with its question, how many of its items were kept, and the ways into it. The packs live in the
- * database, which is read at request time: the rest of the home page stays static.
+ * The front page of the watch: the figures of the site, a card per pack with what the team featured and the
+ * latest of its official feed, what is rising and the sorting funnel of each pack, then the open source notice.
+ * The packs and their figures are read at request time, inside a Suspense boundary: the frame stays static.
  */
-async function PackList({ locale }: { locale: string }) {
-  await connection();
-  const packs = await listPublicPacks(getDb());
+export default async function HomePage() {
+  const locale = await getLocale();
   const t = await getTranslations({ locale, namespace: "Home" });
-  if (packs.length === 0) {
-    return <p className="m-0">{t("noPacks")}</p>;
-  }
 
   return (
-    <ul className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-8 p-0 max-[52rem]:grid-cols-1">
-      {packs.map((pack) => (
-        <li key={pack.id} data-pack={pack.id} className="flex flex-col border-t-2 border-ink pt-3">
-          <h3 className="mt-0 mb-1 text-[1.75rem]">
-            <Link href={publicPackPath(locale, pack.id)}>{localized(pack.config.name, locale)}</Link>
-          </h3>
-          <p className="mt-0 mb-3 max-w-measure text-[0.9375rem] leading-[1.45] text-muted">
-            {localized(pack.config.description, locale)}
+    <>
+      <PublicHeader locale={locale} current="home" />
+      <main className={`${pageFrame} flex-1 pb-16`}>
+        <Suspense fallback={<div className="min-h-[60vh]" />}>
+          <Front locale={locale} />
+        </Suspense>
+        <aside
+          data-open-source
+          className="mt-14 max-w-lede rounded-lg border-[1.5px] border-dashed border-line-strong px-5 py-4 text-[0.9375rem]"
+        >
+          <p className="m-0">{t("openSource")}</p>
+          <p className="mt-3 mb-0">
+            <a href={REPOSITORY} className={button}>
+              {t("repository")}
+            </a>
           </p>
-          <p data-count className="mt-auto mb-1 text-[0.9375rem] font-bold tabular-nums">
-            {t("packCount", { count: pack.retained })}
-          </p>
-          <p className="m-0 flex flex-wrap gap-x-5 gap-y-1 text-[0.9375rem]">
-            <Link href={publicPackPath(locale, pack.id)} className="inline-flex min-h-8 items-center">
-              {t("packItems")}
-            </Link>
-            <Link href={publicMethodPath(locale, pack.id)} className="inline-flex min-h-8 items-center">
-              {t("packMethod")}
-            </Link>
-          </p>
-        </li>
-      ))}
-    </ul>
+        </aside>
+      </main>
+    </>
   );
 }
 
-/** The latest items kept in every pack, or what will come there while nothing is kept yet. */
-async function LatestItems({ locale }: { locale: string }) {
+async function Front({ locale }: { locale: string }) {
   await connection();
-  const items = await listLatestPublicItems(getDb());
   const t = await getTranslations({ locale, namespace: "Home" });
+  const db = getDb();
+  const now = new Date();
+  const [cards, totals] = await Promise.all([getHomeCards(db), getSiteTotals(db)]);
+  const stats = await Promise.all(
+    cards.map(async (card) => ({
+      card,
+      week: await getPackStats(db, card.pack.id, now, 7),
+      month: await getPackStats(db, card.pack.id, now, 30),
+    })),
+  );
+  const names = cards.map((card) => localized(card.pack.config.name, locale));
+  const packs = new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
+
+  return (
+    <>
+      <section className="pt-[clamp(2.5rem,7vw,4.5rem)] pb-10">
+        <h1 className="m-0 max-w-[22ch] text-[clamp(2.25rem,5.5vw,3.5rem)] leading-[1.08]">
+          {t("headline", { packs })}
+        </h1>
+        <p className="mt-5 mb-0 max-w-lede text-[clamp(1.125rem,2.2vw,1.3125rem)] leading-[1.45]">{t("lede")}</p>
+        <dl
+          data-site-totals
+          aria-label={t("statsLabel")}
+          className="mt-8 mb-0 grid max-w-[48rem] grid-cols-4 gap-6 max-sm:grid-cols-2"
+        >
+          <Figure value={totals.collected.toLocaleString(locale)} label={t("statCollected", { count: totals.collected })} />
+          <Figure value={totals.passed.toLocaleString(locale)} label={t("statPassed", { count: totals.passed })} />
+          <Figure value={totals.kept.toLocaleString(locale)} label={t("statKept", { count: totals.kept })} />
+          <Figure
+            value={totals.lastCollectionAt ? formatDateTime(totals.lastCollectionAt, locale) : "–"}
+            label={totals.lastCollectionAt ? t("statLast") : t("statNever")}
+            small
+          />
+        </dl>
+      </section>
+
+      {cards.length === 0 ? (
+        <p className="m-0">{t("noPacks")}</p>
+      ) : (
+        <>
+          <section aria-label={t("packsLabel")}>
+            <ul className="m-0 grid list-none grid-cols-2 gap-x-8 gap-y-10 p-0 max-[52rem]:grid-cols-1">
+              {cards.map((card) => (
+                <PackCard key={card.pack.id} locale={locale} card={card} />
+              ))}
+            </ul>
+          </section>
+
+          <section data-home-rising aria-labelledby="rising-title" className="mt-14">
+            <h2 id="rising-title" className="m-0 text-[2rem]">
+              {t("risingTitle")}
+            </h2>
+            <p className="mt-2 mb-5 max-w-lede text-muted">{t("risingIntro")}</p>
+            <div className="grid grid-cols-2 gap-8 max-[52rem]:grid-cols-1">
+              {stats.map(({ card, week }) => (
+                <PackRising key={card.pack.id} locale={locale} card={card} stats={week} />
+              ))}
+            </div>
+          </section>
+
+          <section data-home-funnel aria-labelledby="funnel-title" className="mt-14">
+            <h2 id="funnel-title" className="m-0 text-[2rem]">
+              {t("funnelTitle")}
+            </h2>
+            <p className="mt-2 mb-5 max-w-lede text-muted">{t("funnelIntro")}</p>
+            <div className="grid grid-cols-2 gap-8 max-[52rem]:grid-cols-1">
+              {stats.map(({ card, month }) => (
+                <PackFunnel key={card.pack.id} locale={locale} card={card} stats={month} />
+              ))}
+            </div>
+            <p className="mt-5 mb-0">
+              <Link href={publicSiteMethodPath(locale)}>{t("methodLink")}</Link>
+            </p>
+          </section>
+        </>
+      )}
+    </>
+  );
+}
+
+function Figure({ value, label, small }: { value: string; label: string; small?: boolean }) {
+  return (
+    // The term comes first for screen readers; the figure is drawn above it.
+    <div className="flex flex-col-reverse border-t-2 border-ink pt-2">
+      <dt className="mt-1 text-sm text-muted">{label}</dt>
+      <dd className={`m-0 font-bold tabular-nums ${small ? "text-[1.25rem] leading-[1.6]" : "text-[2rem] leading-none"}`}>
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+const cardLabel = "mt-5 mb-2 flex items-center gap-2 text-sm font-bold tracking-[0.04em] text-muted uppercase";
+
+async function PackCard({ locale, card }: { locale: string; card: HomeCard }) {
+  const t = await getTranslations({ locale, namespace: "Home" });
+  const showcase = await getTranslations({ locale, namespace: "Showcase" });
+  const formats = await getTranslations({ locale, namespace: "Formats" });
   const pub = await getTranslations({ locale, namespace: "Public" });
   const item = await getTranslations({ locale, namespace: "PublicItem" });
-  if (items.length === 0) {
-    return (
-      <div data-latest-empty className="max-w-measure rounded-lg border-[1.5px] border-dashed border-line-strong px-5 py-4">
-        <p className="m-0 font-bold">{t("latestEmpty")}</p>
-        <p className="mt-1 mb-0 text-[0.9375rem] text-muted">{t("latestEmptyText")}</p>
-      </div>
-    );
-  }
+  const { pack, featured, feed } = card;
+  const name = localized(pack.config.name, locale);
+  const href = publicPackPath(locale, pack.id);
 
   return (
-    <ul className="m-0 list-none p-0">
-      {items.map((latest) => (
-        <LatestItemRow
-          key={latest.id}
-          title={latest.title}
-          href={publicItemPath(locale, latest.id)}
-          pack={{ name: localized(latest.pack.config.name, locale), href: publicPackPath(locale, latest.pack.id) }}
-          keptLabel={keptLabel(item, latest, (date) => formatDate(date, locale))}
-          scoreLabel={pub("score", { score: latest.score, total: CRITERIA.length })}
-          summary={latest.summary}
-          summaryLang={latest.summaryLang}
-          langBadge={
-            latest.summaryLang === locale
-              ? undefined
-              : { code: latest.summaryLang.toUpperCase(), label: pub(`summaryLang.${latest.summaryLang}`) }
-          }
+    <li data-pack={pack.id} className="flex flex-col border-t-2 border-ink pt-3">
+      <h2 className="mt-0 mb-1 text-[1.75rem]">
+        <Link href={href} className="text-inherit no-underline hover:underline">
+          {name}
+        </Link>
+      </h2>
+      <p className="m-0 max-w-measure text-[1.0625rem] leading-[1.4]">{packQuestion(pack.config, locale)}</p>
+
+      <h3 className={cardLabel}>
+        <span aria-hidden="true" className="size-2 rounded-full bg-signal" />
+        {t("featured")}
+      </h3>
+      {featured ? (
+        <div data-featured className="rounded-lg border border-line bg-surface px-4 py-3">
+          <p className="m-0 font-bold leading-[1.3] wrap-anywhere">
+            <Link href={publicItemPath(locale, featured.id)}>{featured.title}</Link>
+          </p>
+          <p lang={featured.summaryLang} className="mt-1.5 mb-1.5 line-clamp-3 text-[0.9375rem] leading-[1.45]">
+            {featured.summary}
+          </p>
+          <p className="m-0 text-sm text-muted">
+            {[
+              keptLabel(item, featured, (date) => formatDate(date, locale)),
+              pub("score", { score: featured.score, total: CRITERIA.length }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+      ) : (
+        <p className="m-0 text-[0.9375rem] text-muted">{t("featuredEmpty")}</p>
+      )}
+
+      <h3 className={cardLabel}>
+        {t("feed")}
+        <span className="rounded border border-dashed border-line-strong px-1.5 py-px text-[0.75rem] tracking-normal normal-case">
+          {showcase("unsorted")}
+        </span>
+      </h3>
+      {feed.length === 0 ? (
+        <p className="m-0 text-[0.9375rem] text-muted">{t("feedEmpty")}</p>
+      ) : (
+        <ul data-home-feed className="m-0 list-none p-0">
+          {feed.map((entry) => (
+            <li key={entry.id} className="flex items-baseline gap-2.5 border-b border-line py-2 text-[0.9375rem]">
+              <FormatBadge format={entry.format} label={formats(entry.format)} />
+              <span className="min-w-0 wrap-anywhere">
+                <a href={entry.url} target="_blank" rel="noopener noreferrer" className="text-ink">
+                  {entry.title}
+                  <span className="sr-only"> {showcase("newTab")}</span>
+                </a>
+                <span className="text-sm text-muted">
+                  {" "}
+                  · {entry.sourceName} · {formatDate(entry.publishedAt ?? entry.collectedAt, locale)}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-4 mb-0">
+        <Link href={href} className="font-bold">
+          {t("packAll", { name })} →
+        </Link>
+      </p>
+    </li>
+  );
+}
+
+async function PackRising({ locale, card, stats }: { locale: string; card: HomeCard; stats: PackStats }) {
+  const t = await getTranslations({ locale, namespace: "Charts" });
+  return (
+    <div data-chart="rising">
+      <h3 className="mt-0 mb-2 font-sans text-base font-bold tracking-normal">
+        {localized(card.pack.config.name, locale)}
+      </h3>
+      <RisingList
+        terms={stats.rising}
+        countLabel={(term) => t("risingCount", { current: term.current, previous: term.previous })}
+        emptyText={t("risingEmpty")}
+      />
+    </div>
+  );
+}
+
+async function PackFunnel({ locale, card, stats }: { locale: string; card: HomeCard; stats: PackStats }) {
+  const t = await getTranslations({ locale, namespace: "Charts" });
+  return (
+    <div data-chart="funnel">
+      <h3 className="mt-0 mb-2 font-sans text-base font-bold tracking-normal">
+        {localized(card.pack.config.name, locale)}
+      </h3>
+      {stats.daysOfData >= MIN_DAYS_OF_DATA ? (
+        <FunnelChart
+          funnel={stats.funnel}
+          title={t("funnelChart", { days: 30 })}
+          labels={{ collected: t("funnelCollected"), passed: t("funnelPassed"), sorted: t("funnelSorted"), kept: t("funnelKept") }}
         />
-      ))}
-    </ul>
+      ) : (
+        <NotEnoughData text={t("notEnough", { days: MIN_DAYS_OF_DATA })} />
+      )}
+    </div>
   );
 }
