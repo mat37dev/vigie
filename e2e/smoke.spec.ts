@@ -215,3 +215,23 @@ test("the method link of the header leads to the six steps of the watch cycle", 
   await expect(page.getByRole("heading", { level: 1, name: fr.Method.title })).toBeVisible();
   await expect(page.locator("[data-cycle] ol > li")).toHaveCount(6);
 });
+
+test("the sitemap, the robots rules and the icons are served as files, not sent to a locale", async ({ request, baseURL }) => {
+  const read = async (path: string, type: string) => {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["content-type"], path).toContain(type);
+    return response;
+  };
+
+  const sitemap = await (await read("/sitemap.xml", "application/xml")).text();
+  expect(sitemap).toContain(`<loc>${baseURL}/fr/packs/smoke</loc>`);
+  expect(sitemap).toContain(`<loc>${baseURL}/en/packs/smoke</loc>`);
+  expect(await (await read("/robots.txt", "text/plain")).text()).toContain(`Sitemap: ${baseURL}/sitemap.xml`);
+
+  await page.goto("/fr");
+  const icon = await page.locator('link[rel="icon"]').getAttribute("href");
+  const appleIcon = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
+  await read(String(icon), "image/svg+xml");
+  await read(String(appleIcon), "image/png");
+});

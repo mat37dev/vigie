@@ -181,6 +181,8 @@ Each pack has an RSS 2.0 feed, `/<locale>/packs/<pack>/feed.xml`, linked from th
 
 Each page has a title, a description and Open Graph tags, so a shared link shows a preview. Their absolute addresses use `SITE_URL`, or `BETTER_AUTH_URL` when it is not set.
 
+`/sitemap.xml` lists the public pages in both languages, each with its address in the other one: the home page, the method page, every page of the packs still in the pack files, their kept items, and their published articles and digests. An archived pack is left out with everything it holds, as on the home page. `/robots.txt` points to it and keeps crawlers out of the member area, the sign-in page and the API. Both are written at request time, with the same origin as the shared links.
+
 ## Deploying
 
 The site runs on any host that can run a Next.js application next to a Postgres database. On Vercel:

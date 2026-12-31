@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LOCALES } from "@/i18n/config";
+import { LOCALES, type Locale } from "@/i18n/config";
 import { publicItemPath } from "./params";
 
 const FALLBACK_ORIGIN = "http://localhost:3000";
@@ -31,6 +31,11 @@ export function siteOrigin(env: Record<string, string | undefined> = process.env
 /** Spaces instead of line breaks and runs of spaces, for a description shown on one line. */
 export function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
+}
+
+/** The absolute address of a page in each locale, by its path in a locale: what its `hreflang` links announce. */
+export function localeAddresses(pathFor: (locale: string) => string, origin: string): Record<Locale, string> {
+  return Object.fromEntries(LOCALES.map((locale) => [locale, `${origin}${pathFor(locale)}`])) as Record<Locale, string>;
 }
 
 type PublicMetadataInput = {
@@ -66,7 +71,7 @@ export function publicMetadata({
     description: text,
     alternates: {
       canonical: url(locale),
-      languages: Object.fromEntries(LOCALES.map((candidate) => [candidate, url(candidate)])),
+      languages: localeAddresses(pathFor, origin),
       ...(feed ? { types: { "application/rss+xml": [{ url: `${origin}${feed.path}`, title: feed.title }] } } : {}),
     },
     openGraph: {
