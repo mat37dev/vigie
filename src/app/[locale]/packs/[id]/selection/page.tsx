@@ -19,13 +19,14 @@ import {
 } from "@/components/ui";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
-import { RETAINED_PERIODS, SOURCE_LANGS } from "@/retained/params";
+import { SOURCE_LANGS } from "@/retained/params";
 import { CRITERIA } from "@/sheets/fields";
 import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
 import {
   hasPublicFilters,
   parsePublicFilters,
+  PUBLIC_PERIODS,
   publicFeedPath,
   publicItemPath,
   publicSelectionPath,
@@ -113,7 +114,7 @@ async function PackContent({ params, searchParams }: Props) {
   const axisNames = new Map(axes.map((axis) => [axis.id, axis.name]));
   // A tag typed in the address may be used by no sheet: it is still offered, so the select shows it.
   const tagChoices = filters.tag && !tags.includes(filters.tag) ? [filters.tag, ...tags].sort() : tags;
-  const periodNames = { all: t("periods.all"), "7d": t("periods.7d"), "30d": t("periods.30d") };
+  const periodNames = { all: t("periods.all"), "7d": t("periods.7d"), "30d": t("periods.30d"), "90d": t("periods.90d") };
 
   const active: Array<{ key: keyof PublicFilters; name: string; value: string }> = [];
   if (filters.axis) active.push({ key: "axis", name: t("axis"), value: axisNames.get(filters.axis) ?? filters.axis });
@@ -189,7 +190,7 @@ async function PackContent({ params, searchParams }: Props) {
                   {t("period")}
                 </span>
                 <nav className={toggleGroup} aria-labelledby="filter-period">
-                  {[undefined, ...[...RETAINED_PERIODS].reverse()].map((period, index) => (
+                  {[undefined, ...[...PUBLIC_PERIODS].reverse()].map((period, index) => (
                     <Link
                       key={period ?? "all"}
                       href={pathOf({ ...filters, period })}

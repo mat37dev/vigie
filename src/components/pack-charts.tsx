@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { formatDate, localized } from "@/inbox/format";
 import type { PackConfig } from "@/packs/schema";
-import { shortDay } from "@/public/chart-labels";
+import { hasDayLabel, shortDay } from "@/public/chart-labels";
 import { MIN_DAYS_OF_DATA, type PackStats, type PackStatsPart } from "@/stats/queries";
 import { RISING_MIN_DAYS } from "@/stats/rising";
 import { BarChart } from "./charts/bar-chart";
@@ -30,6 +30,12 @@ function Heading({ level = "h3", children }: { level?: "h2" | "h3"; children: Re
   return <Tag className={headingClass}>{children}</Tag>;
 }
 
+/** What a bar says in its tooltip and to screen readers, such as "Security: 12 items". */
+async function valueTexts(locale: string) {
+  const t = await getTranslations({ locale, namespace: "Charts" });
+  return (label: string, count: number) => t("barValue", { label, count });
+}
+
 const enough = (stats: Pick<PackStats, "daysOfData">) => stats.daysOfData >= MIN_DAYS_OF_DATA;
 
 export async function RisingBlock({ locale, stats, heading }: Omit<ChartProps<"rising">, "days">) {
@@ -53,10 +59,10 @@ export async function RisingBlock({ locale, stats, heading }: Omit<ChartProps<"r
 
 export async function DailyBlock({ locale, stats, days, heading }: ChartProps<"daily">) {
   const t = await getTranslations({ locale, namespace: "Charts" });
-  const first = stats.daily[0]?.day;
-  const last = stats.daily.at(-1)?.day;
-  // Over a month, every bar keeps its value but only one label in five is written.
-  const every = stats.daily.length > 10 ? 5 : 1;
+  // The days before the first item of the pack are left out: nothing was collected then, which is not a count of 0.
+  const daily = stats.daily.slice(-Math.max(stats.daysOfData, 1));
+  const first = daily[0]?.day;
+  const last = daily.at(-1)?.day;
   return (
     <section data-chart="daily">
       <Heading level={heading}>{t("dailyTitle")}</Heading>
@@ -64,8 +70,9 @@ export async function DailyBlock({ locale, stats, days, heading }: ChartProps<"d
         <BarChart
           orientation="vertical"
           title={t("dailyChart", { from: formatDate(new Date(`${first}T12:00:00Z`), locale), to: formatDate(new Date(`${last}T12:00:00Z`), locale) })}
-          bars={stats.daily.map((day, index) => ({
-            label: index % every === 0 || index === stats.daily.length - 1 ? shortDay(day.day, locale) : "",
+          valueText={await valueTexts(locale)}
+          bars={daily.map((day, index) => ({
+            label: hasDayLabel(index, daily.length) ? shortDay(day.day, locale) : "",
             srLabel: shortDay(day.day, locale),
             value: day.count,
           }))}
@@ -78,18 +85,36 @@ export async function DailyBlock({ locale, stats, days, heading }: ChartProps<"d
   );
 }
 
-export async function AxesBlock({ locale, stats, days, config, heading }: ChartProps<"byAxis"> & { config: PackConfig }) {
+/**
+ * With `selectionPath`, each bar leads to the selection of its axis. The bars count the items past the filter and the
+ * selection only has those the team kept, so the links and a note say so.
+ */
+export async function AxesBlock({
+  locale,
+  stats,
+  days,
+  config,
+  heading,
+  selectionPath,
+}: ChartProps<"byAxis"> & { config: PackConfig; selectionPath?: (axis: string) => string }) {
   const t = await getTranslations({ locale, namespace: "Charts" });
   const names = new Map(config.axes.map((axis) => [axis.id, localized(axis.name, locale)]));
   return (
     <section data-chart="axes">
       <Heading level={heading}>{t("axesTitle")}</Heading>
       {enough(stats) ? (
-        <BarChart
-          orientation="horizontal"
-          title={t("axesChart", { days })}
-          bars={stats.byAxis.map((entry) => ({ label: names.get(entry.axis) ?? entry.axis, value: entry.count }))}
-        />
+        <>
+          <BarChart
+            orientation="horizontal"
+            title={t("axesChart", { days })}
+            valueText={await valueTexts(locale)}
+            bars={stats.byAxis.map(({ axis, count }) => {
+              const label = names.get(axis) ?? axis;
+              return { label, value: count, link: selectionPath && { href: selectionPath(axis), label: t("axisLink", { label, count }) } };
+            })}
+          />
+          {selectionPath ? <p className="mt-1 mb-0 text-xs text-muted">{t("axesNote")}</p> : null}
+        </>
       ) : (
         <NotEnoughData text={t("notEnough", { days: MIN_DAYS_OF_DATA })} />
       )}
@@ -106,6 +131,7 @@ export async function FunnelBlock({ locale, stats, days, heading }: ChartProps<"
         <FunnelChart
           funnel={stats.funnel}
           title={t("funnelChart", { days })}
+          valueText={await valueTexts(locale)}
           labels={{ collected: t("funnelCollected"), passed: t("funnelPassed"), sorted: t("funnelSorted"), kept: t("funnelKept") }}
         />
       ) : (
@@ -127,6 +153,7 @@ export async function LangsBlock({ locale, stats, days, heading }: ChartProps<"l
           title={t("langsChart", { days })}
           labels={{ fr: t("langFr"), en: t("langEn"), collected: t("langCollected"), kept: t("langKept") }}
           shareLabel={(lang, percent) => t("share", { lang, percent })}
+          rowText={(label, shares) => t("shareRow", { label, shares })}
         />
       ) : (
         <NotEnoughData text={t("notEnough", { days: MIN_DAYS_OF_DATA })} />

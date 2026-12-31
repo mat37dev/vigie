@@ -4,7 +4,8 @@ import { routing } from "@/i18n/routing";
 import { localized } from "@/inbox/format";
 import { firstValue } from "@/inbox/params";
 import type { PackConfig } from "@/packs/schema";
-import { parseAxis, parseLang, parsePeriod, parseTag, type RetainedFilters } from "@/retained/params";
+import { parseAxis, parseLang, parseTag, RETAINED_PERIODS, type RetainedFilters } from "@/retained/params";
+import type { StatsWindow } from "@/stats/queries";
 
 /** The project's repository, where the packs are changed by pull request. */
 export const REPOSITORY = "https://github.com/mat37dev/vigie";
@@ -14,11 +15,27 @@ export function pullRequestUrl(number: number): string {
   return `${REPOSITORY}/pull/${number}`;
 }
 
+/** The periods of the charts of the trends page, in days. */
+export const TRENDS_WINDOWS = [7, 30, 90] as const satisfies readonly StatsWindow[];
+export const DEFAULT_TRENDS_WINDOW: StatsWindow = 30;
+
+/** The period a trends address asks for; the default one for any other value, so an address cannot make up periods. */
+export function parseTrendsWindow(value: string | string[] | undefined): StatsWindow {
+  return TRENDS_WINDOWS.find((days) => String(days) === firstValue(value)) ?? DEFAULT_TRENDS_WINDOW;
+}
+
+/**
+ * The periods of the selection, on the date an item was kept: those of the Retained page, and 90 days, so that each
+ * period of the charts has its own.
+ */
+export const PUBLIC_PERIODS = [...RETAINED_PERIODS, "90d"] as const satisfies readonly `${StatsWindow}d`[];
+export type PublicPeriod = (typeof PUBLIC_PERIODS)[number];
+
 /**
  * The filters of a public pack page: those of the Retained page that say something about the items. The
  * author and review filters stay private, so a public address never carries them.
  */
-export type PublicFilters = Pick<RetainedFilters, "axis" | "tag" | "lang" | "period">;
+export type PublicFilters = Pick<RetainedFilters, "axis" | "tag" | "lang"> & { period?: PublicPeriod };
 
 export type PublicPackView = PublicFilters & { page?: number };
 
@@ -70,7 +87,7 @@ export function parsePublicFilters(
     axis: parseAxis(firstValue(query.axis), axes),
     tag: parseTag(firstValue(query.tag)),
     lang: parseLang(firstValue(query.lang)),
-    period: parsePeriod(firstValue(query.period)),
+    period: PUBLIC_PERIODS.find((period) => period === firstValue(query.period)),
   };
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined)) as PublicFilters;
 }
@@ -117,9 +134,10 @@ export function publicSelectionPath(locale: string, packId: string, view: Public
   return `/${locale}/packs/${encodeURIComponent(packId)}/selection${query ? `?${query}` : ""}`;
 }
 
-/** Path of the trends page of a pack, for a locale. */
-export function publicTrendsPath(locale: string, packId: string): string {
-  return `/${locale}/packs/${encodeURIComponent(packId)}/trends`;
+/** Path of the trends page of a pack, for a locale and a period of its charts; the default period is not written. */
+export function publicTrendsPath(locale: string, packId: string, view: { window?: StatsWindow } = {}): string {
+  const query = view.window && view.window !== DEFAULT_TRENDS_WINDOW ? `?window=${view.window}` : "";
+  return `/${locale}/packs/${encodeURIComponent(packId)}/trends${query}`;
 }
 
 /** The filters that only the selection has: an old pack address that carries one was a filtered selection. */

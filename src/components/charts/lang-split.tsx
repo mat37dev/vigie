@@ -6,6 +6,8 @@ export type LangSplitProps = {
   labels: { fr: string; en: string; collected: string; kept: string };
   /** Such as "French 25 %", in the page's own way of writing a percentage. */
   shareLabel: (lang: string, percent: number) => string;
+  /** What a bar says in full, in the tooltips and to screen readers: "Collected: French 25 %" by default. */
+  rowText?: (label: string, shares: string) => string;
   title: string;
 };
 
@@ -23,7 +25,7 @@ function percent(part: number, total: number): number {
  * are about as light as each other, so a gap keeps the parts apart for readers who do not tell the hues apart.
  * Without any item, the bar is an empty track in the line colour.
  */
-export function LangSplit({ langs, labels, shareLabel, title }: LangSplitProps) {
+export function LangSplit({ langs, labels, shareLabel, rowText = (label, shares) => `${label}: ${shares}`, title }: LangSplitProps) {
   const rows = [
     { label: labels.collected, ...langs.collected },
     { label: labels.kept, ...langs.kept },
@@ -36,7 +38,7 @@ export function LangSplit({ langs, labels, shareLabel, title }: LangSplitProps) 
   const shares = rows.map((entry) => {
     const fr = percent(entry.fr, entry.fr + entry.en);
     const en = entry.fr + entry.en === 0 ? 0 : 100 - fr;
-    return `${entry.label}: ${shareLabel(labels.fr, fr)}, ${shareLabel(labels.en, en)}`;
+    return rowText(entry.label, `${shareLabel(labels.fr, fr)}, ${shareLabel(labels.en, en)}`);
   });
 
   return (
@@ -55,8 +57,12 @@ export function LangSplit({ langs, labels, shareLabel, title }: LangSplitProps) 
               <text x={0} y={y + 17} fontSize={12} fill="var(--color-ink)">
                 {entry.label}
               </text>
-              <rect x={labelWidth} y={y + 6} width={frWidth} height={14} fill="var(--color-link)" />
-              <rect x={labelWidth + frWidth + gap} y={y + 6} width={enWidth} height={14} fill={en > 0 ? "var(--color-muted)" : "var(--color-line)"} />
+              <rect x={labelWidth} y={y + 6} width={frWidth} height={14} fill="var(--color-link)">
+                <title>{rowText(entry.label, shareLabel(labels.fr, fr))}</title>
+              </rect>
+              <rect x={labelWidth + frWidth + gap} y={y + 6} width={enWidth} height={14} fill={en > 0 ? "var(--color-muted)" : "var(--color-line)"}>
+                <title>{rowText(entry.label, shareLabel(labels.en, en))}</title>
+              </rect>
               <text x={labelWidth} y={y + 36} fontSize={11} fill="var(--color-muted)">
                 {shareLabel(labels.fr, fr)} · {shareLabel(labels.en, en)}
               </text>

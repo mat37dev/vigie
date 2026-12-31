@@ -64,7 +64,7 @@ describe("BarChart", () => {
       { label: "IA", value: 3 },
     ];
     const out = html(createElement(BarChart, { bars: long, orientation: "horizontal", title: "Per axis" }));
-    const barX = Number(out.match(/<rect[^>]*? x="(\d+)"/)?.[1]);
+    const barX = Number(out.match(/<rect data-value[^>]*? x="(\d+)"/)?.[1]);
 
     // About 7 units per character at the 12-unit font size.
     expect(barX).toBeGreaterThanOrEqual("Outils et design systems".length * 7);
@@ -72,58 +72,133 @@ describe("BarChart", () => {
 
   it("uses one hue from the site palette", () => {
     const out = html(createElement(BarChart, { bars, orientation: "vertical", title: "t" }));
-    const fills = new Set([...out.matchAll(/<rect[^>]*fill="([^"]+)"/g)].map((match) => match[1]));
+    const fills = new Set([...out.matchAll(/<rect data-value[^>]*fill="([^"]+)"/g)].map((match) => match[1]));
 
     expect([...fills]).toEqual(["var(--color-link)"]);
   });
 });
 
-describe("BarChart over a month", () => {
-  const month = Array.from({ length: 30 }, (_, index) => ({
-    label: index % 5 === 0 || index === 29 ? `Dec ${index + 1}` : "",
-    srLabel: `Dec ${index + 1}`,
-    value: index % 7 === 0 ? 0 : index * 12,
-  }));
-  const out = html(createElement(BarChart, { bars: month, orientation: "vertical", title: "Items per day, December" }));
-  const drawings = [...out.matchAll(/<svg[^>]*>.*?<\/svg>/g)].map((match) => match[0]);
-  const narrow = drawings.find((svg) => svg.includes('data-drawing="rows"')) ?? "";
-  const wide = drawings.find((svg) => !svg.includes('data-drawing="rows"')) ?? "";
-  const written = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((match) => match[1]).filter(Boolean);
+describe("BarChart over more than ten bars", () => {
+  const drawingOf = (count: number) => {
+    const bars = Array.from({ length: count }, (_, index) => ({
+      label: index % 5 === 0 || index === count - 1 ? `Day ${index + 1}` : "",
+      srLabel: `Day ${index + 1}`,
+      value: index % 7 === 0 ? 0 : index * 12,
+    }));
+    return { bars, out: html(createElement(BarChart, { bars, orientation: "vertical", title: "Items per day" })) };
+  };
 
-  it("has a drawing for narrow screens whose text is not scaled down and is at least 11 px high", () => {
-    expect(drawings).toHaveLength(2);
-    expect(narrow).not.toContain("viewBox");
-    const sizes = [...narrow.matchAll(/font-size="(\d+)"/g)].map((match) => Number(match[1]));
+  it.each([30, 90])("has one drawing of %i bars, whose text is not scaled down and is at least 11 px high", (count) => {
+    const { out } = drawingOf(count);
+
+    expect(out.match(/<svg/g)).toHaveLength(1);
+    expect(out).toContain("<title>Items per day</title>");
+    expect(out).not.toContain("viewBox");
+    expect(out).not.toContain("hidden");
+    const sizes = [...out.matchAll(/font-size="(\d+)"/g)].map((match) => Number(match[1]));
     expect(sizes.length).toBeGreaterThan(0);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11);
   });
 
-  it("breaks the narrow drawing into rows of ten bars, all on the same scale", () => {
-    const rects = [...narrow.matchAll(/<rect data-value="(\d+)" x="([\d.]+)%" y="(\d+)" width="[\d.]+%" height="(\d+)"/g)];
-    expect(rects).toHaveLength(30);
-    expect(new Set(rects.map((rect) => rect[2])).size).toBe(10);
-    expect(new Set(rects.map((rect) => Number(rect[3]) + Number(rect[4]))).size).toBe(3);
-    const heights = new Map(rects.map((rect) => [Number(rect[1]), Number(rect[4])]));
-    expect(heights.get(29 * 12)! / heights.get(15 * 12)!).toBeCloseTo(29 / 15, 1);
-  });
+  it.each([30, 90])("breaks %i bars into rows of ten, all on the same scale", (count) => {
+    const { out } = drawingOf(count);
+    const rects = [...out.matchAll(/<rect data-value="(\d+)" x="([\d.]+)%" y="(\d+)" width="[\d.]+%" height="(\d+)"/g)];
 
-  it("writes the same labels and values in both drawings, and shows one at a time", () => {
-    expect(written(narrow)).toEqual(written(wide));
-    for (const svg of drawings) expect(svg).toContain("<title>Items per day, December</title>");
-    expect(narrow).toMatch(/class="[^"]*min-\[60rem\]:hidden/);
-    expect(wide).toMatch(/class="[^"]*max-\[60rem\]:hidden/);
+    expect(rects).toHaveLength(count);
+    expect(new Set(rects.map((rect) => rect[2])).size).toBe(10);
+    expect(new Set(rects.map((rect) => Number(rect[3]) + Number(rect[4]))).size).toBe(count / 10);
+    const heights = new Map(rects.map((rect) => [Number(rect[1]), Number(rect[4])]));
+    const [most, half] = [count - 1, Math.round(count / 2)].map((index) => (index % 7 === 0 ? index - 1 : index));
+    expect(heights.get(most * 12)! / heights.get(half * 12)!).toBeCloseTo(most / half, 1);
   });
 
   it("gives screen readers the values once, one per day", () => {
+    const { bars, out } = drawingOf(90);
+
     expect(out.match(/data-chart-values/g)).toHaveLength(1);
     const read = [...out.matchAll(/<li>([^<]*)<\/li>/g)].map((match) => match[1]);
-    expect(read).toEqual(month.map((bar) => `${bar.srLabel}: ${bar.value}`));
+    expect(read).toEqual(bars.map((bar) => `${bar.srLabel}: ${bar.value}`));
   });
 
-  it("keeps a single drawing for a chart that fits in one row", () => {
-    const week = html(createElement(BarChart, { bars: month.slice(0, 7), orientation: "vertical", title: "t" }));
-    expect(week.match(/<svg/g)).toHaveLength(1);
-    expect(week).not.toContain("hidden");
+  it("keeps a scaled drawing for a chart that fits in one row", () => {
+    const { out } = drawingOf(7);
+    expect(out.match(/<svg/g)).toHaveLength(1);
+    expect(out).toContain("viewBox");
+  });
+});
+
+describe("the tooltip of a bar", () => {
+  const bars = [
+    { label: "8 Dec", value: 15 },
+    { label: "", srLabel: "9 Dec", value: 0 },
+  ];
+  const valueText = (label: string, value: number) => `${label} = ${value} items`;
+  const tooltips = (out: string) => [...out.matchAll(/<g[^>]*><title>([^<]*)<\/title>/g)].map((match) => match[1]);
+
+  it.each(["vertical", "horizontal"] as const)("gives the full label and the value of each %s bar, as screen readers hear them", (orientation) => {
+    const out = html(createElement(BarChart, { bars, orientation, title: "t", valueText }));
+
+    expect(tooltips(out)).toEqual(["8 Dec = 15 items", "9 Dec = 0 items"]);
+    expect(out).toContain("<li>9 Dec = 0 items</li>");
+  });
+
+  it("is there for each bar of a chart in rows, zeros included: the whole column answers the pointer", () => {
+    const many = Array.from({ length: 30 }, (_, index) => ({ label: `D${index}`, value: 0 }));
+    const out = html(createElement(BarChart, { bars: many, orientation: "vertical", title: "t" }));
+
+    expect(tooltips(out)).toEqual(many.map((bar) => `${bar.label}: 0`));
+    expect(out.match(/<rect data-hit/g)).toHaveLength(30);
+    expect(out).not.toMatch(/<rect data-hit[^>]*height="0"/);
+  });
+
+  it("is on the steps of the funnel and on each part of the language split", () => {
+    const funnel = html(
+      createElement(FunnelChart, {
+        funnel: { collected: 768, passed: 238, sorted: 134, kept: 8 },
+        labels: { collected: "Collected", passed: "Past the filter", sorted: "Sorted", kept: "Kept" },
+        title: "t",
+        valueText,
+      }),
+    );
+    expect(tooltips(funnel)).toEqual(["Collected = 768 items", "Past the filter = 238 items", "Sorted = 134 items", "Kept = 8 items"]);
+
+    const split = html(
+      createElement(LangSplit, {
+        langs: { collected: { fr: 25, en: 75 }, kept: { fr: 0, en: 0 } },
+        labels: { fr: "French", en: "English", collected: "Collected", kept: "Kept" },
+        shareLabel: (lang: string, percent: number) => `${lang} ${percent} %`,
+        title: "t",
+      }),
+    );
+    expect([...split.matchAll(/<rect[^>]*><title>([^<]*)<\/title>/g)].map((match) => match[1])).toEqual([
+      "Collected: French 25 %",
+      "Collected: English 75 %",
+      "Kept: French 0 %",
+      "Kept: English 0 %",
+    ]);
+  });
+});
+
+describe("a chart whose bars are links", () => {
+  const bars = [
+    { label: "Security", value: 12, link: { href: "/en/packs/crm/selection?axis=security", label: "Security: 12 items. See the kept ones" } },
+    { label: "AI", value: 0, link: { href: "/en/packs/crm/selection?axis=ai", label: "AI: 0 items. See the kept ones" } },
+  ];
+  const out = html(createElement(BarChart, { bars, orientation: "horizontal", title: "Per axis" }));
+
+  it("has one link per bar, named with its label and value, even for a bar of zero", () => {
+    const links = [...out.matchAll(/<a[^>]*>/g)].map((match) => match[0]);
+
+    expect(links).toHaveLength(2);
+    expect(links[0]).toContain('href="/en/packs/crm/selection?axis=security"');
+    expect(links[0]).toContain('aria-label="Security: 12 items. See the kept ones"');
+    expect(links[1]).toContain('aria-label="AI: 0 items. See the kept ones"');
+  });
+
+  it("is a group rather than an image, which would hide its links from screen readers, and does not say the values twice", () => {
+    expect(out).not.toContain('role="img"');
+    expect(out).toMatch(/<svg role="group" aria-label="Per axis"/);
+    expect(out).not.toContain("data-chart-values");
   });
 });
 

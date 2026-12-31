@@ -9,7 +9,7 @@ import { startOfDay } from "@/digests/week";
 import type { SourceLang } from "@/retained/params";
 import { listRetainedTags } from "@/retained/queries";
 import { getReadjustmentLog, type ReadjustmentLogEntry } from "@/sources/readjustment-log";
-import { getPackStats, getSiteTotals, listFirstCollected, type PackStats } from "@/stats/queries";
+import { getPackStats, getSiteTotals, listFirstCollected, type PackStats, type StatsWindow } from "@/stats/queries";
 import { listPublicAddresses, type PublicAddresses } from "./addresses";
 import { publicEntry } from "./cache-entry";
 import { cachedPacks } from "./cached-packs";
@@ -84,18 +84,14 @@ export async function cachedNews(packId: string, today: string) {
   return { kept, week, month };
 }
 
-/** The charts of the trends page of a pack on `today`. */
-export async function cachedTrends(packId: string, today: string) {
+/** The charts of the trends page of a pack over the `days` days that end with `today`. */
+export async function cachedTrends(packId: string, today: string, days: StatsWindow) {
   "use cache: remote";
   publicEntry(packId);
   const db = getDb();
   const pack = await findPack(packId);
   const firstCollectedAt = (await listFirstCollected(db, [packId])).get(packId) ?? null;
-  const [month, quarter] = await Promise.all([
-    getPackStats(db, { pack, firstCollectedAt, today, days: 30, parts: ["rising", "daily", "byAxis"] }),
-    getPackStats(db, { pack, firstCollectedAt, today, days: 90, parts: ["funnel", "langs"] }),
-  ]);
-  return { month, quarter };
+  return getPackStats(db, { pack, firstCollectedAt, today, days, parts: ["rising", "daily", "byAxis", "funnel", "langs"] });
 }
 
 /** A page of the official feed of a pack. */

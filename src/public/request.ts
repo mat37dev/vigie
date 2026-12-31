@@ -8,8 +8,7 @@ import { parseDigestSlug } from "@/digests/paths";
 import { listPublishedDigests, PUBLIC_DIGESTS_PAGE_SIZE, type PublicDigest } from "@/digests/queries";
 import { startOfDay } from "@/digests/week";
 import { parseItemId } from "@/inbox/params";
-import type { RetainedPeriod } from "@/retained/params";
-import { firstDayOf } from "@/stats/queries";
+import { firstDayOf, type StatsWindow } from "@/stats/queries";
 import {
   cachedAddresses,
   cachedArticle,
@@ -32,7 +31,7 @@ import {
 import { cachedPacks } from "./cached-packs";
 import { todayIn } from "./calendar";
 import type { FeedTexts } from "./feed";
-import { type PublicFilters, parsePackId } from "./params";
+import { type PublicFilters, type PublicPeriod, parsePackId } from "./params";
 import { listPublicItems, PUBLIC_PAGE_SIZE, type PublicPackSummary } from "./queries";
 import { listShowcase, SHOWCASE_PAGE_SIZE } from "./showcase";
 
@@ -84,8 +83,9 @@ export async function requestNews(packId: string) {
   return cachedNews(packId, await requestToday());
 }
 
-export async function requestTrends(packId: string) {
-  return cachedTrends(packId, await requestToday());
+/** The charts of the trends page. The period is one of three (`parseTrendsWindow`), so at most three entries a day. */
+export async function requestTrends(packId: string, days: StatsWindow) {
+  return cachedTrends(packId, await requestToday(), days);
 }
 
 /**
@@ -117,7 +117,7 @@ export async function requestShowcase(packId: string, view: { page: number; axis
   });
 }
 
-const PERIOD_DAYS: Record<RetainedPeriod, number> = { "7d": 7, "30d": 30 };
+const PERIOD_DAYS: Record<PublicPeriod, number> = { "7d": 7, "30d": 30, "90d": 90 };
 
 /** The filters of a selection as single ones: none, one, or several to combine. */
 function selectionFilters(filters: PublicFilters, today: string): Array<NonNullable<SelectionFilter>> {
