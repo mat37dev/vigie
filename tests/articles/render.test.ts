@@ -75,7 +75,7 @@ describe("ArticleForm", () => {
 
     expect(markup).toMatch(/id="article-slug"[^>]*value="agentforce-in-production"|value="agentforce-in-production"[^>]*id="article-slug"/);
     expect(markup).toContain("/en/packs/salesforce/articles/");
-    expect(markup).toMatch(/value="publish" class="[^"]*bg-signal[^"]*" name="intent">Publish/);
+    expect(markup).toMatch(/value="publish" disabled="" class="[^"]*bg-signal[^"]*" name="intent">Publish/);
     expect(markup).toContain("6 / 60,000 characters");
   });
 

@@ -65,7 +65,7 @@ export function DigestForm({ memberId, locale, digestId, published, initial, ite
   const t = useTranslations("DigestForm");
   const drafts = useTranslations("Drafts");
   const draft = useFormDraft({ action: saveDigest, storageKey: draftKey(memberId, "digest", digestId), saved: initial, published, read: readForm });
-  const { formRef, onSubmit, state, pending, byShortcut, start } = draft;
+  const { formRef, onSubmit, state, pending, canSubmit, byShortcut, start } = draft;
 
   // Saved with the keyboard: the member goes on writing, so the focus stays in the text and the notice comes to it.
   const inPlace = byShortcut && (state?.status === "done" || state?.status === "unchanged");
@@ -133,15 +133,15 @@ export function DigestForm({ memberId, locale, digestId, published, initial, ite
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
         {/* Two buttons send the form, so neither changes its label while it is sent: a line after them says so. */}
         {published ? (
-          <button type="submit" name="intent" value="save" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
+          <button type="submit" name="intent" value="save" disabled={!canSubmit} className={`${buttonPrimary} disabled:cursor-wait disabled:opacity-60`}>
             {t("saveCorrection")}
           </button>
         ) : (
           <>
-            <button type="submit" name="intent" value="publish" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
+            <button type="submit" name="intent" value="publish" disabled={!canSubmit} className={`${buttonPrimary} disabled:cursor-wait disabled:opacity-60`}>
               {t("publish")}
             </button>
-            <button type="submit" name="intent" value="save" disabled={pending} className={`${button} disabled:cursor-wait`}>
+            <button type="submit" name="intent" value="save" disabled={!canSubmit} className={`${button} disabled:cursor-wait disabled:opacity-60`}>
               {t("saveDraft")}
             </button>
           </>

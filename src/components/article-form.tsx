@@ -77,7 +77,7 @@ export function ArticleForm({ memberId, locale, articleId, published, addressPre
   // A published article's form sends no slug: it is the one the page was rendered with.
   const saved = useMemo(() => (published ? { ...initial, slug: null } : initial), [published, initial]);
   const draft = useFormDraft({ action: saveArticle, storageKey: draftKey(memberId, "article", articleId), saved, published, read: readForm });
-  const { formRef, onSubmit, state, pending, byShortcut, start } = draft;
+  const { formRef, onSubmit, state, pending, canSubmit, byShortcut, start } = draft;
 
   useEffect(() => {
     try {
@@ -157,15 +157,15 @@ export function ArticleForm({ memberId, locale, articleId, published, addressPre
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
         {/* Two buttons send the form, so neither changes its label while it is sent: a line after them says so. */}
         {published ? (
-          <button type="submit" name="intent" value="save" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
+          <button type="submit" name="intent" value="save" disabled={!canSubmit} className={`${buttonPrimary} disabled:cursor-wait disabled:opacity-60`}>
             {t("saveCorrection")}
           </button>
         ) : (
           <>
-            <button type="submit" name="intent" value="publish" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
+            <button type="submit" name="intent" value="publish" disabled={!canSubmit} className={`${buttonPrimary} disabled:cursor-wait disabled:opacity-60`}>
               {t("publish")}
             </button>
-            <button type="submit" name="intent" value="save" disabled={pending} className={`${button} disabled:cursor-wait`}>
+            <button type="submit" name="intent" value="save" disabled={!canSubmit} className={`${button} disabled:cursor-wait disabled:opacity-60`}>
               {t("saveDraft")}
             </button>
           </>

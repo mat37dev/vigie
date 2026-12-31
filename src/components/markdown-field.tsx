@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { MarkdownText } from "./markdown-text";
 import { textInput, toggleDivider, toggleGroup } from "./ui";
+import { useReady } from "./use-ready";
 
 const toggle =
   "inline-flex min-h-10 cursor-pointer items-center border-0 bg-transparent px-3.5 text-[0.9375rem] text-ink hover:bg-hover aria-pressed:bg-ink aria-pressed:font-bold aria-pressed:text-paper focus-visible:-outline-offset-3";
@@ -31,6 +32,7 @@ export function MarkdownField({ id, name, label, hint, defaultValue, max, lang, 
   const t = useTranslations("MarkdownField");
   const [body, setBody] = useState(defaultValue);
   const [preview, setPreview] = useState(false);
+  const ready = useReady();
 
   return (
     <div className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
@@ -58,6 +60,8 @@ export function MarkdownField({ id, name, label, hint, defaultValue, max, lang, 
         rows={18}
         value={body}
         onChange={(event) => setBody(event.currentTarget.value)}
+        // React puts its own value back when it takes the page over: what is typed before would vanish.
+        readOnly={!ready}
         hidden={preview}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={[`${id}-hint`, `${id}-count`, ...(invalid ? [`${id}-error`] : [])].join(" ")}

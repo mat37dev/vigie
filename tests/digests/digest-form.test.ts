@@ -66,8 +66,8 @@ describe("DigestForm", () => {
   it("offers to publish a draft, the main action, and to save it", () => {
     const markup = render();
 
-    expect(markup).toMatch(/value="publish" class="[^"]*bg-signal[^"]*" name="intent">Publish/);
-    expect(markup).toMatch(/value="save" class="[^"]*border-ink[^"]*" name="intent">Save the draft/);
+    expect(markup).toMatch(/value="publish" disabled="" class="[^"]*bg-signal[^"]*" name="intent">Publish/);
+    expect(markup).toMatch(/value="save" disabled="" class="[^"]*border-ink[^"]*" name="intent">Save the draft/);
     expect(markup).not.toContain("Save the correction");
   });
 

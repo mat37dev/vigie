@@ -14,6 +14,7 @@ import {
 } from "react";
 import { DraftKeeper, type DraftOffer, type DraftValues } from "@/drafts/keeper";
 import { isSaveShortcut, leavesPage, samePage } from "@/drafts/leave";
+import { useReady } from "./use-ready";
 
 /** How often what is typed is stored, in milliseconds. */
 const KEEP_EVERY = 3_000;
@@ -42,6 +43,11 @@ export type FormDraft<V, S> = {
   /** The last answer of the server. */
   state: S | Failed | null;
   pending: boolean;
+  /**
+   * The form may be sent: the page is ready and no save is on its way. Every submit button must be disabled without
+   * it: before the scripts run, the browser would send the form itself, with the whole text in the address.
+   */
+  canSubmit: boolean;
   /** The save under way, or the last one, was asked with the keyboard shortcut. */
   byShortcut: boolean;
   /** What the fields start from; `round` changes when they must start again, so it is their key. */
@@ -83,6 +89,7 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
     }
   }, null);
 
+  const ready = useReady();
   const formRef = useRef<HTMLFormElement>(null);
   const [keeper] = useState(() => new DraftKeeper<V>(() => window.localStorage, storageKey, saved, published));
   const [start, setStart] = useState({ round: 0, values: saved });
@@ -240,6 +247,7 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
     formRef,
     state,
     pending,
+    canSubmit: ready && !pending,
     byShortcut,
     start,
     offer,

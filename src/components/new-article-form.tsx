@@ -36,7 +36,7 @@ export function NewArticleForm({ locale, packId, memberId }: Props) {
     return { saved, read };
   }, [locale]);
   const draft = useFormDraft({ action: createArticle, storageKey: draftKey(memberId, "new-article", packId), saved, read });
-  const { formRef, onSubmit, state, pending, start } = draft;
+  const { formRef, onSubmit, state, canSubmit, start } = draft;
   const titleError = state && "errors" in state ? state.errors?.title : undefined;
 
   return (
@@ -79,7 +79,7 @@ export function NewArticleForm({ locale, packId, memberId }: Props) {
             </label>
           ))}
         </fieldset>
-        <button type="submit" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
+        <button type="submit" disabled={!canSubmit} className={`${buttonPrimary} disabled:cursor-wait disabled:opacity-60`}>
           {t("create")}
         </button>
       </div>
