@@ -4,8 +4,8 @@ export type FilterResult = { passes: boolean; axes: string[] };
 
 /**
  * Lower-case, strip accents, turn typographic apostrophes and backticks into a straight apostrophe, and
- * collapse every whitespace run (no-break spaces included) to one space. The search of the inbox folds the
- * words typed the same way.
+ * collapse every whitespace run (no-break spaces included) to one space. Hyphens are kept: `compileTerm` lets
+ * them match spaces. The search of the inbox folds the words typed the same way, and its SQL does the same.
  */
 export function fold(value: string): string {
   return value
@@ -20,18 +20,34 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+// The hyphen, its two typographic forms (U+2010 and the no-break U+2011) and the en dash. The em dash is
+// punctuation: it separates words, spaces around it or not.
+const HYPHENS = "\\-\\u2010\\u2011\\u2013";
+/** A hyphen that joins two words, with no space or other hyphen beside it. */
+const JOINING_HYPHEN = new RegExp(`(?<=[^\\s${HYPHENS}])[${HYPHENS}](?=[^\\s${HYPHENS}])`, "gu");
+
 /**
- * Build a matcher for one term. A match starts and ends at a word boundary, meaning the start or end of
- * the text or a character that is not a letter or a digit. A trailing `*` lifts the end boundary, so the
- * term matches the beginning of a word. Returns null for terms that are empty once trimmed.
+ * The folded form of a term, the same for two terms that match the same texts: a hyphen that joins two words is
+ * a space. The space of `ai *` goes, as the term means `ai*`; the one of `ai-*` stays, as it stands for a hyphen.
+ */
+export function termKey(term: string): string {
+  return fold(term).trim().replace(/ \*$/, "*").replace(JOINING_HYPHEN, " ");
+}
+
+/**
+ * Build a matcher for one term, to test on a folded text. A match starts and ends at a word boundary, meaning
+ * the start or end of the text or a character that is not a letter or a digit. Two words of the term are
+ * separated by one space or one hyphen in the text, whichever the term is written with. A trailing `*` lifts the
+ * end boundary, so the term matches the beginning of a word. Returns null for terms that are empty once trimmed.
  */
 export function compileTerm(term: string): RegExp | null {
-  let stem = fold(term).trim();
-  const prefix = stem.endsWith("*");
-  if (prefix) stem = stem.slice(0, -1).trim();
+  const key = termKey(term);
+  const prefix = key.endsWith("*");
+  const stem = prefix ? key.slice(0, -1) : key;
   if (stem === "") return null;
+  const words = stem.split(" ").map(escapeRegExp).join(`[ ${HYPHENS}]`);
   const end = prefix ? "" : "(?![\\p{L}\\p{N}])";
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(stem)}${end}`, "u");
+  return new RegExp(`(?<![\\p{L}\\p{N}])${words}${end}`, "u");
 }
 
 function matchesAny(terms: string[], haystack: string): boolean {

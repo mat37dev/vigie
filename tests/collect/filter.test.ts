@@ -141,6 +141,79 @@ describe("matchItem", () => {
   });
 });
 
+describe("matchItem with hyphens", () => {
+  const passes = (term: string, title: string, excerpt = "") =>
+    matchItem(item(title, excerpt), makePack({ terms: [term], axes: [] }), "terms").passes;
+
+  it("matches a hyphen and a space with each other, in terms and in text", () => {
+    for (const term of ["record-triggered flow", "record triggered flow", "Record-Triggered-Flow"]) {
+      expect(passes(term, "Build a record-triggered flow")).toBe(true);
+      expect(passes(term, "Build a record triggered flow")).toBe(true);
+      expect(passes(term, "Build a Record-Triggered-Flow")).toBe(true);
+      expect(passes(term, "Build a recordtriggered flow")).toBe(false);
+    }
+  });
+
+  it("does the same for axis keywords", () => {
+    const p = makePack();
+    p.axes[2].keywords = { fr: ["éco-conception"], en: ["end of life"] };
+    expect(matchItem(item("L’éco conception du web"), p, "all").axes).toEqual(["plateforme"]);
+    expect(matchItem(item("An end-of-life notice"), p, "all").axes).toEqual(["plateforme"]);
+  });
+
+  it("does the same for the excluded terms of the pack and of the source", () => {
+    const p = makePack({ exclude: ["stock market"] });
+    expect(matchItem(item("Salesforce stock-market news"), p, "terms").passes).toBe(false);
+    expect(matchItem(item("Salesforce pre release"), p, "all", ["pre-release"]).passes).toBe(false);
+    expect(matchItem(item("Salesforce pre-release"), p, "all", ["pre release"]).passes).toBe(false);
+    expect(matchItem(item("Salesforce release"), p, "all", ["pre-release"]).passes).toBe(true);
+  });
+
+  it("reads the typographic hyphens and the en dash like the hyphen", () => {
+    for (const dash of ["\u2010", "\u2011", "\u2013"]) {
+      expect(passes("record triggered", `A record${dash}triggered flow`)).toBe(true);
+      expect(passes("record-triggered", `A record${dash}triggered flow`)).toBe(true);
+      expect(passes(`record${dash}triggered`, "A record triggered flow")).toBe(true);
+      expect(passes(`record${dash}triggered`, "A record-triggered flow")).toBe(true);
+    }
+  });
+
+  it("keeps a dash used as punctuation as a break between the words", () => {
+    expect(passes("Salesforce Flow", "Salesforce - Flow news")).toBe(false);
+    expect(passes("Salesforce Flow", "Salesforce \u2013 Flow news")).toBe(false);
+    expect(passes("Salesforce Flow", "Salesforce \u2014 Flow news")).toBe(false);
+    expect(passes("Salesforce Flow", "Salesforce\u2014Flow news")).toBe(false);
+    expect(passes("Salesforce Flow", "Salesforce--Flow news")).toBe(false);
+    expect(passes("Salesforce-Flow", "Salesforce - Flow news")).toBe(false);
+  });
+
+  it("keeps the word boundaries around a hyphen", () => {
+    expect(passes("ux", "A UX-first team")).toBe(true);
+    expect(passes("e-mail", "Send an e mail")).toBe(true);
+    expect(passes("e-mail", "Send an e-mail")).toBe(true);
+    expect(passes("e-mail", "Send an email")).toBe(false);
+    expect(passes("e-mail", "Some e-mails")).toBe(false);
+    expect(passes("e-mail", "The mail")).toBe(false);
+  });
+
+  it("supports prefix terms, also with the star right after a hyphen", () => {
+    expect(passes("record-trigger*", "A record triggered flow")).toBe(true);
+    expect(passes("record trigger*", "A record-triggered flow")).toBe(true);
+    expect(passes("ai-*", "An AI-powered tool")).toBe(true);
+    expect(passes("ai-*", "An AI powered tool")).toBe(true);
+    expect(passes("ai-*", "The aim of a tool")).toBe(false);
+  });
+
+  it("keeps the other symbols of a term literal", () => {
+    expect(passes("C++", "A C++-based tool")).toBe(true);
+    expect(passes("C++ based", "A C++-based tool")).toBe(true);
+    expect(passes("C++-based", "A C++ based tool")).toBe(true);
+    expect(passes("C++", "A C-based tool")).toBe(false);
+    expect(passes("--json", "Run it with --json")).toBe(true);
+    expect(passes("--json", "Run it with json")).toBe(false);
+  });
+});
+
 describe("matchItem with exclusions", () => {
   const excluding = (exclude: string[], overrides: Partial<PackConfig> = {}) => makePack({ exclude, ...overrides });
 

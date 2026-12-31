@@ -288,11 +288,12 @@ The same matching is used for `terms` and for axis `keywords`. The text tested i
 | Case | Ignored: `LWC` matches `lwc`. |
 | Accents | Ignored: `résultats` matches `RESULTATS`, and the reverse. Ligatures such as `œ` are not expanded: `œuvre` does not match `oeuvre`. |
 | Apostrophes | The typographic apostrophes `’` `‘` `ʼ` and the backtick are read as `'`: `l'agent` matches `l’agent`. |
+| Hyphens | A hyphen that joins two words and a space match each other, in the term and in the text: `record-triggered flow` and `record triggered flow` are the same term and match both spellings, so write one of them. The typographic hyphens `‐` `‑` and the en dash `–` count as hyphens. A dash used as punctuation does not: with a space beside it (`Salesforce - Flow`), doubled (`--`), or an em dash (`—`), it stays a break between words. A word written in one piece is another term: `e-mail` matches `e mail`, not `email`. |
 | Whole words | A match must start and end at a word boundary, meaning the start or end of the text or a character that is not a letter or a digit. `flow` matches `Flow`, `e-flow` and `flow_x`, not `workflow` or `flows`. Digits count as letters: `lwc` does not match `lwc2`. |
 | Prefix | A single `*` at the very end of a term lifts the end boundary: `agent*` matches `agent`, `agents`, `Agentforce`, but not `reagent`. A `*` anywhere else, or a term that is only `*`, is refused by the check: write each form in full (`flux lancé automatiquement`, `flux lancés automatiquement`). |
-| Several words | `core web vitals` matches when the words appear in this order, separated only by whitespace of any length (spaces, line breaks). Punctuation between them breaks the match: `core web-vitals` does not match. The title and the excerpt are joined by a space, so a phrase can span the end of the title and the start of the excerpt. |
+| Several words | `core web vitals` matches when the words appear in this order, separated only by whitespace of any length (spaces, line breaks) or by one hyphen: `core web-vitals` matches too. Any other punctuation between them breaks the match: `core web, vitals` does not match. The title and the excerpt are joined by a space, so a phrase can span the end of the title and the start of the excerpt. |
 | Languages | `terms` is one list, and the French and English keywords of an axis are tested together on every item. A French article is tested against English terms and the reverse; list the terms of both languages if you want both. |
-| Symbols | Terms may contain symbols (`c#`, `node.js`); they are matched literally. |
+| Symbols | Terms may contain symbols (`c#`, `c++`, `node.js`); they are matched literally, except the hyphen (see above). |
 
 ### The gate and the axes
 
@@ -318,7 +319,7 @@ exclude:
     exclude: [giveaway*, sponsored]
 ```
 
-- The matching rules are those of `terms`: whole words, case and accents ignored, `*` at the end of a term for a prefix.
+- The matching rules are those of `terms`: whole words, case and accents ignored, a hyphen like a space, `*` at the end of a term for a prefix.
 - An exclusion always wins: over a pack term that matches (even the same term, written in both lists), and over `filter: all`. The entry is stored as `filtered`, with the axes its text matches.
 - An entry of a source is tested against the list of the pack and the list of the source together. The list of a source says nothing about the other sources: when another source of the pack gives the same address and does not exclude it, the item enters the inbox under that source (see [An item seen again](#an-item-seen-again)).
 - An empty list excludes nothing. A link a member adds by hand is never excluded.

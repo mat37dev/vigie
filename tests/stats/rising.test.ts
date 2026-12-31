@@ -18,6 +18,13 @@ describe("packVocabulary", () => {
 
     expect(packVocabulary(pack)).toEqual(["Agentforce", "Data Cloud", "données", "agent*", "flow"]);
   });
+
+  it("takes a term written with a hyphen and with a space once, as first written", () => {
+    const pack = makePack("demo", [], ["design-to-code", "ai *"]).config;
+    pack.axes[0].keywords = { fr: ["Design to code", "design\u2011to\u2011code"], en: ["ai*", "ai-*"] };
+
+    expect(packVocabulary(pack)).toEqual(["design-to-code", "ai *", "ai-*"]);
+  });
 });
 
 describe("risingTerms", () => {
@@ -57,6 +64,14 @@ describe("risingTerms", () => {
     const rows = titles(3, "Les DONNEES du mois", 1);
 
     expect(risingTerms(rows, ["données"], NOW)).toEqual([{ term: "données", current: 3, previous: 0 }]);
+  });
+
+  it("counts the titles that write a term with a hyphen and those that write it with a space", () => {
+    const rows = [...titles(2, "A record-triggered flow", 1), ...titles(1, "A record triggered flow", 1)];
+
+    expect(risingTerms(rows, ["record-triggered flow"], NOW)).toEqual([
+      { term: "record-triggered flow", current: 3, previous: 0 },
+    ]);
   });
 
   it("only counts the last two weeks, and a title collected right now belongs to this week", () => {
