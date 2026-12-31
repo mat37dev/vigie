@@ -555,6 +555,18 @@
     },
     "evidenceHelp": "Les visiteurs ne les voient pas. Corrigez la liste evidence de la décision dans pack.yml, ou retenez l'info ou publiez l'article à nouveau."
   },
+  "CollectionRuns": {
+    "title": "{count, plural, one {La dernière collecte} other {Les # dernières collectes}}",
+    "intro": "{count, plural, one {Tous packs confondus.} other {De la plus ancienne à la plus récente, tous packs confondus.}} Chaque bande a sa propre échelle. Une source laissée au repos après plusieurs échecs de suite, ou reportée par son site, n'est comptée ni en échec ni lue.",
+    "chart": "Sources en échec, sources lues et nouvelles infos de chaque collecte, de la plus ancienne à la plus récente",
+    "failed": "Sources en échec",
+    "ok": "Sources lues",
+    "added": "Nouvelles infos",
+    "run": "{date} : {failed, plural, =0 {aucune source en échec} one {# source en échec} other {# sources en échec}}, {ok, plural, =0 {aucune lue} one {# lue} other {# lues}}, {added, plural, =0 {aucune nouvelle info} one {# nouvelle info} other {# nouvelles infos}}",
+    "unfinished": "{date} : collecte non terminée, sans chiffres",
+    "afterBreak": "{run} (après plus de {hours} h sans collecte)",
+    "breakNote": "Trait pointillé : aucune collecte enregistrée pendant plus de {hours} h. Une collecte interrompue n'est pas enregistrée."
+  },
   "Readjustment": {
     "title": "Réajustement",
     "intro": "Par source, ce que la collecte a pris et ce que les membres ont décidé sur la période. Les sources qui ne rapportent presque rien ressortent, pour pouvoir les remplacer.",

@@ -555,6 +555,18 @@
     },
     "evidenceHelp": "Visitors do not see them. Correct the evidence list of the decision in pack.yml, or keep the item or publish the article again."
   },
+  "CollectionRuns": {
+    "title": "{count, plural, one {The last collection} other {The last # collections}}",
+    "intro": "{count, plural, one {All packs together.} other {From the oldest to the newest, all packs together.}} Each strip has its own scale. A source left to rest after several failures in a row, or postponed by its site, counts neither as failed nor as read.",
+    "chart": "Failed sources, sources read and new items of each collection, from the oldest to the newest",
+    "failed": "Failed sources",
+    "ok": "Sources read",
+    "added": "New items",
+    "run": "{date}: {failed, plural, =0 {no failed source} one {# failed source} other {# failed sources}}, {ok, plural, =0 {none read} other {# read}}, {added, plural, =0 {no new item} one {# new item} other {# new items}}",
+    "unfinished": "{date}: collection not finished, no figures",
+    "afterBreak": "{run} (after more than {hours} hours without a collection)",
+    "breakNote": "Dashed line: no collection was recorded for more than {hours} hours. A collection that is cut short is not recorded."
+  },
   "Readjustment": {
     "title": "Readjustment",
     "intro": "Per source, what the collector took and what the members decided over the window. The sources that yield almost nothing stand out, so they can be replaced.",
