@@ -221,6 +221,7 @@ describe("getToday", () => {
       lastCollectionAt: new Date(TUESDAY.getTime() - 30 * HOUR),
       late: true,
       failingSources: 1,
+      hiddenEvidence: 0,
       kept: 1,
       publishedDigests: 1,
     });
@@ -277,5 +278,22 @@ describe("getToday", () => {
       "design-web",
       "salesforce",
     ]);
+  });
+});
+
+describe("hidden evidence of the decisions", () => {
+  it("counts what the decisions of the member's packs cite and visitors cannot see", async () => {
+    const kept = await addKept("salesforce", true);
+    const [pack] = await db.select().from(packs).where(eq(packs.id, "salesforce"));
+    const decision = {
+      status: "draft" as const,
+      date: "2026-12-15",
+      text: { fr: "Oui", en: "Yes" },
+      evidence: [`/fr/items/${kept}`, "/fr/items/999999"],
+    };
+    expect((await getToday(db, ALICE, TUESDAY)).health.hiddenEvidence).toBe(0);
+    await db.update(packs).set({ config: { ...pack.config, decision } }).where(eq(packs.id, "salesforce"));
+
+    expect((await getToday(db, ALICE, TUESDAY)).health.hiddenEvidence).toBe(1);
   });
 });

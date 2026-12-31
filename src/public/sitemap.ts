@@ -6,7 +6,7 @@ import { articles, digests, items, itemSheets, packs } from "@/db/schema";
 import { publicDigestPath } from "@/digests/paths";
 import { LOCALES } from "@/i18n/config";
 import { localeAddresses } from "./metadata";
-import { PACK_TABS, publicHomePath, publicItemPath, publicSiteMethodPath } from "./params";
+import { packTabs, publicHomePath, publicItemPath, publicSiteMethodPath } from "./params";
 import { packTabPath } from "./tab-path";
 
 /*
@@ -26,7 +26,7 @@ type Page = {
 async function listPublicPages(db: Db): Promise<Page[]> {
   const followed = isNull(packs.archivedAt);
   const [packRows, kept, published, written] = await Promise.all([
-    db.select({ id: packs.id }).from(packs).where(followed).orderBy(asc(packs.id)),
+    db.select({ id: packs.id, config: packs.config }).from(packs).where(followed).orderBy(asc(packs.id)),
     db
       .select({
         id: items.id,
@@ -66,8 +66,8 @@ async function listPublicPages(db: Db): Promise<Page[]> {
   return [
     { pathFor: publicHomePath },
     { pathFor: publicSiteMethodPath },
-    ...packRows.flatMap(({ id }): Page[] => [
-      ...PACK_TABS.map((tab) => ({ pathFor: (locale: string) => packTabPath(tab, locale, id) })),
+    ...packRows.flatMap(({ id, config }): Page[] => [
+      ...packTabs(config).map((tab) => ({ pathFor: (locale: string) => packTabPath(tab, locale, id) })),
       { pathFor: (locale) => publicArticlesPath(locale, id) },
     ]),
     ...written.map(({ packId, slug, publishedAt, correctedAt }) => ({

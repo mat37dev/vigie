@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 import { connection } from "next/server";
 import { requireUser } from "@/auth/session";
 import { BarChart } from "@/components/charts/bar-chart";
@@ -171,6 +172,13 @@ export default async function TodayPage({ params, searchParams }: Props) {
               <Row label={t("failingSources")}>
                 <span className={today.health.failingSources > 0 ? "font-bold text-error" : ""}>{today.health.failingSources}</span>
               </Row>
+              {today.health.hiddenEvidence > 0 ? (
+                <Row label={t("hiddenEvidence")}>
+                  <Link data-hidden-evidence href={`/${locale}/app/sources`} className="font-bold text-error">
+                    {today.health.hiddenEvidence}
+                  </Link>
+                </Row>
+              ) : null}
               <Row label={t("kept")}>{today.health.kept}</Row>
               <Row label={t("publishedDigests")}>{today.health.publishedDigests}</Row>
             </dl>

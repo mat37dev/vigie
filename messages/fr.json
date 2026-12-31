@@ -154,7 +154,34 @@
     "removedSilent": "Rien reçu sur ses {days} derniers jours : pas de taux de garde",
     "removed": "Sources retirées",
     "removedIntro": "Elles ne sont plus lues. Ce qui en a été gardé reste publié.",
-    "removedOn": "Retirée le {date}"
+    "removedOn": "Retirée le {date}",
+    "decision": {
+      "final": "Lire la décision",
+      "draft": "Lire la décision, encore provisoire",
+      "pending": "La décision est en attente : la veille est en cours, elle sera publiée ici une fois écrite."
+    }
+  },
+  "PublicDecision": {
+    "metaTitle": "{name} : la décision · Vigie",
+    "title": "De la question à la décision",
+    "intro": "Une veille suit un sujet dans la durée pour éclairer un choix. Voici celle sur {name} en une page : la question de départ, ce qui a été trouvé, et ce que l'équipe en conclut.",
+    "question": "La question",
+    "evidence": "Ce que la veille a trouvé",
+    "evidenceIntro": "Les infos que l'équipe a lues et gardées, et les articles qu'elle en a tirés. L'impact est sa note : à quel point l'info change les choses pour elle, et pourquoi.",
+    "noEvidence": "Aucun élément à montrer pour l'instant.",
+    "item": "Info gardée",
+    "article": "Article de l'équipe",
+    "articleImpact": "{count, plural, one {L'impact de l'info qu'il cite} other {L'impact le plus fort parmi les # infos qu'il cite}}",
+    "decision": "La décision",
+    "status": {
+      "draft": "Provisoire",
+      "final": "Définitive"
+    },
+    "date": {
+      "draft": "État au {date}",
+      "final": "Décidé le {date}"
+    },
+    "draftNote": "La veille est encore en cours : cette décision peut changer."
   },
   "App": {
     "navigation": "Navigation principale",
@@ -493,7 +520,15 @@
     "failures": "{count, plural, one {# échec} other {# échecs de suite}}",
     "silentFor": "{days, plural, one {Rien de nouveau depuis # jour} other {Rien de nouveau depuis # jours}}",
     "neverGave": "{days, plural, one {Jamais rien donné en # jour} other {Jamais rien donné en # jours}}",
-    "nothingNew": "Tout est mis de côté ou en double"
+    "nothingNew": "Tout est mis de côté ou en double",
+    "evidenceIssues": "{count, plural, one {La page Décision de {pack} masque # élément cité} other {La page Décision de {pack} masque # éléments cités}}",
+    "evidenceReasons": {
+      "missing": "n'existe pas",
+      "notKept": "n'est pas retenue, ou ne l'est plus",
+      "notPublished": "n'est pas publié",
+      "otherPack": "appartient à une autre thématique"
+    },
+    "evidenceHelp": "Les visiteurs ne les voient pas. Corrigez la liste evidence de la décision dans pack.yml, ou retenez l'info ou publiez l'article à nouveau."
   },
   "Readjustment": {
     "title": "Réajustement",
@@ -918,7 +953,8 @@
     "calendar": "Calendrier",
     "digests": "Synthèses",
     "trends": "Tendances",
-    "method": "Méthode et sources"
+    "method": "Méthode et sources",
+    "decision": "Décision"
   },
   "PublicNews": {
     "keptTitle": "Choisi par l'équipe",
@@ -1044,6 +1080,7 @@
       "weekly": "Chaque semaine : publier une synthèse.",
       "monthly": "Chaque mois : réajuster les sources.",
       "always": "En continu : relire les fiches des autres."
-    }
+    },
+    "hiddenEvidence": "Éléments de décision masqués"
   }
 }

@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { localized } from "@/inbox/format";
-import { type PackTab, PACK_TABS, publicPackPath, tabCurrent } from "@/public/params";
+import { type PackTab, packTabs, publicPackPath, tabCurrent } from "@/public/params";
 import type { PublicPack } from "@/public/queries";
 import { packTabPath } from "@/public/tab-path";
 import { tab } from "./ui";
@@ -30,7 +30,7 @@ export async function PackTabs({
         </Link>
       </p>
       <ul className="m-0 flex list-none flex-wrap gap-x-6 p-0">
-        {PACK_TABS.map((target) => (
+        {packTabs(pack.config).map((target) => (
           <li key={target}>
             <Link
               href={packTabPath(target, locale, pack.id)}

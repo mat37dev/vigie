@@ -5,6 +5,8 @@ import {
   parsePublicFilters,
   packQuestion,
   PACK_TABS,
+  packTabs,
+  publicDecisionPath,
   publicItemPath,
   publicPackPath,
   publicPackQuery,
@@ -107,9 +109,22 @@ describe("tabCurrent", () => {
   });
 });
 
+describe("packTabs", () => {
+  it("shows the decision tab only once the pack has a decision", () => {
+    expect(packTabs({})).not.toContain("decision");
+    expect(packTabs({})).toHaveLength(PACK_TABS.length - 1);
+    const decision = { status: "draft" as const, date: "2027-03-30", text: { fr: "a", en: "a" }, evidence: [] };
+    expect(packTabs({ decision })).toEqual([...PACK_TABS]);
+  });
+
+  it("leads to the decision page of the pack", () => {
+    expect(publicDecisionPath("fr", "salesforce")).toBe("/fr/packs/salesforce/decision");
+  });
+});
+
 describe("PACK_TABS", () => {
   it("lists the tabs of a pack in their order", () => {
-    expect(PACK_TABS).toEqual(["news", "selection", "calendar", "digests", "trends", "method"]);
+    expect(PACK_TABS).toEqual(["news", "selection", "calendar", "digests", "trends", "method", "decision"]);
   });
 });
 

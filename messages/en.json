@@ -154,7 +154,34 @@
     "removedSilent": "Nothing received over its last {days} days: no keep rate",
     "removed": "Removed sources",
     "removedIntro": "No longer read. What was kept from them stays published.",
-    "removedOn": "Removed on {date}"
+    "removedOn": "Removed on {date}",
+    "decision": {
+      "final": "Read the decision",
+      "draft": "Read the decision, still provisional",
+      "pending": "The decision is pending: the watch is under way, and it will be published here once written."
+    }
+  },
+  "PublicDecision": {
+    "metaTitle": "{name}: the decision · Vigie",
+    "title": "From the question to the decision",
+    "intro": "A watch follows a subject over time to inform a choice. Here is the one on {name} on one page: the question it started from, what was found, and what the team concludes.",
+    "question": "The question",
+    "evidence": "What the watch found",
+    "evidenceIntro": "The items the team read and kept, and the articles it drew from them. The impact is its rating: how much an item changes things for the team, and why.",
+    "noEvidence": "Nothing to show yet.",
+    "item": "Item kept",
+    "article": "Article by the team",
+    "articleImpact": "{count, plural, one {The impact of the item it cites} other {The highest impact among the # items it cites}}",
+    "decision": "The decision",
+    "status": {
+      "draft": "Provisional",
+      "final": "Final"
+    },
+    "date": {
+      "draft": "As of {date}",
+      "final": "Decided on {date}"
+    },
+    "draftNote": "The watch is still under way: this decision may change."
   },
   "App": {
     "navigation": "Main navigation",
@@ -493,7 +520,15 @@
     "failures": "{count, plural, one {# failure} other {# failures in a row}}",
     "silentFor": "{days, plural, one {Nothing new for # day} other {Nothing new for # days}}",
     "neverGave": "{days, plural, one {Nothing at all in # day} other {Nothing at all in # days}}",
-    "nothingNew": "All set aside or duplicates"
+    "nothingNew": "All set aside or duplicates",
+    "evidenceIssues": "{count, plural, one {The Decision page of {pack} hides # cited element} other {The Decision page of {pack} hides # cited elements}}",
+    "evidenceReasons": {
+      "missing": "does not exist",
+      "notKept": "is not kept, or no longer",
+      "notPublished": "is not published",
+      "otherPack": "belongs to another topic"
+    },
+    "evidenceHelp": "Visitors do not see them. Correct the evidence list of the decision in pack.yml, or keep the item or publish the article again."
   },
   "Readjustment": {
     "title": "Readjustment",
@@ -918,7 +953,8 @@
     "calendar": "Calendar",
     "digests": "Digests",
     "trends": "Trends",
-    "method": "Method and sources"
+    "method": "Method and sources",
+    "decision": "Decision"
   },
   "PublicNews": {
     "keptTitle": "Picked by the team",
@@ -1044,6 +1080,7 @@
       "weekly": "Every week: publish a digest.",
       "monthly": "Every month: readjust the sources.",
       "always": "All along: review the others' sheets."
-    }
+    },
+    "hiddenEvidence": "Hidden decision evidence"
   }
 }

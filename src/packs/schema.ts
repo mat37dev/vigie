@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { evidenceKey, parseEvidence } from "@/decision/evidence";
 
 export const CATEGORIES = [
   "press",
@@ -105,6 +106,47 @@ const readjustment = z.strictObject({
   summary: localized,
 });
 
+export const DECISION_STATUSES = ["draft", "final"] as const;
+
+const EVIDENCE_ADDRESS =
+  "must be the address of a kept item, such as /fr/items/12, or of a published article of the pack, such as /fr/packs/<pack>/articles/<slug>";
+
+/**
+ * What the watch concludes, shown on the decision page. The evidence is kept as written: whether each address
+ * still leads to a public page is only known with the database, see `resolveEvidence`.
+ */
+const decision = z
+  .strictObject({
+    status: z.enum(DECISION_STATUSES, 'must be "draft" or "final"'),
+    /** The day the decision was made, or the draft last changed. */
+    date: isoDay,
+    /** Markdown, rendered without raw HTML like the articles. */
+    text: localized,
+    evidence: z
+      .array(z.string(EVIDENCE_ADDRESS).trim())
+      .superRefine((links, ctx) => {
+        const seen = new Set<string>();
+        links.forEach((link, index) => {
+          const target = parseEvidence(link);
+          if (target === null) {
+            ctx.addIssue({ code: "custom", path: [index], message: EVIDENCE_ADDRESS });
+            return;
+          }
+          const key = evidenceKey(target);
+          if (seen.has(key)) {
+            ctx.addIssue({ code: "custom", path: [index], message: "is already in the list" });
+          }
+          seen.add(key);
+        });
+      })
+      .default([]),
+  })
+  .superRefine((entry, ctx) => {
+    if (entry.status === "final" && entry.evidence.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["evidence"], message: "a final decision needs at least one item or article" });
+    }
+  });
+
 export const packConfigSchema = z
   .strictObject({
     id: slug,
@@ -127,6 +169,8 @@ export const packConfigSchema = z
         });
       })
       .optional(),
+    /** What the watch concludes, on the pack's decision page; the page and its tab show only once it is written. */
+    decision: decision.optional(),
     terms: z.array(term).min(1, "must contain at least one term"),
     /** Terms that reject an entry of any source, even one that matches; optional for the same reason as `dates`. */
     exclude: z.array(term).optional(),
@@ -143,6 +187,16 @@ export const packConfigSchema = z
           code: "custom",
           path: ["dates", index, "axis"],
           message: `unknown axis "${entry.axis}", must be one of the pack axes`,
+        });
+      }
+    });
+    config.decision?.evidence.forEach((link, index) => {
+      const target = parseEvidence(link);
+      if (target?.kind === "article" && target.packId !== config.id) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["decision", "evidence", index],
+          message: `is an article of the pack "${target.packId}", not of this one`,
         });
       }
     });
@@ -259,6 +313,7 @@ export type AxisConfig = z.output<typeof axis>;
 export type PackConfig = z.output<typeof packConfigSchema>;
 export type KeyDate = z.output<typeof keyDate>;
 export type Readjustment = z.output<typeof readjustment>;
+export type Decision = z.output<typeof decision>;
 export type SourceConfig = z.output<typeof source>;
 export type RssSourceConfig = Extract<SourceConfig, { type: "rss" }>;
 export type SecFilingsSourceConfig = Extract<SourceConfig, { type: "sec-filings" }>;

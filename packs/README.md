@@ -37,6 +37,7 @@ An item has one of four states: `new` (in the inbox), `filtered` (kept for 90 da
 | `name` | `{ fr, en }` | yes | display | Name of the pack, shown on the inbox tabs and the sources page. |
 | `description` | `{ fr, en }` | yes | descriptive | One or two sentences on what the pack watches. |
 | `question` | `{ fr, en }` | no | display | The question the watch answers, shown at the top of the pack's pages and of its card on the home page. Without it, they show the description. |
+| `decision` | object | no | display | What the watch concludes, with what supports it, shown on the pack's decision page. Without it, there is no such page and the method page says that the decision is pending. See [Decision](#decision). |
 | `readjusted` | `YYYY-MM-DD` | no | display | The day the sources were last readjusted. Update it in the pull request of each readjustment: the private area reminds the next one a month later, and the method page shows it. |
 | `readjustments` | list | no | display | What each readjustment changed and why, shown in the log of the pack's method page. See [Readjustments](#readjustments). |
 | `terms` | list of strings | yes, at least one | behaviour | The gate: for a source with `filter: terms`, an entry must contain one of them. See [How terms match](#how-terms-match). |
@@ -122,6 +123,56 @@ How the log is built:
 - A source put back with the same `id` loses its removal date, so the removal leaves the log: the entry stays, and a new one can say that the source is back.
 - A removed source shows its keep rate over its last 30 days, the day of the removal included: the items kept, divided by those kept and discarded, by the date of the decision. When nothing was sorted, or nothing received, the log says so instead of giving a rate.
 - The sources removed because the whole pack was archived are not listed.
+
+### Decision
+
+A watch starts from a question and ends with a decision. `decision` adds a **Decision** tab to the public pages of the pack: one page that gives the `question`, what the watch found with its impact, then the decision.
+
+| Field | Type | Required | Effect | Description |
+|---|---|---|---|---|
+| `status` | `draft` or `final` | yes | display | `draft` while the watch is under way: the page is public and marked as provisional. `final` once the decision is made. |
+| `date` | day | yes | display | The day the decision was made, or the day the draft last changed, `YYYY-MM-DD`, without quotes. |
+| `text` | `{ fr, en }` | yes | display | The decision and its reasons. It is Markdown, like the articles; start the text with a vertical bar, as below, to write several paragraphs with an empty line between two. |
+| `evidence` | list of addresses | for `final` | display | The kept items and published articles of the pack that support the decision, in the order they are read. A draft may have none yet. |
+
+A complete example, for the `home-gardening` pack of [the example below](#a-small-example):
+
+```yaml
+question:
+  fr: Faut-il passer le potager en planches surélevées cette année ?
+  en: Should the vegetable garden move to raised beds this year?
+decision:
+  status: draft
+  date: 2027-03-30
+  text:
+    fr: |
+      Oui, pour **la moitié du potager** dès ce printemps.
+
+      Le sol argileux retarde les semis de trois semaines, et les essais lus montrent qu'une planche se réchauffe plus tôt. L'autre moitié reste en pleine terre, pour comparer.
+    en: |
+      Yes, for **half of the garden**, from this spring.
+
+      The clay soil delays sowing by three weeks, and the trials we read show that a raised bed warms up earlier. The other half stays in the ground, to compare.
+  evidence:
+    - https://vigie.example.org/fr/items/128
+    - https://vigie.example.org/fr/items/131
+    - https://vigie.example.org/fr/packs/home-gardening/articles/planches-et-sol-argileux
+```
+
+To name an item or an article, open its page on the site and copy the address from the browser:
+
+- an item: its public page, reached from the Selection tab (`/fr/items/128`), or its sheet in the members' area (`/fr/app/items/128`);
+- an article: its public page (`/fr/packs/<pack>/articles/<slug>`), so publish it first.
+
+Only the path counts. The site and the language are ignored: the French address also serves the English page, and `/fr/items/128` alone is enough. List a page once, in one language.
+
+What the page shows of the evidence comes from the database when it is read. An item shows its title, source, date, summary, impact and the sentence on that impact, as written in its sheet. An article shows its title, its date, its first lines and the highest impact among the items it cites. The excerpt of the feed never appears.
+
+**An item that does not exist, is no longer kept or belongs to another pack, and an article that is not published, are left out of the page**, without an error for the visitor. `packs:validate` cannot see it, as it has no database. The members see it in the private area: the number of hidden elements appears in the state of the watch on the Today page, and the sources page lists each address with the reason. The collector also prints them, in its log and in the summary of the run. Look at the sources page after the collection that follows the merge.
+
+`packs:validate` reports an unknown status (`decision.status: must be "draft" or "final"`), a missing language, a date that does not exist, an address that is neither an item nor an article (`decision.evidence[0]: must be the address of a kept item, ...`), an article of another pack, a page listed twice, and a final decision without evidence.
+
+Like the rest of the pack, the decision reaches the site at the next collection, which copies the files into the database.
 
 ## `sources.yml`
 
@@ -393,6 +444,7 @@ The collector copies the pack files into the database before every run, so the f
 | Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page and in the [log of the readjustments](#readjustments). Its items stay in the inbox. |
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |
 | Add, change or remove a key date | Shown on the calendar page and in the feed after the next run. Subscribed calendar apps update the event with the same `id` at their next refresh. |
+| Add, change or remove the decision | Shown on the decision page after the next run. Once removed, the page answers "not found" and its tab goes. |
 | Change `terms`, `exclude`, keywords or axes | Applies to the entries collected from then on. Stored items are not re-evaluated by the collector: a `new` item stays in the inbox with its axes, an axis that no longer exists is shown on old items under its id. A `filtered` item is promoted only if a feed returns it again and it now passes. To apply the change to the stored items too, run `npm run packs:refilter`, see below. |
 | Remove a pack folder | The pack is archived at the next run: no longer collected, its sources marked removed, gone from the private area (inbox, sources, retained items, digests, articles) and from the list of packs on the home page. Nothing is deleted: its public pages, items, digests and articles stay reachable by their address, with a note that the watch is archived. The run prints the archived packs. |
 | Put the folder back | The pack is restored with its history and its sources, as if it had never left. |

@@ -26,8 +26,13 @@ export type PublicPackView = PublicFilters & { page?: number };
 export type PublicNewsView = { axis?: string; format?: ItemFormat; page?: number };
 
 /** The tabs of a pack's public pages, in their order. */
-export const PACK_TABS = ["news", "selection", "calendar", "digests", "trends", "method"] as const;
+export const PACK_TABS = ["news", "selection", "calendar", "digests", "trends", "method", "decision"] as const;
 export type PackTab = (typeof PACK_TABS)[number];
+
+/** The tabs a pack shows: the decision has one only once it is written, since its page does not exist before. */
+export function packTabs(config: Pick<PackConfig, "decision">): PackTab[] {
+  return PACK_TABS.filter((target) => target !== "decision" || config.decision !== undefined);
+}
 
 /**
  * The `aria-current` of a pack tab: "page" on the tab of the page shown; "true" when the page sits under that tab
@@ -143,6 +148,11 @@ export function publicItemPath(locale: string, itemId: number): string {
 /** Path of the public method page of a pack (its question, axes and sources), for a locale. */
 export function publicMethodPath(locale: string, packId: string): string {
   return `/${locale}/packs/${encodeURIComponent(packId)}/method`;
+}
+
+/** Path of the public decision page of a pack, for a locale; it exists only when the pack has a decision. */
+export function publicDecisionPath(locale: string, packId: string): string {
+  return `/${locale}/packs/${encodeURIComponent(packId)}/decision`;
 }
 
 /** Path of the public key dates page of a pack, for a locale. */

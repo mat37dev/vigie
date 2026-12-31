@@ -6,6 +6,7 @@ import { renderReport } from "../src/collect/report";
 import { describeError, exitCodeFor, runCollect } from "../src/collect/run";
 import { syncPacks } from "../src/collect/sync";
 import { closeDb, getDb } from "../src/db/client";
+import { listEvidenceIssues, renderEvidenceIssues } from "../src/decision/queries";
 import { packsDir } from "../src/packs/dir";
 import { loadPacks } from "../src/packs/load";
 import { PackError } from "../src/packs/schema";
@@ -41,6 +42,20 @@ async function main(): Promise<void> {
       await appendFile(summaryFile, `${renderReport(report, "markdown")}\n`);
     }
     process.exitCode = exitCodeFor(report);
+
+    // `packs:validate` has no database: this run is the first to know that a decision cites something not public.
+    // It is a warning, and a failure here must not hide the result of the collection.
+    try {
+      const issues = renderEvidenceIssues(await listEvidenceIssues(db, packs.map(({ config }) => ({ id: config.id, config }))));
+      if (issues) {
+        console.warn(issues);
+        if (summaryFile) {
+          await appendFile(summaryFile, `\n\`\`\`\n${issues}\n\`\`\`\n`);
+        }
+      }
+    } catch (error) {
+      console.error(`Could not check the evidence of the decisions: ${describeError(error)}`);
+    }
 
     // Housekeeping that rides on the scheduled run. A failure here must not hide the result of the collection.
     try {

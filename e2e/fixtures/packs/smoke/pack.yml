@@ -5,6 +5,18 @@ name:
 description:
   fr: Pack de test de bout en bout, lu depuis un flux local.
   en: End-to-end test pack, read from a local feed.
+question:
+  fr: La fumée monte-t-elle ?
+  en: Does the smoke rise?
+# A draft that cites an item that does not exist: its page must stand, without it.
+decision:
+  status: draft
+  date: 2026-12-31
+  text:
+    fr: Oui, la fumée monte.
+    en: Yes, the smoke rises.
+  evidence:
+    - /fr/items/999999
 terms:
   - smoke
 axes: []

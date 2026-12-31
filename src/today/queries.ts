@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { digests, items, itemSheets, packs, sources } from "@/db/schema";
+import { listEvidenceIssues } from "@/decision/queries";
 import { addDays, currentWeek, weekBounds } from "@/digests/week";
 import { DISPLAY_TIME_ZONE } from "@/i18n/config";
 import { todayIn } from "@/public/calendar";
@@ -16,6 +17,8 @@ export type TodayHealth = {
   lastCollectionAt: Date | null;
   late: boolean;
   failingSources: number;
+  /** What the decisions of the packs cite and their public page has to hide. */
+  hiddenEvidence: number;
   kept: number;
   publishedDigests: number;
 };
@@ -108,6 +111,7 @@ export async function getToday(db: Db, member: { id: string; handle: string }, n
   const watched = sourceRecords.filter((source) => source.removedAt === null && source.type !== "manual");
   const failingSources = watched.filter((source) => source.lastStatus === "error").length;
   const health = await getHealth(db, packIds, failingSources, now);
+  const evidenceIssues = await listEvidenceIssues(db, configs);
 
   const sorting = new Map(sortRows.map((row) => [row.packId, row]));
   const crossChecks = countBy(crossRows);
@@ -158,10 +162,11 @@ export async function getToday(db: Db, member: { id: string; handle: string }, n
     return { day, count: perDay.get(day) ?? 0 };
   });
 
-  return { packIds, tasks, rhythm, health };
+  const hiddenEvidence = evidenceIssues.reduce((total, pack) => total + pack.issues.length, 0);
+  return { packIds, tasks, rhythm, health: { ...health, hiddenEvidence } };
 }
 
-async function getHealth(db: Db, packIds: string[], failingSources: number, now: Date): Promise<TodayHealth> {
+async function getHealth(db: Db, packIds: string[], failingSources: number, now: Date): Promise<Omit<TodayHealth, "hiddenEvidence">> {
   const lastCollectionAt = await getLastCollectionAt(db);
   if (packIds.length === 0) {
     return { lastCollectionAt, late: isCollectionLate(lastCollectionAt, now), failingSources, kept: 0, publishedDigests: 0 };
