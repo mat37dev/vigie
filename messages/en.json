@@ -456,14 +456,26 @@
     "owner": "Owner",
     "lastRun": "Last run",
     "status": "Status",
-    "error": "Error",
     "newItems": "To triage",
     "removed": "Removed",
     "never": "Never",
     "statusOk": "OK",
     "statusError": "Error",
-    "yes": "Yes",
-    "manual": "Added by hand"
+    "manual": "Added by hand",
+    "lastItem": "Last item",
+    "statusDown": "Down",
+    "statusSilent": "Silent",
+    "summary": "{count, plural, one {# source followed} other {# sources followed}}",
+    "summaryDown": "{count, plural, one {# down} other {# down}}",
+    "summarySilent": "{count, plural, one {# silent} other {# silent}}",
+    "summaryFailing": "{count, plural, one {# failed at the last attempt} other {# failed at the last attempt}}",
+    "legend": "Down: not read once for {down} days or more. Silent: the source answers, but brought nothing for {silent} days, or ever. After {failures} failures in a row, a source is tried once a day at most.",
+    "downFor": "{days, plural, one {Not read for # day} other {Not read for # days}}",
+    "neverRead": "{days, plural, one {Never read, added # day ago} other {Never read, added # days ago}}",
+    "failures": "{count, plural, one {# failure} other {# failures in a row}}",
+    "silentFor": "{days, plural, one {Nothing new for # day} other {Nothing new for # days}}",
+    "neverGave": "{days, plural, one {Nothing at all in # day} other {Nothing at all in # days}}",
+    "nothingNew": "All set aside or duplicates"
   },
   "Readjustment": {
     "title": "Readjustment",
@@ -985,6 +997,12 @@
         "text": "It takes up the items kept since Monday. To publish by Sunday, in French or in English.",
         "doneText": "This week's digest is published.",
         "action": "Write"
+      },
+      "sources": {
+        "title": "{count, plural, one {Look at # source} other {Look at # sources}}",
+        "down": "{count, plural, one {# down for {days} days or more.} other {# down for {days} days or more.}}",
+        "silent": "{count, plural, one {# of the official feed gives nothing any more.} other {# of the official feed give nothing any more.}}",
+        "action": "See the sources"
       },
       "readjust": {
         "title": "Readjust the {pack} sources",

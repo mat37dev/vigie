@@ -311,6 +311,26 @@ describe("runCollect", () => {
     expect(report.sources[0].error).toBe(row.lastError);
   });
 
+  it("counts the failures in a row, back to zero at the first success", async () => {
+    const packs = single();
+    let works = false;
+    const flaky: Connector = async () => {
+      if (!works) throw new ConnectorError("a", "HTTP 503");
+      return found([entry("a")]);
+    };
+    await collect(packs, flaky);
+    await collect(packs, flaky);
+    expect(await sourceRow("sf/a")).toMatchObject({ consecutiveFailures: 2, lastStatus: "error" });
+
+    works = true;
+    await collect(packs, flaky);
+    expect(await sourceRow("sf/a")).toMatchObject({ consecutiveFailures: 0, lastStatus: "ok" });
+
+    works = false;
+    await collect(packs, flaky);
+    expect(await sourceRow("sf/a")).toMatchObject({ consecutiveFailures: 1 });
+  });
+
   it("a missing connector is reported as a source error", async () => {
     const packs = single();
     await syncPacks(db, packs, NOW);

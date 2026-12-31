@@ -3,6 +3,7 @@ import type { ItemFormat } from "@/collect/format";
 import type { Db } from "@/db/client";
 import { itemReads, items, packs, readBatches, sources, type SourceStatus } from "@/db/schema";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
+import { listSourceRecords, type SourceState, sourceState } from "@/sources/health";
 import { matchesSearch } from "./search";
 
 export const INBOX_PAGE_SIZE = 50;
@@ -34,6 +35,15 @@ export type SourceHealth = {
   lastRunAt: Date | null;
   lastStatus: SourceStatus | null;
   lastError: string | null;
+  /** What to make of it: down, silent, or nothing special. */
+  state: SourceState;
+  /** Failed attempts since the last success. */
+  failures: number;
+  /** The last UTC day it gave an item that passed the filter, `YYYY-MM-DD`; null when it never did. */
+  lastNewDay: string | null;
+  /** The last UTC day it gave a link it had not given before, even one set aside or a duplicate. */
+  lastGivenDay: string | null;
+  /** Items waiting in the inbox. */
   newCount: number;
   removed: boolean;
   /** The source of the items added by hand, which is never fetched and belongs to nobody. */
@@ -335,27 +345,42 @@ export async function lastReadBatch(
   return row ?? null;
 }
 
-/** One row per source of the pack, removed ones included, with the outcome of its last run; removed ones last. */
-export async function listSourceHealth(db: Db, packId: string): Promise<SourceHealth[]> {
-  const rows = await db
-    .select({
-      id: sources.id,
-      name: sources.name,
-      owner: sources.owner,
-      lastRunAt: sources.lastRunAt,
-      lastStatus: sources.lastStatus,
-      lastError: sources.lastError,
-      // Written out by hand: in a single-table select the query builder drops table qualifiers, which
-      // would make the inner `source_id` and the outer `id` ambiguous.
-      newCount: sql<number>`(select count(*)::int from items as inbox_items where inbox_items.pack_id = ${packId} and inbox_items.source_id = "sources"."id" and inbox_items.state = 'new')`,
-      removedAt: sources.removedAt,
-      type: sources.type,
-    })
-    .from(sources)
-    .where(eq(sources.packId, packId))
-    // The source of the items added by hand is shown under a name of the interface, not its stored one: it comes
-    // after the feeds rather than at the place of that name.
-    .orderBy(sql`${sources.removedAt} is not null`, sql`${sources.type} = 'manual'`, asc(sources.name), asc(sources.id));
+/** Where a source stands in the list: those someone has to look at first, then the others. */
+const STATE_ORDER: Record<SourceState["kind"], number> = { down: 0, silent: 1, failing: 2, ok: 3, unread: 3 };
 
-  return rows.map(({ removedAt, type, ...row }) => ({ ...row, removed: removedAt !== null, manual: type === "manual" }));
+/**
+ * One row per source of the pack, removed ones included, with the outcome of its last attempt and its state at
+ * `now`. The sources down come first, then the silent ones, those whose last attempt failed and the others, in
+ * name order; then the source of the items added by hand, and the removed ones last.
+ */
+export async function listSourceHealth(db: Db, packId: string, now: Date): Promise<SourceHealth[]> {
+  const [records, waiting] = await Promise.all([
+    listSourceRecords(db, [packId]),
+    db
+      .select({ sourceId: items.sourceId, count: sql<number>`count(*)::int` })
+      .from(items)
+      .where(and(eq(items.packId, packId), eq(items.state, "new")))
+      .groupBy(items.sourceId),
+  ]);
+  const newCounts = new Map(waiting.map((row) => [row.sourceId, row.count]));
+
+  const rows = records.map((source) => ({
+    id: source.id,
+    name: source.name,
+    owner: source.owner,
+    lastRunAt: source.lastRunAt,
+    lastStatus: source.lastStatus,
+    lastError: source.lastError,
+    state: sourceState(source, now),
+    failures: source.consecutiveFailures,
+    lastNewDay: source.lastNewDay,
+    lastGivenDay: source.lastGivenDay,
+    newCount: newCounts.get(source.id) ?? 0,
+    removed: source.removedAt !== null,
+    manual: source.type === "manual",
+  }));
+  // The source of the items added by hand is shown under a name of the interface, not its stored one: it comes
+  // after the feeds rather than at the place of that name. The sort is stable, so the name order is kept.
+  const place = (row: SourceHealth) => (row.removed ? 20 : row.manual ? 10 : STATE_ORDER[row.state.kind]);
+  return rows.sort((a, b) => place(a) - place(b));
 }

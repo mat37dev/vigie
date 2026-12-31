@@ -9,6 +9,7 @@ import {
   type Source,
 } from "@/db/schema";
 import type { Pack, SourceConfig } from "@/packs/schema";
+import { isResting } from "./backoff";
 import type { Connector, RawEntry } from "./connectors";
 import { matchItem } from "./filter";
 import { itemFormat } from "./format";
@@ -30,7 +31,9 @@ const ERROR_MAX = 300;
  */
 export type SourceReport = {
   id: string;
-  status: "ok" | "error";
+  /** `skipped`: not tried at this run, because it failed many times in a row (see `isResting`). Neither read nor failed. */
+  status: "ok" | "error" | "skipped";
+  /** Why the source failed; for a skipped one, why its last attempt did. */
   error?: string;
   fetched: number;
   /** Entries stored as new items, among them the filtered items this source promoted. */
@@ -272,13 +275,15 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
     await addSourceStats(tx, row.id, now, { newCount: inserted, filteredCount: filtered, duplicateCount: duplicates });
     await tx
       .update(sourcesTable)
-      .set({ lastRunAt: now, lastSuccessAt: now, lastStatus: "ok", lastError: null })
+      .set({ lastRunAt: now, lastSuccessAt: now, lastStatus: "ok", lastError: null, consecutiveFailures: 0 })
       .where(eq(sourcesTable.id, row.id));
     return { inserted, filtered, duplicates, known: built.known + rows.length - stored.length };
   });
 
   return { id: row.id, status: "ok", fetched: entries.length, ...counts, tooOld, dropped };
 }
+
+const NOTHING = { fetched: 0, inserted: 0, filtered: 0, duplicates: 0, known: 0, tooOld: 0, dropped: 0 };
 
 /** Collect one source. A failure, from the connector or the database, becomes an error report. */
 async function collectSource(db: Db, job: Job, deps: CollectDeps): Promise<SourceReport> {
@@ -290,23 +295,17 @@ async function collectSource(db: Db, job: Job, deps: CollectDeps): Promise<Sourc
     try {
       await db
         .update(sourcesTable)
-        .set({ lastRunAt: now, lastStatus: "error", lastError: message })
+        .set({
+          lastRunAt: now,
+          lastStatus: "error",
+          lastError: message,
+          consecutiveFailures: sql`${sourcesTable.consecutiveFailures} + 1`,
+        })
         .where(eq(sourcesTable.id, job.row.id));
     } catch {
       // The report still carries the error; a failing bookkeeping write must not stop the other sources.
     }
-    return {
-      id: job.row.id,
-      status: "error",
-      error: message,
-      fetched: 0,
-      inserted: 0,
-      filtered: 0,
-      duplicates: 0,
-      known: 0,
-      tooOld: 0,
-      dropped: 0,
-    };
+    return { id: job.row.id, status: "error", error: message, ...NOTHING };
   }
 }
 
@@ -337,12 +336,17 @@ async function loadJobs(db: Db, packs: Pack[]): Promise<Job[]> {
 
 /**
  * Fetch every source of the given packs and store what is new. The packs must have been synced first
- * (`syncPacks`): a source without a database row is not collected.
+ * (`syncPacks`): a source without a database row is not collected. A source that failed many times in a row is
+ * left alone between its spaced attempts: nothing is written about it, and it counts neither as read nor as failed.
  */
 export async function runCollect(db: Db, packs: Pack[], deps: CollectDeps): Promise<CollectReport> {
   const startedAt = deps.now();
   const jobs = await loadJobs(db, packs);
-  const sources = await mapWithLimit(jobs, SOURCE_CONCURRENCY, (job) => collectSource(db, job, deps));
+  const sources = await mapWithLimit(jobs, SOURCE_CONCURRENCY, (job) =>
+    isResting(job.row, startedAt)
+      ? Promise.resolve<SourceReport>({ id: job.row.id, status: "skipped", error: job.row.lastError ?? undefined, ...NOTHING })
+      : collectSource(db, job, deps),
+  );
 
   const finishedAt = deps.now();
   const cutoff = new Date(finishedAt.getTime() - FILTERED_RETENTION_DAYS * DAY_MS);
@@ -360,8 +364,8 @@ export async function runCollect(db: Db, packs: Pack[], deps: CollectDeps): Prom
   return { startedAt, finishedAt, sources };
 }
 
-/** 1 when every source failed (and there was at least one), else 0. */
+/** 1 when no source could be read (and there was at least one), else 0. A skipped source was not read. */
 export function exitCodeFor(report: CollectReport): 0 | 1 {
   const { sources } = report;
-  return sources.length > 0 && sources.every((source) => source.status === "error") ? 1 : 0;
+  return sources.length > 0 && !sources.some((source) => source.status === "ok") ? 1 : 0;
 }

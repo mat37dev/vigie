@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { itemReads, items, packs } from "@/db/schema";
+import { itemReads, items, packs, sourceStats } from "@/db/schema";
 import {
   discardItem,
   lastDiscard,
@@ -231,6 +231,8 @@ describe("listSourceHealth", () => {
         lastRunAt: daysAgo(1),
         lastStatus: "error",
         lastError: "HTTP 503",
+        lastSuccessAt: daysAgo(3),
+        consecutiveFailures: 5,
       },
       { key: "healthy", name: "Healthy feed", lastRunAt: daysAgo(0), lastStatus: "ok" },
       { key: "never", name: "Never run" },
@@ -243,7 +245,7 @@ describe("listSourceHealth", () => {
     await addItem(db, "health", { sourceKey: "gone" });
     await addItem(db, PACK, { sourceKey: "feed" });
 
-    const health = await listSourceHealth(db, "health");
+    const health = await listSourceHealth(db, "health", daysAgo(0));
 
     expect(health).toEqual([
       {
@@ -253,6 +255,10 @@ describe("listSourceHealth", () => {
         lastRunAt: daysAgo(1),
         lastStatus: "error",
         lastError: "HTTP 503",
+        state: { kind: "down", days: 3, never: false },
+        failures: 5,
+        lastNewDay: null,
+        lastGivenDay: null,
         newCount: 1,
         removed: false,
         manual: false,
@@ -264,6 +270,10 @@ describe("listSourceHealth", () => {
         lastRunAt: daysAgo(0),
         lastStatus: "ok",
         lastError: null,
+        state: { kind: "ok" },
+        failures: 0,
+        lastNewDay: null,
+        lastGivenDay: null,
         newCount: 2,
         removed: false,
         manual: false,
@@ -275,6 +285,10 @@ describe("listSourceHealth", () => {
         lastRunAt: null,
         lastStatus: null,
         lastError: null,
+        state: { kind: "unread" },
+        failures: 0,
+        lastNewDay: null,
+        lastGivenDay: null,
         newCount: 0,
         removed: false,
         manual: false,
@@ -286,10 +300,42 @@ describe("listSourceHealth", () => {
         lastRunAt: daysAgo(6),
         lastStatus: "ok",
         lastError: null,
+        state: { kind: "ok" },
+        failures: 0,
+        lastNewDay: null,
+        lastGivenDay: null,
         newCount: 1,
         removed: true,
         manual: false,
       },
+    ]);
+  });
+
+  it("puts the sources to look at first: down, silent, then those whose last attempt failed", async () => {
+    const now = daysAgo(0);
+    const read = { firstSeenAt: daysAgo(90), lastRunAt: now, lastSuccessAt: now, lastStatus: "ok" } as const;
+    await addPack(db, "order", [
+      { key: "a-ok", ...read },
+      { key: "b-failing", ...read, lastSuccessAt: daysAgo(1), lastStatus: "error", consecutiveFailures: 2 },
+      { key: "c-silent", ...read },
+      { key: "d-down", ...read, lastSuccessAt: daysAgo(4), lastStatus: "error", consecutiveFailures: 8 },
+      { key: "e-gone", ...read, lastSuccessAt: daysAgo(9), lastStatus: "error", consecutiveFailures: 8, removedAt: daysAgo(5) },
+      { key: "f-ok", ...read },
+    ]);
+    const today = now.toISOString().slice(0, 10);
+    await db
+      .insert(sourceStats)
+      .values(["a-ok", "b-failing", "d-down", "f-ok"].map((key) => ({ sourceId: `order/${key}`, day: today, newCount: 1 })));
+
+    const health = await listSourceHealth(db, "order", now);
+
+    expect(health.map((source) => [source.id, source.state.kind])).toEqual([
+      ["order/d-down", "down"],
+      ["order/c-silent", "silent"],
+      ["order/b-failing", "failing"],
+      ["order/a-ok", "ok"],
+      ["order/f-ok", "ok"],
+      ["order/e-gone", "failing"],
     ]);
   });
 });

@@ -70,6 +70,8 @@ export const sources = pgTable("sources", {
   lastSuccessAt: timestamptz("last_success_at"),
   lastStatus: text("last_status", { enum: SOURCE_STATUSES }),
   lastError: text("last_error"),
+  /** Failed attempts since the last success. From a number of them on, the attempts are spaced (`isResting`). */
+  consecutiveFailures: integer("consecutive_failures").notNull().default(0),
 });
 
 export const items = pgTable(
