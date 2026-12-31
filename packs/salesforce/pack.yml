@@ -8,6 +8,42 @@ description:
 question:
   fr: Où investir son temps de formation et de développement Salesforce ?
   en: Where should Salesforce learning and development time go?
+decision:
+  status: draft
+  date: 2026-12-31
+  text:
+    fr: |
+      **D'abord les bases de la plateforme et la sécurité des accès, ensuite l'ouverture aux agents par MCP, enfin la construction et le test d'agents Agentforce.**
+
+      1. **Apex, Flow, LWC et modèle de droits.** Les outils génèrent déjà des Flows et des applications entières, et un assistant extérieur fait parfois mieux que celui de Salesforce. Il faut donc savoir relire et corriger ce qu'ils produisent. Quand l'utilisateur travaille depuis Claude ou ChatGPT, ce sont les droits et les règles de la plateforme qui protègent les données.
+      2. **Serveurs MCP, identité des agents, applications connectées.** En 2026, Salesforce a rendu ses fonctions accessibles hors de son interface. Savoir choisir entre MCP et l'API REST, et limiter ce qu'un agent peut faire, servira quel que soit l'assistant retenu par l'entreprise.
+      3. **Agent Script et tests d'agents.** Le sujet a une échéance : les agents quittent GPT-4.1 entre janvier et mars 2027, et leur comportement change. Il passe pourtant en troisième, car peu d'entreprises disent encore tirer une valeur importante d'Agentforce.
+
+      **Ce que nous laissons de côté pour l'instant :** une spécialisation Marketing Cloud, dont la gamme change au rythme des rachats, et l'apprentissage poussé d'un seul assistant de code.
+
+      **Ce qui nous ferait changer d'avis :** une hausse nette de la valeur constatée d'Agentforce dans les enquêtes de 2027, ou des offres d'emploi qui demandent d'abord des compétences en agents. Nos sources disent encore peu de choses sur l'emploi : c'est le point à compléter avant la version définitive.
+    en: |
+      **First the foundations of the platform and access security, then opening it to agents through MCP, and last building and testing Agentforce agents.**
+
+      1. **Apex, Flow, LWC and the permission model.** Tools already generate Flows and whole applications, and an outside assistant sometimes does better than Salesforce's own. So we need to be able to review and correct what they produce. When users work from Claude or ChatGPT, the permissions and rules of the platform are what protects the data.
+      2. **MCP servers, agent identity, connected apps.** In 2026 Salesforce made its features available outside its own interface. Knowing when to use MCP or the REST API, and how to limit what an agent can do, will be useful whichever assistant a company picks.
+      3. **Agent Script and agent testing.** This one has a deadline: agents leave GPT-4.1 between January and March 2027, and their behaviour changes. It still comes third, because few companies say they get significant value from Agentforce yet.
+
+      **What we leave aside for now:** specialising in Marketing Cloud, whose range changes with each acquisition, and learning a single coding assistant in depth.
+
+      **What would change our mind:** a clear rise in the value companies report from Agentforce in the 2027 surveys, or job offers that ask for agent skills first. Our sources still say little about jobs: that is the point to complete before the final version.
+  evidence:
+    - https://vigie-tech.vercel.app/fr/items/9778
+    - https://vigie-tech.vercel.app/fr/items/7955
+    - https://vigie-tech.vercel.app/fr/items/6942
+    - https://vigie-tech.vercel.app/fr/items/15277
+    - https://vigie-tech.vercel.app/fr/items/5
+    - https://vigie-tech.vercel.app/fr/items/8499
+    - https://vigie-tech.vercel.app/fr/items/21207
+    - https://vigie-tech.vercel.app/fr/items/11667
+    - https://vigie-tech.vercel.app/fr/items/11423
+    - https://vigie-tech.vercel.app/fr/items/7056
+    - https://vigie-tech.vercel.app/fr/items/24166
 readjusted: 2026-12-31
 readjustments:
   - date: 2026-12-31
