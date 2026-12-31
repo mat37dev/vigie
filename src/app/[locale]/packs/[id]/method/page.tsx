@@ -2,33 +2,26 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { PublicSourceList, type PublicSourceEntry } from "@/components/public-source-list";
 import { ReadjustmentList } from "@/components/readjustment-list";
 import { pageFrame, pageTitle, sectionLabel } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
 import { axisKeywords, formatDay, formatRate, groupPublicSources, readjustmentEntries } from "@/public/method";
-import { parsePackId, publicCalendarPath, publicDecisionPath, publicMethodPath, publicSelectionPath } from "@/public/params";
-import { getPublicPack, listPublicSources, type PublicSource } from "@/public/queries";
-import { getReadjustmentLog } from "@/sources/readjustment-log";
+import { publicCalendarPath, publicDecisionPath, publicMethodPath, publicSelectionPath } from "@/public/params";
+import type { PublicSource } from "@/public/queries";
+import { requestMethod, requestPack } from "@/public/request";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
 };
 
-// The metadata and the page read the same pack: one query per request.
-const loadPack = cache(async (id: string) => {
-  const packId = parsePackId(id);
-  return packId === null ? null : getPublicPack(getDb(), packId);
-});
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
@@ -46,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * How a pack is built, readable without an account: its question, its axes and its sources, with the share of
  * each source's items that members kept, then the log of what changed in the sources and why. Like the other
- * public pages, the header is static and the pack is read at request time, so a new decision moves the rates at once.
+ * public pages, the header is static and the rest comes from their cache, which each decision of a member expires.
  */
 export default async function PublicMethodPage({ params }: Props) {
   const locale = await getLocale();
@@ -63,14 +56,14 @@ export default async function PublicMethodPage({ params }: Props) {
 
 async function MethodContent({ params }: Props) {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
   const t = await getTranslations({ locale, namespace: "PublicMethod" });
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
   const name = localized(pack.config.name, locale);
-  const [sources, log] = await Promise.all([listPublicSources(getDb(), pack.id), getReadjustmentLog(getDb(), pack)]);
+  const { sources, log } = await requestMethod(pack.id);
   const { categories, removed } = groupPublicSources(sources);
   const sourceCount = categories.reduce((total, group) => total + group.sources.length, 0);
 

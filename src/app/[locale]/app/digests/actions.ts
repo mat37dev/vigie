@@ -13,6 +13,7 @@ import { readDigestForm } from "@/digests/input";
 import { digestPath, digestsPath } from "@/digests/paths";
 import { formatWeek } from "@/digests/week";
 import { parseLocale } from "@/inbox/params";
+import { changePublicPages } from "@/public/expire";
 import { siteOrigin } from "@/public/metadata";
 
 /** What the digest form submitted, sent back with a refused save so that nothing typed is lost. */
@@ -70,9 +71,11 @@ export async function startDigest(formData: FormData): Promise<void> {
 export async function saveDigest(_previous: DigestActionState | null, formData: FormData): Promise<DigestActionState> {
   const locale = parseLocale(formData.get("locale"));
   const fields = readDigestForm(formData);
-  const result = await saveDigestCommand(
-    { db: getDb(), getUser: currentUser, now: () => new Date(), announce: (digest) => announceDigest(discordDeps(), digest) },
-    { digest: formData.get("digest"), publish: formData.get("intent") === "publish", fields },
+  const result = await changePublicPages(() =>
+    saveDigestCommand(
+      { db: getDb(), getUser: currentUser, now: () => new Date(), announce: (digest) => announceDigest(discordDeps(), digest) },
+      { digest: formData.get("digest"), publish: formData.get("intent") === "publish", fields },
+    ),
   );
   if (result.status === "forbidden") {
     redirect(loginPath(locale));

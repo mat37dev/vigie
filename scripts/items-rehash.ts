@@ -3,6 +3,7 @@ import "./load-env";
 import { parseRehashArgs, renderRehash, runRehash } from "../src/collect/rehash";
 import { describeError } from "../src/collect/run";
 import { closeDb, getDb } from "../src/db/client";
+import { refreshPublicPages } from "../src/public/refresh";
 
 const USAGE = "Usage: npm run items:rehash [-- --apply]";
 
@@ -22,6 +23,9 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   } finally {
     await closeDb();
+    if (args.apply) {
+      await refreshPublicPages({ env: process.env, fetch, log: console.log, warn: console.warn });
+    }
   }
 }
 

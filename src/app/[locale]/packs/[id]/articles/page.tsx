@@ -2,35 +2,27 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { publicArticlePath, publicArticlesPath } from "@/articles/paths";
-import { listPublishedArticles, PUBLIC_ARTICLES_PAGE_SIZE } from "@/articles/queries";
+import { PUBLIC_ARTICLES_PAGE_SIZE } from "@/articles/queries";
 import { LangBadge } from "@/components/lang-badge";
 import { LastPageLink, Pagination } from "@/components/pagination";
 import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { pageFrame, pageTitle } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
 import { publicMetadata } from "@/public/metadata";
-import { parsePackId } from "@/public/params";
-import { getPublicPack } from "@/public/queries";
+import { requestArticles, requestPack } from "@/public/request";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-// The metadata and the page read the same pack: one query per request.
-const loadPack = cache(async (id: string) => {
-  const packId = parsePackId(id);
-  return packId === null ? null : getPublicPack(getDb(), packId);
-});
-
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
@@ -48,7 +40,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 
 /**
  * The published articles of a pack, the latest published first, readable without an account. Drafts never
- * show. The list is read at request time, so an article appears as soon as it is published.
+ * show. Publishing one expires the cache of the public pages, so it appears at the next visit.
  */
 export default async function PublicArticlesPage({ params, searchParams }: Props) {
   const locale = await getLocale();
@@ -65,14 +57,14 @@ export default async function PublicArticlesPage({ params, searchParams }: Props
 
 async function ArticlesContent({ params, searchParams }: Props) {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
   const page = parsePage(firstValue((await searchParams).page));
   const t = await getTranslations({ locale, namespace: "PublicArticles" });
   const name = localized(pack.config.name, locale);
-  const { articles, total } = await listPublishedArticles(getDb(), pack.id, page);
+  const { articles, total } = await requestArticles(pack.id, page);
   const lastPage = Math.max(1, Math.ceil(total / PUBLIC_ARTICLES_PAGE_SIZE));
 
   return (

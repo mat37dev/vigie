@@ -3,8 +3,9 @@ import { parseRssFeed } from "feedsmith";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { articles, digests, items, itemSheets, type NewItem } from "@/db/schema";
-import { FEED_SIZE, packFeedResponse } from "@/public/feed";
+import { FEED_SIZE, listFeedItems, packFeedResponse } from "@/public/feed";
 import { publicMetadata } from "@/public/metadata";
+import { getPublicPack } from "@/public/queries";
 import { buildRss, rssDate, xmlText } from "@/public/rss";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack, addUser } from "../helpers/inbox";
@@ -128,7 +129,14 @@ describe("packFeedResponse", () => {
     return id;
   }
 
-  const respond = (id = PACK, locale = "fr") => packFeedResponse({ db, locale, id, origin: ORIGIN, texts });
+  const respond = (id = PACK, locale = "fr") => packFeedResponse({
+      loadPack: (packId) => getPublicPack(db, packId),
+      listItems: (pack, words) => listFeedItems(db, pack, { locale, origin: ORIGIN, texts: words }),
+      locale,
+      id,
+      origin: ORIGIN,
+      texts,
+    });
 
   it("answers a real 404 for an unknown or malformed pack", async () => {
     expect((await respond("nope")).status).toBe(404);

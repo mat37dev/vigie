@@ -19,6 +19,7 @@ import {
 } from "@/inbox/commands";
 import { parseLocale } from "@/inbox/params";
 import type { UndoResult } from "@/inbox/undo";
+import { changePublicPages } from "@/public/expire";
 import {
   editSheetCommand,
   keepCommand,
@@ -37,7 +38,10 @@ function deps(): CommandDeps {
   return { db: getDb(), getUser: async () => getSessionUser(await headers()) };
 }
 
-/** Sends a caller without a session to the login page; otherwise revalidates the pages an item appears on. */
+/**
+ * Sends a caller without a session to the login page; otherwise revalidates the private pages an item appears on. The
+ * public ones have a cache of their own: an action that changes them wraps its command in `changePublicPages`.
+ */
 function settle(result: { status: string }, locale: string): void {
   if (result.status === "forbidden") {
     redirect(loginPath(locale));
@@ -81,22 +85,23 @@ async function finishSheet(
   formData: FormData,
 ): Promise<SheetActionState> {
   const locale = parseLocale(formData.get("locale"));
-  const result = await command(deps(), { item: formData.get("item"), sheet: readSheetForm(formData) });
+  const input = { item: formData.get("item"), sheet: readSheetForm(formData) };
+  const result = await changePublicPages(() => command(deps(), input));
   settle(result, locale);
   goBack(result, formData, locale);
   return result.status === "done" ? result : { ...result, values: sheetFormFromData(formData) };
 }
 
-/** Discards an item of the inbox. */
+/** Discards an item of the inbox: it leaves the official feed, if it was there. */
 export async function discard(formData: FormData): Promise<void> {
-  await finish(discardCommand, formData);
+  await finish((deps, input) => changePublicPages(() => discardCommand(deps, input)), formData);
 }
 
 /** Discards the items a form lists: the selection, or the items of a source the member was shown the number of. */
 export async function discardMany(formData: FormData): Promise<void> {
   const locale = parseLocale(formData.get("locale"));
   const input = { pack: formData.get("pack"), items: formData.get("items"), source: formData.get("source") };
-  settle(await discardManyCommand(deps(), input), locale);
+  settle(await changePublicPages(() => discardManyCommand(deps(), input)), locale);
 }
 
 /** The items of a source still to triage, for the member to confirm that they go. */
@@ -135,7 +140,8 @@ export async function markShownRead(formData: FormData): Promise<void> {
  */
 export async function undo(_previous: UndoResult | null, formData: FormData): Promise<UndoResult> {
   const locale = parseLocale(formData.get("locale"));
-  const result = await undoCommand(deps(), { kind: formData.get("kind"), id: formData.get("id") });
+  const input = { kind: formData.get("kind"), id: formData.get("id") };
+  const result = await changePublicPages(() => undoCommand(deps(), input));
   settle(result, locale);
   const key = formData.get("key");
   return { status: result.status === "done" ? "done" : "stale", key: typeof key === "string" ? key : "" };
@@ -154,7 +160,7 @@ export async function updateSheet(_previous: SheetActionState | null, formData: 
 /** Puts a retained item back in the inbox; its sheet is kept. Goes back to the form's `returnTo`, if any. */
 export async function returnToInbox(formData: FormData): Promise<void> {
   const locale = parseLocale(formData.get("locale"));
-  const result = await returnToInboxCommand(deps(), { item: formData.get("item") });
+  const result = await changePublicPages(() => returnToInboxCommand(deps(), { item: formData.get("item") }));
   settle(result, locale);
   goBack(result, formData, locale);
 }

@@ -1,32 +1,23 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { AxesBlock, DailyBlock, FunnelBlock, LangsBlock, RisingBlock } from "@/components/pack-charts";
 import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { pageFrame, pageTitle } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
-import { parsePackId, publicTrendsPath } from "@/public/params";
-import { getPublicPack } from "@/public/queries";
-import { getPackStats, listFirstCollected } from "@/stats/queries";
+import { publicTrendsPath } from "@/public/params";
+import { requestPack, requestTrends } from "@/public/request";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
 };
 
-// The metadata and the page read the same pack: one query per request.
-const loadPack = cache(async (id: string) => {
-  const packId = parsePackId(id);
-  return packId === null ? null : getPublicPack(getDb(), packId);
-});
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
@@ -60,19 +51,12 @@ export default async function PublicTrendsPage({ params }: Props) {
 
 async function Trends({ params }: Props) {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
-  await connection();
   const t = await getTranslations({ locale, namespace: "PublicTrends" });
-  const db = getDb();
-  const now = new Date();
-  const firstCollectedAt = (await listFirstCollected(db, [pack.id])).get(pack.id) ?? null;
-  const [month, quarter] = await Promise.all([
-    getPackStats(db, { pack, firstCollectedAt, now, days: 30, parts: ["rising", "daily", "byAxis"] }),
-    getPackStats(db, { pack, firstCollectedAt, now, days: 90, parts: ["funnel", "langs"] }),
-  ]);
+  const { month, quarter } = await requestTrends(pack.id);
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>

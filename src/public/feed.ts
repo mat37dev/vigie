@@ -6,7 +6,7 @@ import { publicDigestPath } from "@/digests/paths";
 import { localized } from "@/inbox/format";
 import { parsePackId, publicFeedPath, publicItemPath, publicPackPath } from "./params";
 import { markdownToText, shorten } from "./plain-text";
-import { getPublicPack, type PublicPack } from "./queries";
+import type { PublicPack } from "./queries";
 import { buildRss, type RssItem } from "./rss";
 
 /*
@@ -107,23 +107,25 @@ const notFound = () => new Response("Not found", { status: 404, headers: { "Cont
 
 /**
  * The response of the feed address of a pack: the RSS document, or a real 404 for an address that names no
- * pack. Kept apart from the route so that it runs against a test database.
+ * pack. Kept apart from the route, which gives it the cached reads, so that it runs against a test database.
  */
 export async function packFeedResponse({
-  db,
+  loadPack,
+  listItems,
   locale,
   id,
   origin,
   texts,
 }: {
-  db: Db;
+  loadPack: (packId: string) => Promise<PublicPack | null>;
+  listItems: (pack: PublicPack, texts: FeedTexts) => Promise<RssItem[]>;
   locale: string;
   id: string;
   origin: string;
   texts: (pack: PublicPack) => Promise<FeedTexts>;
 }): Promise<Response> {
   const packId = parsePackId(id);
-  const pack = packId === null ? null : await getPublicPack(db, packId);
+  const pack = packId === null ? null : await loadPack(packId);
   if (!pack) {
     return notFound();
   }
@@ -134,7 +136,7 @@ export async function packFeedResponse({
     description: localized(pack.config.description, locale),
     language: locale,
     self: `${origin}${publicFeedPath(locale, pack.id)}`,
-    items: await listFeedItems(db, pack, { locale, origin, texts: words }),
+    items: await listItems(pack, words),
   });
   return new Response(body, {
     headers: {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { PackTabs } from "@/components/pack-tabs";
 import { LastPageLink, Pagination } from "@/components/pagination";
 import { PublicHeader } from "@/components/public-header";
@@ -17,17 +17,14 @@ import {
   toggleGroup,
   toggleLink,
 } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
-import { periodStart, RETAINED_PERIODS, SOURCE_LANGS } from "@/retained/params";
-import { listRetainedTags } from "@/retained/queries";
+import { RETAINED_PERIODS, SOURCE_LANGS } from "@/retained/params";
 import { CRITERIA } from "@/sheets/fields";
 import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
 import {
   hasPublicFilters,
-  parsePackId,
   parsePublicFilters,
   publicFeedPath,
   publicItemPath,
@@ -35,7 +32,8 @@ import {
   type PublicFilters,
   type PublicPackView,
 } from "@/public/params";
-import { getPublicPack, listPublicItems, PUBLIC_PAGE_SIZE } from "@/public/queries";
+import { PUBLIC_PAGE_SIZE } from "@/public/queries";
+import { requestPack, requestSelection } from "@/public/request";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
@@ -48,12 +46,6 @@ const filterLabel = "flex min-w-44 max-w-xs flex-1 flex-col gap-1 text-sm font-b
 const axisChip =
   "inline-flex min-h-9 items-center rounded-full border border-line-strong px-3 text-sm text-ink no-underline hover:bg-hover aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:font-bold aria-[current=true]:text-paper";
 
-// The metadata and the page read the same pack: one query per request.
-const loadPack = cache(async (id: string) => {
-  const packId = parsePackId(id);
-  return packId === null ? null : getPublicPack(getDb(), packId);
-});
-
 /** The view an address asks for: its known filters and its page. */
 function viewOf(query: Query, axes: readonly string[]): { filters: PublicFilters; page: number } {
   return { filters: parsePublicFilters(query, axes), page: parsePage(firstValue(query.page)) };
@@ -61,7 +53,7 @@ function viewOf(query: Query, axes: readonly string[]): { filters: PublicFilters
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
@@ -81,8 +73,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 
 /**
  * The selection of a pack: its retained items with what their sheet says, readable without an account. The
- * header needs no data and is part of the static shell; the list reads the database at request time, so a
- * kept, edited or returned item shows at once, without a cache to invalidate.
+ * header needs no data and is part of the static shell; the list comes from the cache of the public
+ * pages, which every change of a member expires: a kept, edited or returned item shows at the next visit.
  */
 export default async function PublicSelectionPage({ params, searchParams }: Props) {
   const locale = await getLocale();
@@ -99,7 +91,7 @@ export default async function PublicSelectionPage({ params, searchParams }: Prop
 
 async function PackContent({ params, searchParams }: Props) {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
@@ -110,21 +102,10 @@ async function PackContent({ params, searchParams }: Props) {
   const feed = await getTranslations({ locale, namespace: "PublicFeed" });
   const formats = await getTranslations({ locale, namespace: "Formats" });
   const kept = await getTranslations({ locale, namespace: "PublicItem" });
-  const db = getDb();
 
   const axes = pack.config.axes.map((axis) => ({ id: axis.id, name: localized(axis.name, locale) }));
   const { filters, page } = viewOf(query, axes.map((axis) => axis.id));
-  const [{ items, total, packTotal }, tags] = await Promise.all([
-    listPublicItems(db, {
-      packId: pack.id,
-      page,
-      axis: filters.axis,
-      tag: filters.tag,
-      lang: filters.lang,
-      since: periodStart(filters.period, new Date()),
-    }),
-    listRetainedTags(db, pack.id),
-  ]);
+  const { items, total, packTotal, tags } = await requestSelection(pack.id, filters, page);
 
   const lastPage = Math.max(1, Math.ceil(total / PUBLIC_PAGE_SIZE));
   const pathOf = (view: PublicPackView) => publicSelectionPath(locale, pack.id, view);

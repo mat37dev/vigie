@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { FunnelChart } from "@/components/charts/funnel-chart";
 import { NotEnoughData } from "@/components/charts/not-enough-data";
@@ -9,11 +8,10 @@ import { RisingList } from "@/components/charts/rising-list";
 import { HomeFeedList } from "@/components/home-feed-list";
 import { PublicHeader } from "@/components/public-header";
 import { button, pageFrame } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { formatDate, formatDateTime, localized } from "@/inbox/format";
 import { CRITERIA } from "@/sheets/fields";
-import { getHomeCards, type HomeCard } from "@/public/home";
-import { requestPublicPacks } from "@/public/request-packs";
+import type { HomeCard } from "@/public/home";
+import { requestHome, requestPublicPacks } from "@/public/request";
 import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
 import {
@@ -24,7 +22,7 @@ import {
   publicSiteMethodPath,
   REPOSITORY,
 } from "@/public/params";
-import { getPackStats, getSiteTotals, listFirstCollected, MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
+import { MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
 import { RISING_MIN_DAYS } from "@/stats/rising";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -44,7 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * The front page of the watch: the figures of the site, a card per pack with what the team featured and the
  * latest of its official feed, what is rising and the sorting funnel of each pack, then the open source notice.
- * The packs and their figures are read at request time, inside a Suspense boundary: the frame stays static.
+ * The packs and their figures come from the cache of the public pages, inside a Suspense boundary: the frame stays
+ * static.
  */
 export default async function HomePage() {
   const locale = await getLocale();
@@ -74,29 +73,13 @@ export default async function HomePage() {
 }
 
 async function Front({ locale }: { locale: string }) {
-  await connection();
   const t = await getTranslations({ locale, namespace: "Home" });
-  const db = getDb();
-  const now = new Date();
-  const followed = await requestPublicPacks();
-  const [cards, totals, firstCollected] = await Promise.all([
-    getHomeCards(db, followed),
-    getSiteTotals(db),
-    listFirstCollected(db, followed.map((pack) => pack.id)),
-  ]);
-  // One window per pack: the funnel covers 30 days, and the rising terms read the last two weeks whatever the window.
-  const stats = await Promise.all(
-    cards.map(async (card) => ({
-      card,
-      month: await getPackStats(db, {
-        pack: card.pack,
-        firstCollectedAt: firstCollected.get(card.pack.id) ?? null,
-        now,
-        days: 30,
-        parts: ["rising", "funnel"],
-      }),
-    })),
-  );
+  const [followed, { totals, packs: shown }] = await Promise.all([requestPublicPacks(), requestHome()]);
+  const stats = followed.flatMap((pack) => {
+    const found = shown.find((entry) => entry.packId === pack.id);
+    return found ? [{ card: { pack, featured: found.featured, feed: found.feed }, month: found.month }] : [];
+  });
+  const cards = stats.map(({ card }) => card);
   const names = cards.map((card) => localized(card.pack.config.name, locale));
   const packs = new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
 

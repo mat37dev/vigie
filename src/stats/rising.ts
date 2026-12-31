@@ -1,4 +1,5 @@
 import { compileTerm, fold, termKey } from "@/collect/filter";
+import { addDays, startOfDay } from "@/digests/week";
 import type { PackConfig } from "@/packs/schema";
 
 /*
@@ -12,9 +13,6 @@ export const RISING_LIMIT = 5;
 export const RISING_MIN_COUNT = 3;
 /** Days of items a pack needs before its rising terms mean anything: this week and a full week before it. */
 export const RISING_MIN_DAYS = 14;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const WEEK_MS = 7 * DAY_MS;
 
 /** A term of the pack with the number of titles holding it this week and the week before. */
 export type RisingTerm = { term: string; current: number; previous: number };
@@ -44,23 +42,27 @@ function shownTerm(word: string): string {
 }
 
 /**
- * The terms whose share of titles rose from the week before `now` (the 7 days before it, excluded, to `now`
- * included) compared with the 7 days before that; at least `RISING_MIN_COUNT` titles this week. Ranked by rise of
- * share, then by count this week, then by name; `RISING_LIMIT` at most. A term is shown as written in the pack,
- * a prefix term with an ellipsis instead of its `*` (see `shownTerm`).
+ * The terms whose share of titles rose over the 7 days in Paris that end with `today`, compared with the 7 days
+ * before them; at least `RISING_MIN_COUNT` titles this week. Whole days, like the other charts: the result depends
+ * on the day alone, so it can be kept for the day. Ranked by rise of share, then by count this week, then by name;
+ * `RISING_LIMIT` at most. A term is shown as written in the pack, a prefix term with an ellipsis instead of its `*`
+ * (see `shownTerm`).
  */
 export function risingTerms(
   titles: ReadonlyArray<{ title: string; collectedAt: Date }>,
   vocabulary: readonly string[],
-  now: Date,
+  today: string,
 ): RisingTerm[] {
-  const end = now.getTime();
+  const startOf = (day: string) => startOfDay(day).getTime();
+  const end = startOf(addDays(today, 1));
+  const thisWeek = startOf(addDays(today, -6));
+  const weekBefore = startOf(addDays(today, -13));
   const current: string[] = [];
   const previous: string[] = [];
   for (const { title, collectedAt } of titles) {
     const at = collectedAt.getTime();
-    if (at > end - WEEK_MS && at <= end) current.push(fold(title));
-    else if (at > end - 2 * WEEK_MS && at <= end - WEEK_MS) previous.push(fold(title));
+    if (at >= thisWeek && at < end) current.push(fold(title));
+    else if (at >= weekBefore && at < thisWeek) previous.push(fold(title));
   }
   if (current.length === 0) return [];
 

@@ -34,6 +34,10 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       # Optional: the contact the SEC asks for, used by the sec-filings sources only.
       SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+      # Optional: with both, the run ends by expiring the cached public pages of the site at SITE_URL. Without them
+      # it warns, and the pages follow within half an hour.
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      SITE_URL: ${{ vars.SITE_URL }}
     steps:
       - name: Check the database secret
         run: |

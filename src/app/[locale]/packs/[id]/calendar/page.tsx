@@ -1,32 +1,25 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { KeyDateList } from "@/components/key-date-list";
 import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { button, buttonPrimary, pageFrame, pageTitle, sectionLabel } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { localized } from "@/inbox/format";
-import { type CalendarEntry, dayStatus, formatKeyDate, splitKeyDates, todayIn } from "@/public/calendar";
+import { type CalendarEntry, dayStatus, formatKeyDate, splitKeyDates } from "@/public/calendar";
 import { publicMetadata, siteOrigin } from "@/public/metadata";
-import { parsePackId, publicCalendarFeedPath, publicCalendarPath, publicSelectionPath } from "@/public/params";
-import { getPublicPack, type PublicPack } from "@/public/queries";
+import { publicCalendarFeedPath, publicCalendarPath, publicSelectionPath } from "@/public/params";
+import type { PublicPack } from "@/public/queries";
+import { requestPack, requestToday } from "@/public/request";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
 };
 
-// The metadata and the page read the same pack: one query per request.
-const loadPack = cache(async (id: string) => {
-  const packId = parsePackId(id);
-  return packId === null ? null : getPublicPack(getDb(), packId);
-});
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
@@ -51,7 +44,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * The key dates of a pack, readable without an account: the upcoming ones first, the past ones folded away,
  * with the feed to subscribe to. The dates live in the pack files, copied into the database at each collection;
- * which ones are upcoming depends on the day, so the list is read at request time.
+ * which ones are upcoming depends on the day, so the list waits for the visit.
  */
 export default async function PublicCalendarPage({ params }: Props) {
   const locale = await getLocale();
@@ -68,14 +61,13 @@ export default async function PublicCalendarPage({ params }: Props) {
 
 async function CalendarContent({ params }: Props) {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
-  await connection();
   const t = await getTranslations({ locale, namespace: "PublicCalendar" });
   const name = localized(pack.config.name, locale);
-  const today = todayIn(new Date());
+  const today = await requestToday();
   const dates = pack.config.dates ?? [];
   const { upcoming, past } = splitKeyDates(dates, today);
 

@@ -10,6 +10,7 @@ import { listEvidenceIssues, renderEvidenceIssues } from "../src/decision/querie
 import { packsDir } from "../src/packs/dir";
 import { loadPacks } from "../src/packs/load";
 import { PackError } from "../src/packs/schema";
+import { refreshPublicPages } from "../src/public/refresh";
 
 async function main(): Promise<void> {
   let packs;
@@ -69,6 +70,8 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   } finally {
     await closeDb();
+    // Last, and even after a failure: what was written before it is in the database.
+    await refreshPublicPages({ env: process.env, fetch, log: console.log, warn: console.warn });
   }
 }
 

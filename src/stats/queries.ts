@@ -10,8 +10,9 @@ import { getLastCollectionAt } from "@/sources/last-collection";
 import { packVocabulary, RISING_MIN_DAYS, type RisingTerm, risingTerms } from "./rising";
 
 /*
- * The figures behind the charts of the public pages, computed from the items at each request. A window of `days`
- * days ends today in Paris and starts at midnight, Paris time, `days - 1` days before. The longest window is 90
+ * The figures behind the charts of the public pages, computed from the items. A window of `days` days ends
+ * today in Paris and starts at midnight, Paris time, `days - 1` days before: nothing here depends on the hour, so
+ * the public pages keep the figures in the cache under the day. The longest window is 90
  * days: the collector deletes the items the filter set aside after 90 days, so a longer funnel would be wrong.
  */
 
@@ -45,6 +46,11 @@ export type PackStats = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The first day of the window of `days` days that ends with `today`. */
+export function firstDayOf(days: number, today: string): string {
+  return addDays(today, -(days - 1));
+}
+
 /** The Paris day an item was collected on. */
 const collectedDay = sql<string>`to_char(${items.collectedAt} at time zone ${sql.raw(`'${DISPLAY_TIME_ZONE}'`)}, 'YYYY-MM-DD')`;
 
@@ -61,7 +67,8 @@ export type PackStatsQuery<Part extends PackStatsPart> = {
   pack: { id: string; config: PackConfig };
   /** When the first item of the pack was collected (`listFirstCollected`); null without items. */
   firstCollectedAt: Date | null;
-  now: Date;
+  /** The current day in Paris, `YYYY-MM-DD` (`todayIn`). */
+  today: string;
   days: StatsWindow;
   parts: readonly Part[];
 };
@@ -94,11 +101,10 @@ export async function listFirstCollected(db: Db, packIds: string[]): Promise<Map
  */
 export async function getPackStats<Part extends PackStatsPart>(
   db: Db,
-  { pack, firstCollectedAt, now, days, parts }: PackStatsQuery<Part>,
+  { pack, firstCollectedAt, today, days, parts }: PackStatsQuery<Part>,
 ): Promise<PackStatsSpan & Pick<PackStats, Part>> {
   const asked = new Set<PackStatsPart>(parts);
-  const today = todayIn(now);
-  const firstDay = addDays(today, -(days - 1));
+  const firstDay = firstDayOf(days, today);
   const since = startOfDay(firstDay);
 
   let span = 0;
@@ -111,7 +117,7 @@ export async function getPackStats<Part extends PackStatsPart>(
     asked.has("daily") ? countDays(db, pack.id, since) : null,
     asked.has("byAxis") ? countAxes(db, pack.id, since) : null,
     asked.has("funnel") || asked.has("langs") ? countTotals(db, pack.id, since) : null,
-    asked.has("rising") && risingReady ? listRising(db, pack, now) : [],
+    asked.has("rising") && risingReady ? listRising(db, pack, today) : [],
   ]);
 
   const computed: Partial<PackStats> = {
@@ -176,13 +182,13 @@ async function countTotals(db: Db, packId: string, since: Date): Promise<Pick<Pa
 }
 
 /** The rising terms of a pack, from the titles past the filter of the last two weeks. */
-async function listRising(db: Db, pack: { id: string; config: PackConfig }, now: Date): Promise<RisingTerm[]> {
+async function listRising(db: Db, pack: { id: string; config: PackConfig }, today: string): Promise<RisingTerm[]> {
   const titles = await db
     .select({ title: items.title, collectedAt: items.collectedAt })
     .from(items)
-    .where(and(collectedSince(pack.id, new Date(now.getTime() - RISING_MIN_DAYS * DAY_MS)), passed))
+    .where(and(collectedSince(pack.id, startOfDay(firstDayOf(RISING_MIN_DAYS, today))), passed))
     .orderBy(asc(items.id));
-  return risingTerms(titles, packVocabulary(pack.config), now);
+  return risingTerms(titles, packVocabulary(pack.config), today);
 }
 
 /** How many items past the filter, collected since `since`, touch each axis. */
