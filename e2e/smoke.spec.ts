@@ -1,4 +1,5 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import en from "../messages/en.json";
 import fr from "../messages/fr.json";
 import { FEED_ITEMS, USER_EMAIL, USER_PASSWORD } from "./constants";
 
@@ -392,4 +393,45 @@ test("the sitemap, the robots rules and the icons are served as files, not sent 
   const appleIcon = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
   await read(String(icon), "image/svg+xml");
   await read(String(appleIcon), "image/png");
+});
+
+test("the address of an unknown pack shows the not-found page in the language of the address, with ways back", async () => {
+  for (const [locale, messages] of [["fr", fr], ["en", en]] as const) {
+    await page.goto(`/${locale}/packs/nope`);
+
+    await expect(page.getByRole("heading", { level: 1, name: messages.NotFound.title })).toBeVisible();
+    await expect(page).toHaveTitle(messages.NotFound.metaTitle);
+    await expect(page.locator('meta[name="robots"][content="noindex"]').first()).toBeAttached();
+    await expect(page.getByRole("navigation", { name: messages.Public.navigation })).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("link", { name: messages.NotFound.home })).toHaveAttribute("href", `/${locale}`);
+    await expect(main.locator(`a[href="/${locale}/packs/smoke"]`)).toBeVisible();
+  }
+});
+
+test("an address no page answers gets a 404 whose page is translated before any script runs", async ({ request }) => {
+  for (const [path, title] of [
+    ["/fr/nope", fr.NotFound.title],
+    ["/en/nope/deeper", en.NotFound.title],
+    // Without a language: sent to the default one, or answered in it when it looks like a file.
+    ["/nope", fr.NotFound.title],
+    ["/nope.php", fr.NotFound.title],
+    ["/nope/nope.xml", fr.NotFound.title],
+  ] as const) {
+    const response = await request.get(path);
+    const html = await response.text();
+    expect(response.status(), path).toBe(404);
+    expect(html, path).toContain(`${title}</h1>`);
+    expect(html, path).toContain('<meta name="robots" content="noindex"/>');
+  }
+});
+
+test("an unknown address of the member area keeps the member's header, and leads back to the tasks of the day", async () => {
+  for (const path of ["/fr/app/nope", "/fr/app/items/999999"]) {
+    await page.goto(path);
+
+    await expect(page.getByRole("heading", { level: 1, name: fr.NotFound.title })).toBeVisible();
+    await expect(page.getByRole("button", { name: fr.App.signOut })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("link", { name: fr.NotFound.today })).toHaveAttribute("href", "/fr/app/today");
+  }
 });

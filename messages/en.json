@@ -1241,5 +1241,22 @@
       "always": "All along: review the others' sheets."
     },
     "hiddenEvidence": "Hidden decision evidence"
+  },
+  "NotFound": {
+    "metaTitle": "Page not found · Vigie",
+    "title": "Page not found",
+    "text": "No page matches this address: it may be mistyped, or the page was taken down.",
+    "home": "Back to the home page",
+    "memberText": "No page matches this address: it may be mistyped, or what it showed was deleted.",
+    "today": "Back to Today",
+    "inbox": "Inbox"
+  },
+  "ErrorPage": {
+    "title": "This page could not be shown",
+    "text": "The problem is on our side, not yours. It is often brief: try again in a moment.",
+    "retry": "Try again",
+    "home": "Back to the home page",
+    "pack": "News of the topic",
+    "today": "Back to Today"
   }
 }

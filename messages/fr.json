@@ -1241,5 +1241,22 @@
       "always": "En continu : relire les fiches des autres."
     },
     "hiddenEvidence": "Éléments de décision masqués"
+  },
+  "NotFound": {
+    "metaTitle": "Page introuvable · Vigie",
+    "title": "Page introuvable",
+    "text": "Aucune page ne correspond à cette adresse : elle est peut-être mal écrite, ou la page a été retirée.",
+    "home": "Retour à l'accueil",
+    "memberText": "Aucune page ne correspond à cette adresse : elle est peut-être mal écrite, ou son contenu a été supprimé.",
+    "today": "Retour à Aujourd'hui",
+    "inbox": "Boîte à trier"
+  },
+  "ErrorPage": {
+    "title": "Cette page n'a pas pu s'afficher",
+    "text": "Le problème vient de Vigie, pas de vous. Il est souvent passager : réessayez dans un instant.",
+    "retry": "Réessayer",
+    "home": "Retour à l'accueil",
+    "pack": "Actualité de la thématique",
+    "today": "Retour à Aujourd'hui"
   }
 }
