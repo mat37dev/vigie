@@ -46,7 +46,7 @@ services:
 
   scheduler:
     <<: *vigie
-    # Collects once at start, then at COLLECT_TIMES (UTC, default 05:17, 11:17 and 17:17).
+    # Collects once at start, then at COLLECT_TIMES (UTC, default 08:17, 14:17 and 20:17).
     command: ["npm", "run", "--silent", "collect:schedule"]
     # The packs of this clone, so that an edited pack is collected without rebuilding the image.
     volumes:
