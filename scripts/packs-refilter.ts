@@ -6,6 +6,7 @@ import { closeDb, getDb } from "../src/db/client";
 import { packsDir } from "../src/packs/dir";
 import { loadPacks } from "../src/packs/load";
 import { PackError } from "../src/packs/schema";
+import { refreshPublicPages } from "../src/public/refresh";
 
 const USAGE = "Usage: npm run packs:refilter -- <pack> [--apply]";
 
@@ -45,6 +46,9 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   } finally {
     await closeDb();
+    if (args.apply) {
+      await refreshPublicPages({ env: process.env, fetch, log: console.log, warn: console.warn });
+    }
   }
 }
 

@@ -1,13 +1,10 @@
 import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { connection } from "next/server";
-import { getDb } from "@/db/client";
 import { routing } from "@/i18n/routing";
 import { localized } from "@/inbox/format";
 import { packCalendarIcs } from "@/public/calendar";
 import { siteOrigin } from "@/public/metadata";
-import { parsePackId } from "@/public/params";
-import { getPublicPack } from "@/public/queries";
+import { requestPack } from "@/public/request";
 
 /**
  * The key dates of a pack as an iCalendar feed, in the locale of the address, for calendar apps to subscribe
@@ -15,12 +12,10 @@ import { getPublicPack } from "@/public/queries";
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, id } = await params;
-  const packId = parsePackId(id);
-  if (!hasLocale(routing.locales, locale) || packId === null) {
+  if (!hasLocale(routing.locales, locale)) {
     return new Response("Not found", { status: 404 });
   }
-  await connection();
-  const pack = await getPublicPack(getDb(), packId);
+  const pack = await requestPack(id);
   if (!pack) {
     return new Response("Not found", { status: 404 });
   }

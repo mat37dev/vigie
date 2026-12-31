@@ -4,6 +4,7 @@ import { makePack } from "../helpers/packs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date(Date.UTC(2026, 11, 15, 12, 0, 0));
+const TODAY = "2026-12-15";
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
 
 /** `count` titles collected `days` days ago. */
@@ -36,25 +37,25 @@ describe("risingTerms", () => {
   it("finds a term new this week", () => {
     const rows = [...titles(4, "Agentforce news", 1), ...titles(4, "Other topic", 9)];
 
-    expect(risingTerms(rows, ["Agentforce"], NOW)).toEqual([{ term: "Agentforce", current: 4, previous: 0 }]);
+    expect(risingTerms(rows, ["Agentforce"], TODAY)).toEqual([{ term: "Agentforce", current: 4, previous: 0 }]);
   });
 
   it("leaves out a term seen fewer than 3 times this week", () => {
     const rows = [...titles(2, "Agentforce news", 1), ...titles(5, "Other topic", 1)];
 
-    expect(risingTerms(rows, ["Agentforce"], NOW)).toEqual([]);
+    expect(risingTerms(rows, ["Agentforce"], TODAY)).toEqual([]);
   });
 
   it("compares shares, so a term in every title does not rise when the volume doubles", () => {
     const rows = [...titles(10, "Salesforce today", 2), ...titles(5, "Salesforce today", 10)];
 
-    expect(risingTerms(rows, ["Salesforce"], NOW)).toEqual([]);
+    expect(risingTerms(rows, ["Salesforce"], TODAY)).toEqual([]);
   });
 
   it("matches a prefix term and shows it with an ellipsis instead of its star, so a cut word reads as cut", () => {
     const rows = [...titles(3, "Two agents ship", 1), ...titles(3, "Spring '27 is out", 1), ...titles(3, "Nothing", 8)];
 
-    expect(risingTerms(rows, ["agent*", "spring '2*"], NOW)).toEqual([
+    expect(risingTerms(rows, ["agent*", "spring '2*"], TODAY)).toEqual([
       { term: "agent…", current: 3, previous: 0 },
       { term: "spring '2…", current: 3, previous: 0 },
     ]);
@@ -63,13 +64,13 @@ describe("risingTerms", () => {
   it("ignores accents and case", () => {
     const rows = titles(3, "Les DONNEES du mois", 1);
 
-    expect(risingTerms(rows, ["données"], NOW)).toEqual([{ term: "données", current: 3, previous: 0 }]);
+    expect(risingTerms(rows, ["données"], TODAY)).toEqual([{ term: "données", current: 3, previous: 0 }]);
   });
 
   it("counts the titles that write a term with a hyphen and those that write it with a space", () => {
     const rows = [...titles(2, "A record-triggered flow", 1), ...titles(1, "A record triggered flow", 1)];
 
-    expect(risingTerms(rows, ["record-triggered flow"], NOW)).toEqual([
+    expect(risingTerms(rows, ["record-triggered flow"], TODAY)).toEqual([
       { term: "record-triggered flow", current: 3, previous: 0 },
     ]);
   });
@@ -77,7 +78,23 @@ describe("risingTerms", () => {
   it("only counts the last two weeks, and a title collected right now belongs to this week", () => {
     const rows = [...titles(3, "Flow builder", 0), ...titles(9, "Flow builder", 20)];
 
-    expect(risingTerms(rows, ["flow"], NOW)).toEqual([{ term: "flow", current: 3, previous: 0 }]);
+    expect(risingTerms(rows, ["flow"], TODAY)).toEqual([{ term: "flow", current: 3, previous: 0 }]);
+  });
+
+  it("compares whole days in Paris: the 7 days that end today with the 7 before", () => {
+    const at = (iso: string) => Array.from({ length: 3 }, () => ({ title: "Flow builder", collectedAt: new Date(iso) }));
+    // Midnight in Paris is 23:00 UTC in winter: 9 December is the first day of this week, 2 December of the one before.
+    const first = at("2026-12-08T23:00:00Z");
+    const before = at("2026-12-08T22:59:59Z");
+    const oldest = at("2026-12-01T23:00:00Z");
+    const tooOld = at("2026-12-01T22:59:59Z");
+
+    expect(risingTerms(first, ["flow"], TODAY)).toEqual([{ term: "flow", current: 3, previous: 0 }]);
+    expect(risingTerms([...first, ...tooOld], ["flow"], TODAY)).toEqual([{ term: "flow", current: 3, previous: 0 }]);
+    const other = at("2026-12-10T12:00:00Z").map((row) => ({ ...row, title: "Other" }));
+    const quiet = at("2026-12-03T12:00:00Z").map((row) => ({ ...row, title: "Other" }));
+    // Without the 3 of the week before, the share would rise from 0 to a half.
+    expect(risingTerms([...first, ...other, ...before, ...quiet, ...oldest], ["flow"], TODAY)).toEqual([]);
   });
 
   it("ranks by rise of share, then by count, then by name, and keeps 5 at most", () => {
@@ -92,7 +109,7 @@ describe("risingTerms", () => {
       ...titles(1, "unrelated", 1),
     ];
 
-    expect(risingTerms(rows, vocabulary, NOW).map((entry) => entry.term)).toEqual([
+    expect(risingTerms(rows, vocabulary, TODAY).map((entry) => entry.term)).toEqual([
       "alpha",
       "bravo",
       "charlie",
@@ -102,6 +119,6 @@ describe("risingTerms", () => {
   });
 
   it("gives nothing without titles", () => {
-    expect(risingTerms([], ["Agentforce"], NOW)).toEqual([]);
+    expect(risingTerms([], ["Agentforce"], TODAY)).toEqual([]);
   });
 });

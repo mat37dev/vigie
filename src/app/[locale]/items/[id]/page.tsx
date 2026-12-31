@@ -1,45 +1,36 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { publicArticlePath } from "@/articles/paths";
-import { listCitations } from "@/articles/queries";
 import { PublicCitations } from "@/components/public-citations";
 import { PublicHeader } from "@/components/public-header";
 import { PublicItemSheet } from "@/components/public-item-sheet";
 import { pageFrame } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { publicDigestPath } from "@/digests/paths";
 import { formatDate, localized } from "@/inbox/format";
-import { parseItemId } from "@/inbox/params";
 import { CRITERIA } from "@/sheets/fields";
 import { keptLabel } from "@/public/members";
 import { publicItemMetadata } from "@/public/metadata";
 import { publicPackPath, publicSelectionPath } from "@/public/params";
-import { getPublicItem } from "@/public/queries";
+import { requestItem } from "@/public/request";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
 };
 
-// The metadata and the page read the same item: one query per request. Anything but a retained item is null.
-const loadItem = cache(async (id: string) => {
-  const itemId = parseItemId(id);
-  return itemId === null ? null : getPublicItem(getDb(), itemId);
-});
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const item = await loadItem(id);
-  if (!item) {
+  const found = await requestItem(id);
+  if (!found) {
     notFound();
   }
-  return publicItemMetadata(locale, item);
+  return publicItemMetadata(locale, found.item);
 }
 
 /**
  * The public page of a retained item, to share it or cite it: what its sheet says, without the excerpt or the
- * members. Like the pack page, the header is static and the item is read at request time.
+ * members. Like the pack page, the header is static and the item comes from the cache.
  */
 export default async function PublicItemPage({ params }: Props) {
   const locale = await getLocale();
@@ -56,17 +47,17 @@ export default async function PublicItemPage({ params }: Props) {
 
 async function ItemContent({ params }: Props) {
   const { locale, id } = await params;
-  const item = await loadItem(id);
-  if (!item) {
+  const found = await requestItem(id);
+  if (!found) {
     notFound();
   }
+  const { item, citations } = found;
   const t = await getTranslations({ locale, namespace: "PublicItem" });
   const pub = await getTranslations({ locale, namespace: "Public" });
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
   const formats = await getTranslations({ locale, namespace: "Formats" });
   const articleLangs = await getTranslations({ locale, namespace: "PublicArticles" });
   const digestLangs = await getTranslations({ locale, namespace: "PublicDigests" });
-  const citations = await listCitations(getDb(), item.id);
   const packName = localized(item.pack.config.name, locale);
   const axis = item.pack.config.axes.find((candidate) => candidate.id === item.axis);
 

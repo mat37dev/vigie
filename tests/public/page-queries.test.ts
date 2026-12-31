@@ -1,22 +1,40 @@
 import type { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import ItemPage from "@/app/[locale]/items/[id]/page";
+import SiteMethodPage from "@/app/[locale]/method/page";
 import HomePage from "@/app/[locale]/page";
+import ArticlePage from "@/app/[locale]/packs/[id]/articles/[slug]/page";
+import ArticlesPage from "@/app/[locale]/packs/[id]/articles/page";
+import { GET as calendarFeed } from "@/app/[locale]/packs/[id]/calendar.ics/route";
+import CalendarPage from "@/app/[locale]/packs/[id]/calendar/page";
+import DecisionPage from "@/app/[locale]/packs/[id]/decision/page";
+import DigestPage from "@/app/[locale]/packs/[id]/digests/[slug]/page";
+import DigestsPage from "@/app/[locale]/packs/[id]/digests/page";
+import { GET as rssFeed } from "@/app/[locale]/packs/[id]/feed.xml/route";
+import MethodPage from "@/app/[locale]/packs/[id]/method/page";
 import PackNewsPage from "@/app/[locale]/packs/[id]/page";
 import SelectionPage from "@/app/[locale]/packs/[id]/selection/page";
 import TrendsPage from "@/app/[locale]/packs/[id]/trends/page";
+import sitemap from "@/app/sitemap";
 import type { Db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack } from "../helpers/inbox";
+import { makePack } from "../helpers/packs";
+import { cacheEntries, emptyCache, nextCache } from "../helpers/use-cache";
 
 /*
  * How much the public pages read. Each page is rendered whole, header included, and the statements it sends are
  * counted against a budget. A budget is a ceiling with room for two more statements, not the exact count: a block
  * added to a page fits in, a page that reads the same thing for each block again does not. When a new block really
  * needs more, raise the budget in the same change.
+ *
+ * The budgets are those of a visit that finds the cache empty. A second visit reads nothing at all, and an address
+ * that names nothing leaves nothing in the cache.
  */
 
 const HOME_BUDGET = { site: 7, perPack: 4 };
@@ -27,6 +45,15 @@ const SELECTION_BUDGET = 8;
 const request = vi.hoisted(() => ({ db: null as unknown, id: 0 }));
 
 vi.mock("@/db/client", () => ({ getDb: () => request.db }));
+vi.mock("next/cache", async () => (await import("../helpers/use-cache")).nextCache);
+vi.mock("@/public/cached-packs", async (original) => (await import("../helpers/use-cache")).remember(await original<object>()));
+vi.mock("@/public/cached", async (original) => (await import("../helpers/use-cache")).remember(await original<object>()));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  notFound: () => {
+    throw new Error("NOT_FOUND");
+  },
+}));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 // Outside a request `cache` remembers nothing: this one does, until the next render.
 vi.mock("react", async (original) => ({
@@ -57,6 +84,8 @@ const PACKS = ["crm", "web"];
 
 let db: Db;
 let statements: string[] = [];
+let keptId = 0;
+let unsortedId = 0;
 
 beforeAll(async () => {
   const client = (await createTestDb() as unknown as { $client: PGlite }).$client;
@@ -70,7 +99,7 @@ beforeAll(async () => {
   for (const pack of PACKS) {
     await addPack(db, pack, [{ key: "feed", showcase: true }, { key: "press" }]);
     for (let index = 0; index < 25; index += 1) {
-      await addItem(db, pack, { title: `${pack} lwc ${index}`, collectedAt: hoursAgo(20 * index + 1), axes: ["components"] });
+      unsortedId = await addItem(db, pack, { title: `${pack} lwc ${index}`, collectedAt: hoursAgo(20 * index + 1), axes: ["components"] });
     }
     for (let index = 0; index < 4; index += 1) {
       const itemId = await addItem(db, pack, {
@@ -93,10 +122,26 @@ beforeAll(async () => {
         impact: "low",
         impactNote: "",
         axis: "components",
+        tags: ["flow"],
       });
+      if (pack === "crm") keptId = itemId;
     }
+    const published = { packId: pack, body: "Text.", lang: "en", state: "published", publishedAt: hoursAgo(1) } as const;
+    await db.insert(schema.articles).values({ ...published, slug: "first", title: `${pack} article` });
+    await db.insert(schema.articles).values({ ...published, slug: "draft", title: "Draft", state: "draft", publishedAt: null });
+    await db.insert(schema.digests).values({ ...published, week: "2026-12-14", title: `${pack} digest` });
+    const { config } = makePack(pack, []);
+    await db.update(schema.packs).set({
+      config: {
+        ...config,
+        decision: { status: "draft", date: "2026-12-20", text: { fr: "Oui.", en: "Yes." }, evidence: [`/en/items/${keptId}`] },
+      },
+    }).where(eq(schema.packs.id, pack));
   }
 });
+
+// The cache of a site that nobody visited yet.
+beforeEach(() => emptyCache());
 
 afterAll(async () => {
   await closeTestDb(db);
@@ -121,10 +166,45 @@ function expectWithin(sent: string[], budget: number) {
   expect(sent.filter((statement, index) => sent.indexOf(statement) !== index), "read twice").toEqual([]);
 }
 
-const packProps = (query: Record<string, string> = {}) => ({
-  params: Promise.resolve({ locale: "en", id: "crm" }),
+const packProps = (query: Record<string, string> = {}, params: { id?: string; slug?: string } = {}) => ({
+  params: Promise.resolve({ locale: "en", id: "crm", slug: "", ...params }),
   searchParams: Promise.resolve(query),
 });
+
+/** What a file address (a feed, the sitemap) answers, and the statements it sent. */
+async function fetchFile(answer: () => Promise<unknown>): Promise<{ html: string; sent: string[] }> {
+  request.id += 1;
+  statements = [];
+  const result = await answer();
+  const text = result instanceof Response ? await result.text() : JSON.stringify(result);
+  // The calendar feed is stamped with the time it was asked for.
+  return { html: text.replace(/DTSTAMP:\w+/g, "DTSTAMP"), sent: statements };
+}
+
+const NO_REQUEST = new Request("http://localhost/");
+
+/** Every public address, with a text it shows. */
+const PUBLIC_ADDRESSES: Array<[name: string, text: string, open: () => Promise<{ html: string; sent: string[] }>]> = [
+  ["the home page", "crm kept 0", () => visit(HomePage())],
+  ["the shared method page", "crm", () => visit(SiteMethodPage())],
+  ["the news", "crm lwc 19", () => visit(PackNewsPage(packProps()))],
+  ["the second page of the news", "crm lwc 24", () => visit(PackNewsPage(packProps({ page: "2" })))],
+  ["the selection", "crm kept 3", () => visit(SelectionPage(packProps()))],
+  ["the selection of a tag", "crm kept 3", () => visit(SelectionPage(packProps({ tag: "flow" })))],
+  ["the selection of a period", "crm kept 3", () => visit(SelectionPage(packProps({ period: "7d" })))],
+  ["the calendar", "Key dates", () => visit(CalendarPage(packProps()))],
+  ["the digests", "crm digest", () => visit(DigestsPage(packProps()))],
+  ["a digest", "crm digest", () => visit(DigestPage(packProps({}, { slug: "2026-12-14-en" })))],
+  ["the articles", "crm article", () => visit(ArticlesPage(packProps()))],
+  ["an article", "crm article", () => visit(ArticlePage(packProps({}, { slug: "first" })))],
+  ["the trends", 'data-chart="langs"', () => visit(TrendsPage(packProps()))],
+  ["the method of a pack", "Source feed", () => visit(MethodPage(packProps()))],
+  ["the decision", "crm kept 3", () => visit(DecisionPage(packProps()))],
+  ["an item", "crm kept 3", () => visit(ItemPage(packProps({}, { id: String(keptId) })))],
+  ["the RSS feed", "crm kept 3", () => fetchFile(() => rssFeed(NO_REQUEST, packProps()))],
+  ["the calendar feed", "BEGIN:VCALENDAR", () => fetchFile(() => calendarFeed(NO_REQUEST, packProps()))],
+  ["the sitemap", "/en/packs/crm/articles/first", () => fetchFile(() => sitemap())],
+];
 
 describe("the statements of a public page", () => {
   it("the home page", async () => {
@@ -164,5 +244,112 @@ describe("the statements of a public page", () => {
 
     expect(html).toContain("crm kept 3");
     expectWithin(sent, SELECTION_BUDGET);
+  });
+});
+
+describe("the cache of the public pages", () => {
+  it.each(PUBLIC_ADDRESSES)("%s reads nothing the second time", async (_name, text, open) => {
+    const first = await open();
+    const second = await open();
+
+    expect(first.html).toContain(text);
+    expect(first.sent.length).toBeGreaterThan(0);
+    expect(second.sent).toEqual([]);
+    expect(second.html).toBe(first.html);
+  });
+
+  it.each(PUBLIC_ADDRESSES)("%s reads the database again once the public pages are expired", async (_name, _text, open) => {
+    await open();
+    nextCache.updateTag("public");
+    await cacheEntries();
+
+    expect((await open()).sent.length).toBeGreaterThan(0);
+  });
+
+  it("expires every entry with the public tag, by itself within the hour, and holds no excerpt", async () => {
+    for (const [, , open] of PUBLIC_ADDRESSES) await open();
+    const entries = await cacheEntries();
+
+    expect(entries.length).toBeGreaterThan(10);
+    for (const { key, tags, life } of entries) {
+      expect([...tags], key).toContain("public");
+      expect(life?.expire, key).toBeLessThanOrEqual(60 * 60);
+      expect(life?.revalidate, key).toBeLessThan(life?.expire ?? 0);
+    }
+    // The test helper gives every item this excerpt.
+    expect(JSON.stringify(entries.map((entry) => entry.value))).not.toContain("An excerpt");
+  });
+
+  it("tags what belongs to one pack with it, and only it", async () => {
+    await visit(TrendsPage(packProps()));
+    await visit(ItemPage(packProps({}, { id: String(keptId) })));
+
+    const owned = (await cacheEntries()).filter((entry) => [...entry.tags].some((tag) => tag.startsWith("pack:")));
+    expect(owned.length).toBeGreaterThanOrEqual(2);
+    for (const entry of owned) expect([...entry.tags].sort(), entry.key).toEqual(["pack:crm", "public"]);
+  });
+
+  it.each([
+    ["a pack", () => visit(PackNewsPage(packProps({}, { id: "nope" })))],
+    ["a malformed pack", () => visit(PackNewsPage(packProps({}, { id: "NO/PE" })))],
+    ["an item", () => visit(ItemPage(packProps({}, { id: "999999" })))],
+    ["an item that is not kept", () => visit(ItemPage(packProps({}, { id: String(unsortedId) })))],
+    ["an article", () => visit(ArticlePage(packProps({}, { slug: "nope" })))],
+    ["a draft", () => visit(ArticlePage(packProps({}, { slug: "draft" })))],
+    ["a digest", () => visit(DigestPage(packProps({}, { slug: "2026-12-21-en" })))],
+  ])("an address that names no %s is not found, reads nothing and adds nothing", async (_name, open) => {
+    // The lists that say what exists are shared by every address.
+    await visit(HomePage());
+    await visit(ItemPage(packProps({}, { id: String(keptId) })));
+    await expect(open()).rejects.toThrow("NOT_FOUND");
+    const known = (await cacheEntries()).length;
+
+    statements = [];
+    await expect(open()).rejects.toThrow("NOT_FOUND");
+    expect(statements).toEqual([]);
+    expect((await cacheEntries()).length).toBe(known);
+  });
+
+  it("an unknown feed address is not found and adds nothing", async () => {
+    await visit(HomePage());
+    const known = (await cacheEntries()).length;
+
+    for (const feed of [rssFeed, calendarFeed]) {
+      const { sent } = await fetchFile(async () => {
+        const response = await feed(NO_REQUEST, packProps({}, { id: "nope" }));
+        expect(response.status).toBe(404);
+        return response;
+      });
+      expect(sent).toEqual([]);
+    }
+    expect((await cacheEntries()).length).toBe(known);
+  });
+
+  it.each<[string, Array<Record<string, string>>, (query: Record<string, string>) => ReturnType<typeof visit>]>([
+    ["pages past the last one", [{ page: "3" }, { page: "4" }, { page: "999" }], (query) => visit(PackNewsPage(packProps(query)))],
+    ["unknown axes and formats", [{ axis: "x1" }, { format: "x2" }, { axis: "x3", format: "x4" }], (query) => visit(PackNewsPage(packProps(query)))],
+    ["tags no sheet has", [{ tag: "t1" }, { tag: "t2" }, { tag: "t3", lang: "en" }], (query) => visit(SelectionPage(packProps(query)))],
+    ["pages of a list past the last one", [{ page: "2" }, { page: "3" }], (query) => visit(ArticlesPage(packProps(query)))],
+  ])("free values in an address add nothing: %s", async (_name, queries, open) => {
+    await open({});
+    const known = (await cacheEntries()).length;
+
+    for (const query of queries) {
+      const { sent } = await open(query);
+      expect(sent, JSON.stringify(query)).toEqual([]);
+    }
+    expect((await cacheEntries()).length).toBe(known);
+  });
+
+  it("combined filters are read from the database each time, without an entry", async () => {
+    await visit(SelectionPage(packProps()));
+    const known = (await cacheEntries()).length;
+
+    for (let index = 0; index < 2; index += 1) {
+      const { html, sent } = await visit(SelectionPage(packProps({ tag: "flow", lang: "en", period: "30d" })));
+      expect(html).toContain("crm kept 3");
+      expect(sent.length).toBeGreaterThan(0);
+    }
+    expect((await cacheEntries()).length).toBe(known);
   });
 });

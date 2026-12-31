@@ -2,20 +2,18 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { publicArticlePath, publicArticlesPath } from "@/articles/paths";
-import { getPublishedArticle } from "@/articles/queries";
-import { parseArticleSlug } from "@/articles/slug";
 import { LangBadge } from "@/components/lang-badge";
 import { MarkdownText } from "@/components/markdown-text";
 import { PublicCitedItems } from "@/components/public-cited-items";
 import { PublicHeader } from "@/components/public-header";
 import { pageFrame, pageTitle } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
-import { parsePackId, publicPackPath } from "@/public/params";
+import { publicPackPath } from "@/public/params";
 import { markdownToText, shorten } from "@/public/plain-text";
+import { requestArticle } from "@/public/request";
 
 type Props = {
   params: Promise<{ locale: string; id: string; slug: string }>;
@@ -24,16 +22,9 @@ type Props = {
 /** Longest description of a shared link: what previews show before cutting it themselves. */
 const DESCRIPTION_MAX_LENGTH = 200;
 
-// The metadata and the page read the same article: one query per request. A draft is null, like a missing one.
-const loadArticle = cache(async (id: string, slug: string) => {
-  const packId = parsePackId(id);
-  const parsed = parseArticleSlug(slug);
-  return packId === null || parsed === null ? null : getPublishedArticle(getDb(), packId, parsed);
-});
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id, slug } = await params;
-  const article = await loadArticle(id, slug);
+  const article = await requestArticle(id, slug);
   if (!article) {
     notFound();
   }
@@ -51,8 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * A published article, readable without an account: its text, with the date of its last correction, and the
- * items it cites that are still kept, each linking to its public page. No author is named. Read at request
- * time, so a correction shows at once.
+ * items it cites that are still kept, each linking to its public page. No author is named. A
+ * correction expires the cache of the public pages, so it shows at the next visit.
  */
 export default async function PublicArticlePage({ params }: Props) {
   const locale = await getLocale();
@@ -69,7 +60,7 @@ export default async function PublicArticlePage({ params }: Props) {
 
 async function ArticleContent({ params }: Props) {
   const { locale, id, slug } = await params;
-  const article = await loadArticle(id, slug);
+  const article = await requestArticle(id, slug);
   if (!article) {
     notFound();
   }

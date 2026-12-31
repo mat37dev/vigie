@@ -7,6 +7,9 @@ x-vigie: &vigie
   environment:
     # Overrides any DATABASE_URL of .env: the database is the db service.
     DATABASE_URL: postgres://vigie:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/vigie
+    # Where the scripts ask for a refresh of the public pages: the site by its name on this network, since the
+    # address a browser uses may lead nowhere from inside a container. Needs CRON_SECRET in .env.
+    REVALIDATE_URL: http://app:3000
   # Forwards stop signals to Node.js, which ignores them as the first process of a container.
   init: true
   restart: unless-stopped

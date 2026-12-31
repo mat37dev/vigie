@@ -2,37 +2,29 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { LangBadge } from "@/components/lang-badge";
 import { LastPageLink, Pagination } from "@/components/pagination";
 import { publicArticlesPath } from "@/articles/paths";
 import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { pageFrame, pageTitle } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { publicDigestPath, publicDigestsPath } from "@/digests/paths";
-import { listPublishedDigests, PUBLIC_DIGESTS_PAGE_SIZE } from "@/digests/queries";
+import { PUBLIC_DIGESTS_PAGE_SIZE } from "@/digests/queries";
 import { formatWeek } from "@/digests/week";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
 import { publicMetadata } from "@/public/metadata";
-import { parsePackId } from "@/public/params";
-import { getPublicPack } from "@/public/queries";
+import { requestDigests, requestPack } from "@/public/request";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-// The metadata and the page read the same pack: one query per request.
-const loadPack = cache(async (id: string) => {
-  const packId = parsePackId(id);
-  return packId === null ? null : getPublicPack(getDb(), packId);
-});
-
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
@@ -49,8 +41,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 }
 
 /**
- * The published digests of a pack, the latest week first, readable without an account. Drafts never show. The
- * list is read at request time, so a digest appears as soon as it is published.
+ * The published digests of a pack, the latest week first, readable without an account. Drafts never show. Publishing
+ * one expires the cache of the public pages, so it appears at the next visit.
  */
 export default async function PublicDigestsPage({ params, searchParams }: Props) {
   const locale = await getLocale();
@@ -67,7 +59,7 @@ export default async function PublicDigestsPage({ params, searchParams }: Props)
 
 async function DigestsContent({ params, searchParams }: Props) {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
@@ -75,7 +67,7 @@ async function DigestsContent({ params, searchParams }: Props) {
   const t = await getTranslations({ locale, namespace: "PublicDigests" });
   const name = localized(pack.config.name, locale);
   const packText = await getTranslations({ locale, namespace: "PublicPack" });
-  const { digests, total } = await listPublishedDigests(getDb(), pack.id, page);
+  const { digests, total } = await requestDigests(pack.id, page);
   const lastPage = Math.max(1, Math.ceil(total / PUBLIC_DIGESTS_PAGE_SIZE));
 
   return (

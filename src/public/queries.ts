@@ -296,9 +296,9 @@ export type PublicPackSummary = PublicPack & { retained: number };
 
 /**
  * Every pack of the pack files, in a stable order, with the number of its retained items that have a sheet (those
- * its page lists). An archived pack is left out; its pages stay reachable by their address.
+ * its page lists). An archived pack is left out unless `archived` is set; its pages stay reachable by their address.
  */
-export async function listPublicPacks(db: Db): Promise<PublicPackSummary[]> {
+export async function listPublicPacks(db: Db, opts: { archived?: boolean } = {}): Promise<PublicPackSummary[]> {
   return db
     .select({
       id: packs.id,
@@ -311,7 +311,7 @@ export async function listPublicPacks(db: Db): Promise<PublicPackSummary[]> {
     // Left joins, so that a pack with nothing kept yet is listed with 0.
     .leftJoin(items, and(eq(items.packId, packs.id), eq(items.state, "retained")))
     .leftJoin(itemSheets, eq(itemSheets.itemId, items.id))
-    .where(isNull(packs.archivedAt))
+    .where(opts.archived ? undefined : isNull(packs.archivedAt))
     .groupBy(packs.id)
     .orderBy(asc(packs.id));
 }

@@ -1,20 +1,18 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { DecisionChain, DecisionStatus } from "@/components/decision-chain";
 import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { pageFrame, pageTitle } from "@/components/ui";
-import { getDb } from "@/db/client";
-import { resolveEvidence } from "@/decision/queries";
 import { localized } from "@/inbox/format";
 import { evidenceEntries } from "@/public/decision";
 import { publicMetadata } from "@/public/metadata";
 import { formatDay } from "@/public/method";
-import { packQuestion, parsePackId, publicDecisionPath } from "@/public/params";
+import { packQuestion, publicDecisionPath } from "@/public/params";
 import { markdownToText, shorten } from "@/public/plain-text";
-import { getPublicPack } from "@/public/queries";
+import { requestEvidence, requestPack } from "@/public/request";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
@@ -23,13 +21,12 @@ type Props = {
 /** Longest description of a shared link: what previews show before cutting it themselves. */
 const DESCRIPTION_MAX_LENGTH = 200;
 
-// The metadata and the page read the same pack: one query per request. A pack without a decision has no such page.
-const loadDecision = cache(async (id: string) => {
-  const packId = parsePackId(id);
-  const pack = packId === null ? null : await getPublicPack(getDb(), packId);
+/** The pack with its decision. A pack without a decision has no such page. */
+async function loadDecision(id: string) {
+  const pack = await requestPack(id);
   const decision = pack?.config.decision;
   return pack && decision ? { pack, decision } : null;
-});
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
@@ -53,8 +50,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /**
  * What a watch concludes, readable without an account and without knowing the tool: its question, the kept items
  * and articles that weigh on it with their impact, then the decision. A draft is shown, and says it is one. Like
- * the other public pages, the header is static and the pack is read at request time, so an item put back in the
- * inbox leaves the page at once.
+ * the other public pages, the header is static and the rest comes from their cache, which an item put back in the
+ * inbox expires: it is gone at the next visit.
  */
 export default async function PublicDecisionPage({ params }: Props) {
   const locale = await getLocale();
@@ -80,7 +77,7 @@ async function DecisionContent({ params }: Props) {
   const pub = await getTranslations({ locale, namespace: "Public" });
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
   const articles = await getTranslations({ locale, namespace: "PublicArticles" });
-  const { shown } = await resolveEvidence(getDb(), pack.id, decision.evidence);
+  const shown = await requestEvidence(pack.id);
   const status = t(`status.${decision.status}`);
 
   return (

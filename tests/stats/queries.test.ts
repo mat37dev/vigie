@@ -16,6 +16,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 // Tuesday 15 December 2026, 12:00 UTC (13:00 in Paris).
 const NOW = new Date(Date.UTC(2026, 11, 15, 12, 0, 0));
+const TODAY = "2026-12-15";
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
 
 let db: Db;
@@ -50,7 +51,7 @@ async function packOf(id: string) {
 /** Every chart of the pack over `days` days. */
 async function statsOver(days: StatsWindow) {
   const parts = ["daily", "byAxis", "funnel", "langs", "rising"] as const;
-  return getPackStats(db, { ...(await packOf(PACK)), now: NOW, days, parts });
+  return getPackStats(db, { ...(await packOf(PACK)), today: TODAY, days, parts });
 }
 
 describe("getPackStats", () => {
@@ -169,7 +170,7 @@ describe("the parts of the statistics", () => {
     const { pack, firstCollectedAt } = await packOf(PACK);
 
     sent = 0;
-    const funnel = await getPackStats(db, { pack, firstCollectedAt, now: NOW, days: 30, parts: ["funnel"] });
+    const funnel = await getPackStats(db, { pack, firstCollectedAt, today: TODAY, days: 30, parts: ["funnel"] });
     expect(sent).toBe(1);
     expect(funnel).toEqual({
       funnel: { collected: 1, passed: 1, sorted: 0, kept: 0 },
@@ -178,7 +179,7 @@ describe("the parts of the statistics", () => {
     });
 
     sent = 0;
-    const none = await getPackStats(db, { pack, firstCollectedAt, now: NOW, days: 30, parts: [] });
+    const none = await getPackStats(db, { pack, firstCollectedAt, today: TODAY, days: 30, parts: [] });
     expect(sent).toBe(0);
     expect(none).toEqual({ daysOfData: 21, risingReady: true });
   });
@@ -188,7 +189,7 @@ describe("the parts of the statistics", () => {
     const { pack, firstCollectedAt } = await packOf(PACK);
 
     sent = 0;
-    const young = await getPackStats(db, { pack, firstCollectedAt, now: NOW, days: 7, parts: ["rising"] });
+    const young = await getPackStats(db, { pack, firstCollectedAt, today: TODAY, days: 7, parts: ["rising"] });
 
     expect(sent).toBe(0);
     expect(young).toEqual({ rising: [], daysOfData: 4, risingReady: false });

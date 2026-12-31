@@ -1,10 +1,9 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { localized } from "@/inbox/format";
 import { publicHomePath, publicPackPath, publicSiteMethodPath } from "@/public/params";
-import { requestPublicPacks } from "@/public/request-packs";
+import { requestPublicPacks } from "@/public/request";
 import { SiteHeader } from "./site-header";
 import { navLink } from "./ui";
 
@@ -13,7 +12,7 @@ export type PublicHeaderCurrent = "home" | "method" | "packs";
 
 /**
  * The header of the pages readable without an account: the home page, a link per pack followed, the shared
- * method page, and the way in for members. Only the pack links read the database, behind their own Suspense
+ * method page, and the way in for members. Only the pack links wait for the visit, behind their own Suspense
  * boundary: the rest stays in the static shell of the page, which says which link is the current one.
  */
 export async function PublicHeader({ locale, current }: { locale: string; current?: PublicHeaderCurrent }) {
@@ -49,9 +48,8 @@ export async function PublicHeader({ locale, current }: { locale: string; curren
   );
 }
 
-/** One link per pack still followed, read from the database at request time. */
+/** One link per pack still followed. */
 async function PackLinks({ locale }: { locale: string }) {
-  await connection();
   const packs = await requestPublicPacks();
   return packs.map((pack) => (
     <Link key={pack.id} href={publicPackPath(locale, pack.id)} data-pack-link={pack.id} className={navLink}>

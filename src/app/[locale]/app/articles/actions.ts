@@ -9,6 +9,7 @@ import { articlePath } from "@/articles/paths";
 import { getSessionUser, loginPath } from "@/auth/session";
 import { getDb } from "@/db/client";
 import { parseLocale } from "@/inbox/params";
+import { changePublicPages } from "@/public/expire";
 
 /** What the article form submitted, sent back with a refused save so that nothing typed is lost. */
 export type ArticleFormValues = { title: string; slug: string | null; body: string; lang: string; items: string[] };
@@ -51,9 +52,11 @@ export async function createArticle(_previous: NewArticleState | null, formData:
 export async function saveArticle(_previous: ArticleActionState | null, formData: FormData): Promise<ArticleActionState> {
   const locale = parseLocale(formData.get("locale"));
   const fields = readArticleForm(formData);
-  const result = await saveArticleCommand(
-    { db: getDb(), getUser: currentUser, now: () => new Date() },
-    { article: formData.get("article"), publish: formData.get("intent") === "publish", fields },
+  const result = await changePublicPages(() =>
+    saveArticleCommand(
+      { db: getDb(), getUser: currentUser, now: () => new Date() },
+      { article: formData.get("article"), publish: formData.get("intent") === "publish", fields },
+    ),
   );
   if (result.status === "forbidden") {
     redirect(loginPath(locale));

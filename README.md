@@ -90,15 +90,17 @@ A source can also follow a Hacker News search (`type: hn-search`, see [packs/REA
 gh api -X PUT repos/<owner>/<repo>/environments/collect -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"
 gh api -X POST repos/<owner>/<repo>/environments/collect/deployment-branch-policies -f name=main -f type=branch
 gh secret set DATABASE_URL --env collect
+gh secret set CRON_SECRET --env collect
+gh variable set SITE_URL --env collect
 ```
 
-(or Settings → Environments → New environment, with "Selected branches" set to `main`). If a pack has a `sec-filings` source, add the contact the same way (`gh secret set SEC_CONTACT --env collect`): as a secret, it stays out of the public run logs.
+(or Settings → Environments → New environment, with "Selected branches" set to `main`). If a pack has a `sec-filings` source, add the contact the same way (`gh secret set SEC_CONTACT --env collect`): as a secret, it stays out of the public run logs. `CRON_SECRET`, with the same value as on the host, and `SITE_URL`, the address of the site, let the run refresh the public pages when it ends (see [The cache of the public pages](#the-cache-of-the-public-pages)); without them it warns and nothing else changes.
 
 No run is planned between 03:00 and 08:00 UTC: YouTube's channel feeds are often down at that time (from December 17 to 31, 2026, every run between 06:00 and 08:00 UTC got HTTP 503 from them). If the outage moves to other hours, another run of the day collects the videos.
 
 GitHub treats scheduled runs as best effort: it may delay or skip many of them, and it disables scheduled workflows after 60 days without activity in the repository. A run asked for by hand is not skipped, so the site keeps a minimum itself: on Vercel, a cron job (`vercel.json`) calls `/api/cron/collect` each morning between 09:00 and 10:00 UTC, and the route starts the workflow when the last successful collection (one that finished with at least one source read) is more than 12 hours old. With these times, it mostly replaces a morning run that GitHub skipped. It needs two environment variables on the host:
 
-- `CRON_SECRET`: a random string of at least 16 characters. Vercel sends it with each cron call; any other call is refused.
+- `CRON_SECRET`: a random string of at least 16 characters. Vercel sends it with each cron call; any other call is refused. The collection sends it too, to refresh the public pages.
 - `GITHUB_DISPATCH_TOKEN`: a fine-grained personal access token (GitHub → Settings → Developer settings → Fine-grained tokens) limited to this repository, with the single permission *Actions: Read and write*, which lets it start workflows and nothing else. Give it an expiry date and note it, so it can be renewed in time.
 
 Without them, the route answers with an error and nothing else changes: the GitHub schedule keeps running. `GITHUB_REPOSITORY` (`owner/name`) is optional, for a copy of the repository under another name. The sources page of the private area shows when the last collection ran and warns when none ran for more than a day.
@@ -175,9 +177,9 @@ What the members keep, and what the official sources publish, is readable withou
 
 The home page is the front page of the watch: four figures (items collected by every run, kept by the filter, kept and annotated by the members, and the last collection), then a card per pack with its question, the item the team kept last ("featured") and the latest three items of its official feed, marked unsorted. Below come the rising terms of each pack and its sorting funnel over 30 days, then a word on the open-source tool. The method page (`/<locale>/method`) explains the watch cycle in six steps, how the official feed differs from the selection, and the six criteria of the reliability grid, and links to the method page of each pack.
 
-The page of a pack has six tabs. **News** (`/<locale>/packs/<pack>`) opens on the pack's question, the two items kept last, and the official feed: what the sources marked `showcase` publish (see [packs/README.md](packs/README.md)), at each collection, before anyone reads it, marked "unsorted", 20 per page, filtered by axis and by format, with the thumbnail of a YouTube video. An item the team kept carries the "Selected" mark. A column shows what is rising this week, the volume per day, the axes, the funnel and the next three key dates. **Trends** (`/<locale>/packs/<pack>/trends`) shows the same charts larger: volume, axes and rising terms over 30 days, the funnel and the French/English split over 90 days (filtered items are deleted after 90 days). Every chart is computed at each visit and gives way to a "not enough data yet" notice while the pack has fewer than 7 days of items, 14 for the rising terms; its values are also given as text to screen readers.
+The page of a pack has six tabs. **News** (`/<locale>/packs/<pack>`) opens on the pack's question, the two items kept last, and the official feed: what the sources marked `showcase` publish (see [packs/README.md](packs/README.md)), at each collection, before anyone reads it, marked "unsorted", 20 per page, filtered by axis and by format, with the thumbnail of a YouTube video. An item the team kept carries the "Selected" mark. A column shows what is rising this week, the volume per day, the axes, the funnel and the next three key dates. **Trends** (`/<locale>/packs/<pack>/trends`) shows the same charts larger: volume, axes and rising terms over 30 days, the funnel and the French/English split over 90 days (filtered items are deleted after 90 days). Every chart follows the day in Paris (a window of 7 days is today and the 6 days before) and gives way to a "not enough data yet" notice while the pack has fewer than 7 days of items, 14 for the rising terms; its values are also given as text to screen readers.
 
-**Selection** (`/<locale>/packs/<pack>/selection`) lists the retained items, the last kept first, 20 per page: title, source, publication date, summary, score out of 6, impact, axis and tags. It filters by axis, tag, source language and period (last 7 or 30 days), and the filters stay in the address, so a filtered view can be shared; an older pack address with a `tag`, `lang` or `period` filter redirects there. Each title opens the page of the item (`/<locale>/items/<id>`), to share or cite it: the link to the original, the pack and the axis, the summary, the six criteria met or not with the score, the impact and why, the tags, the cross-check links and the date it was kept. Only kept items have a page; any other address answers "not found". A summary written in the other language than the page carries a small language badge. Each kept item says who kept it, by first name only (the first word of the member's account name). The excerpt of the feed never appears on these pages, nor any other detail about the members.
+**Selection** (`/<locale>/packs/<pack>/selection`) lists the retained items, the last kept first, 20 per page: title, source, publication date, summary, score out of 6, impact, axis and tags. It filters by axis, tag, source language and period (last 7 or 30 days in Paris, today included), and the filters stay in the address, so a filtered view can be shared; an older pack address with a `tag`, `lang` or `period` filter redirects there. Each title opens the page of the item (`/<locale>/items/<id>`), to share or cite it: the link to the original, the pack and the axis, the summary, the six criteria met or not with the score, the impact and why, the tags, the cross-check links and the date it was kept. Only kept items have a page; any other address answers "not found". A summary written in the other language than the page carries a small language badge. Each kept item says who kept it, by first name only (the first word of the member's account name). The excerpt of the feed never appears on these pages, nor any other detail about the members.
 
 The **Method and sources** tab (`/<locale>/packs/<pack>/method`) gives the question of the pack, its axes with their keywords, and its sources grouped by category, with their language, push or pull, and their retention rate, the share of their sorted items that was kept (kept divided by kept and discarded, all time; items not sorted yet or filtered out do not count). The items added by hand appear as one source among the searches. The log of the readjustments follows, the newest first: the day, the sources added and removed, the keep rate of a removed source over its last 30 days, and the reason with a link to the pull request when `pack.yml` gives it (see [packs/README.md](packs/README.md#readjustments)). Sources removed from the pack are listed apart with the date. Owners, errors and runs stay on the private sources page.
 
@@ -195,12 +197,32 @@ Each page has a title, a description and Open Graph tags, so a shared link shows
 
 `/sitemap.xml` lists the public pages in both languages, each with its address in the other one: the home page, the method page, every page of the packs still in the pack files (the decision page only once there is a decision), their kept items, and their published articles and digests. An archived pack is left out with everything it holds, as on the home page. `/robots.txt` points to it and keeps crawlers out of the member area, the sign-in page and the API. Both are written at request time, with the same origin as the shared links.
 
+### The cache of the public pages
+
+What the public pages, the feeds and the sitemap show is read from the database once, then kept in a cache shared by every instance of the site (`"use cache: remote"` in `src/public/cached.ts`), so a visit usually costs no query. The member area never goes through it, and no excerpt enters it.
+
+A change shows at the next visit. What a member does (keep, correct a sheet, put back, discard, undo, add a link, save an article or a digest) expires the cache in the same action, and the scripts that change the database (`collect`, `packs:refilter --apply`, `items:rehash --apply`) call `POST /api/revalidate` when they end. Should such a call fail, an entry is never shown for more than 30 minutes; it is refreshed after 15.
+
+Each entry carries the tag `public`, and what belongs to one pack also has `pack:<id>`. To force a refresh, after a change made by hand in the database for instance:
+
+```
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://example.org/api/revalidate
+```
+
+This expires everything public. `-H "Content-Type: application/json" -d '{"tags": ["pack:salesforce"]}'` limits it to the tabs of a pack, its feed and its items; the home page, the list of packs and the sitemap mix the packs and only follow `public`. An unknown tag is refused, and so is a call without the secret.
+
+The scripts find the site at `REVALIDATE_URL`, else `SITE_URL`, else `BETTER_AUTH_URL`. An address cannot fill the cache: an unknown pack, item, article, digest or tag is answered from what is already there, and combined filters and pages after the fifth are read from the database without being kept.
+
+On Vercel the shared cache is the Runtime Cache. The free plan includes 1 million read units and 200,000 write units a month (8 KB each); past that it is paused until the period ends, not billed. On your own server the cache lives in the memory of the site, which suits one instance; to run several, give Next.js a shared [cache handler](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheHandlers).
+
+A new public read goes in `src/public/cached.ts` and is called from `src/public/request.ts`; a new action that changes something public wraps its command in `changePublicPages`.
+
 ## Deploying
 
 The site runs on any host that can run a Next.js application next to a Postgres database. On Vercel:
 
 1. Import the repository. `vercel.json` sets the build command to `npm run build:vercel`, which applies pending migrations before building, and runs the functions in Frankfurt (`fra1`); change the region there to stay close to your database.
-2. Set the environment variables: `DATABASE_URL`, `BETTER_AUTH_SECRET` (a random string of at least 32 characters, different from any other environment) and `BETTER_AUTH_URL` (the origin the site is served from, for instance `https://example.org`). `SITE_URL` is optional: set it when shared links should use another origin. `DISCORD_WEBHOOK_URL_<PACK>` is optional too (see [The inbox](#the-inbox)).
+2. Set the environment variables: `DATABASE_URL`, `BETTER_AUTH_SECRET` (a random string of at least 32 characters, different from any other environment) and `BETTER_AUTH_URL` (the origin the site is served from, for instance `https://example.org`). `SITE_URL` is optional: set it when shared links should use another origin. `DISCORD_WEBHOOK_URL_<PACK>` is optional too (see [The inbox](#the-inbox)). `CRON_SECRET` is needed by the morning check of the collection and by the refresh of the public pages after it (see [On a schedule](#on-a-schedule)).
 3. Give preview deployments their own database, so that a pull request never migrates or reads the production data.
 4. Create the first users with `npm run user:create` (see [Sign in](#sign-in)), with `DATABASE_URL` pointing at the production database.
 
@@ -234,7 +256,7 @@ cd vigie
 cp compose.env.example .env
 ```
 
-Fill in `.env` (the comments say how): `POSTGRES_PASSWORD` (`openssl rand -hex 24`), `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), and `BETTER_AUTH_URL`, the address you open the site at. `APP_PORT` sets the port of your machine, 3000 by default; keep it in line with `BETTER_AUTH_URL`. `.env` is ignored by git and never enters the image. Then:
+Fill in `.env` (the comments say how): `POSTGRES_PASSWORD` (`openssl rand -hex 24`), `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), and `BETTER_AUTH_URL`, the address you open the site at. `APP_PORT` sets the port of your machine, 3000 by default; keep it in line with `BETTER_AUTH_URL`. `CRON_SECRET` (`openssl rand -hex 24`) lets each collection refresh the public pages at once. `.env` is ignored by git and never enters the image. Then:
 
 ```
 docker compose up -d --build

@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { type ItemFormat, isItemFormat } from "@/collect/format";
 import { KeyDateList } from "@/components/key-date-list";
 import { LatestItemRow } from "@/components/latest-item-row";
@@ -13,15 +12,13 @@ import { LastPageLink, Pagination } from "@/components/pagination";
 import { PublicHeader } from "@/components/public-header";
 import { ShowcaseList } from "@/components/showcase-list";
 import { pageFrame, pageTitle } from "@/components/ui";
-import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
-import { formatKeyDate, splitKeyDates, todayIn } from "@/public/calendar";
+import { formatKeyDate, splitKeyDates } from "@/public/calendar";
 import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
 import {
   packQuestion,
-  parsePackId,
   publicCalendarPath,
   publicFeedPath,
   publicItemPath,
@@ -30,12 +27,11 @@ import {
   publicTrendsPath,
   type PublicNewsView,
 } from "@/public/params";
-import { getPublicPack, listPublicItems } from "@/public/queries";
-import { listShowcase, SHOWCASE_PAGE_SIZE } from "@/public/showcase";
+import { requestNews, requestPack, requestShowcase, requestToday } from "@/public/request";
+import { SHOWCASE_PAGE_SIZE } from "@/public/showcase";
 import { youtubeThumbnail, youtubeVideoId } from "@/public/youtube";
 import { parseAxis } from "@/retained/params";
 import { CRITERIA } from "@/sheets/fields";
-import { getPackStats, listFirstCollected } from "@/stats/queries";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
@@ -46,17 +42,10 @@ type Query = Record<string, string | string[] | undefined>;
 
 /** The formats a visitor can filter the official feed by: those the official sources publish. */
 const FEED_FORMATS: readonly ItemFormat[] = ["article", "video", "podcast", "release"];
-const KEPT_CARDS = 2;
 const NEXT_DATES = 3;
 
 const chip =
   "inline-flex min-h-9 items-center rounded-full border border-line-strong px-3 text-sm text-ink no-underline hover:bg-hover aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:font-bold aria-[current=true]:text-paper";
-
-// The metadata and the page read the same pack: one query per request.
-const loadPack = cache(async (id: string) => {
-  const packId = parsePackId(id);
-  return packId === null ? null : getPublicPack(getDb(), packId);
-});
 
 /** The view of the official feed an address asks for; unknown values are left out. */
 function viewOf(query: Query, axes: readonly string[]): PublicNewsView {
@@ -70,7 +59,7 @@ function viewOf(query: Query, axes: readonly string[]): PublicNewsView {
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
@@ -90,7 +79,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 
 /**
  * The news of a pack, its first tab: the latest items the team kept, the official feed as it arrives, and a
- * column of charts and next dates. Everything is read at request time, so the page follows each collection.
+ * column of charts and next dates. All of it comes from the cache of the public pages, which each collection and each
+ * decision of a member expires.
  */
 export default async function PublicPackNewsPage({ params, searchParams }: Props) {
   const locale = await getLocale();
@@ -107,11 +97,10 @@ export default async function PublicPackNewsPage({ params, searchParams }: Props
 
 async function PackNews({ params, searchParams }: Props) {
   const { locale, id } = await params;
-  const pack = await loadPack(id);
+  const pack = await requestPack(id);
   if (!pack) {
     notFound();
   }
-  await connection();
   const query = await searchParams;
   const t = await getTranslations({ locale, namespace: "PublicNews" });
   const packText = await getTranslations({ locale, namespace: "PublicPack" });
@@ -120,28 +109,18 @@ async function PackNews({ params, searchParams }: Props) {
   const pub = await getTranslations({ locale, namespace: "Public" });
   const item = await getTranslations({ locale, namespace: "PublicItem" });
   const calendar = await getTranslations({ locale, namespace: "PublicCalendar" });
-  const db = getDb();
-  const now = new Date();
 
   const axes = pack.config.axes.map((axis) => ({ id: axis.id, name: localized(axis.name, locale) }));
   const axisNames = new Map(axes.map((axis) => [axis.id, axis.name]));
   const view = viewOf(query, axes.map((axis) => axis.id));
   const page = view.page ?? 1;
-  const loadStats = async () => {
-    const firstCollectedAt = (await listFirstCollected(db, [pack.id])).get(pack.id) ?? null;
-    return Promise.all([
-      getPackStats(db, { pack, firstCollectedAt, now, days: 7, parts: ["rising", "daily"] }),
-      getPackStats(db, { pack, firstCollectedAt, now, days: 30, parts: ["byAxis", "funnel"] }),
-    ]);
-  };
-  const [kept, feed, [week, month]] = await Promise.all([
-    listPublicItems(db, { packId: pack.id, page: 1, limit: KEPT_CARDS }),
-    listShowcase(db, { packId: pack.id, page, axis: view.axis, format: view.format }),
-    loadStats(),
+  const [{ kept, week, month }, feed] = await Promise.all([
+    requestNews(pack.id),
+    requestShowcase(pack.id, { page, axis: view.axis, format: view.format }),
   ]);
   const lastPage = Math.max(1, Math.ceil(feed.total / SHOWCASE_PAGE_SIZE));
   const name = localized(pack.config.name, locale);
-  const upcoming = splitKeyDates(pack.config.dates ?? [], todayIn(now)).upcoming.slice(0, NEXT_DATES);
+  const upcoming = splitKeyDates(pack.config.dates ?? [], await requestToday()).upcoming.slice(0, NEXT_DATES);
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>

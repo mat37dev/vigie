@@ -7,6 +7,7 @@ import type { Db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { listInbox } from "@/inbox/queries";
 import { listFeedItems } from "@/public/feed";
+import { todayIn } from "@/public/calendar";
 import { getPublicPack, listLatestPublicItems, listPublicItems } from "@/public/queries";
 import { listShowcase } from "@/public/showcase";
 import { listRetained } from "@/retained/queries";
@@ -101,7 +102,7 @@ describe("indexes on the items", () => {
     const plans = await plansOf(async () => {
       const firstCollectedAt = (await listFirstCollected(db, ["web"])).get("web") ?? null;
       const parts = ["daily", "byAxis", "funnel", "langs", "rising"] as const;
-      await getPackStats(db, { pack: pack!, firstCollectedAt, now, days: 7, parts });
+      await getPackStats(db, { pack: pack!, firstCollectedAt, today: todayIn(now), days: 7, parts });
     }, /"collected_at"/);
 
     expect(plans).toHaveLength(5);

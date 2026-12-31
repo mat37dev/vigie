@@ -2,34 +2,26 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache, Suspense } from "react";
+import { Suspense } from "react";
 import { MarkdownText } from "@/components/markdown-text";
 import { LangBadge } from "@/components/lang-badge";
 import { PublicCitedItems } from "@/components/public-cited-items";
 import { PublicHeader } from "@/components/public-header";
 import { pageFrame, pageTitle } from "@/components/ui";
-import { getDb } from "@/db/client";
-import { parseDigestSlug, publicDigestPath, publicDigestsPath } from "@/digests/paths";
-import { getPublishedDigest } from "@/digests/queries";
+import { publicDigestPath, publicDigestsPath } from "@/digests/paths";
 import { formatWeek } from "@/digests/week";
 import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
-import { parsePackId, publicPackPath } from "@/public/params";
+import { publicPackPath } from "@/public/params";
+import { requestDigest } from "@/public/request";
 
 type Props = {
   params: Promise<{ locale: string; id: string; slug: string }>;
 };
 
-// The metadata and the page read the same digest: one query per request. A draft is null, like a missing one.
-const loadDigest = cache(async (id: string, slug: string) => {
-  const packId = parsePackId(id);
-  const parsed = parseDigestSlug(slug);
-  return packId === null || parsed === null ? null : getPublishedDigest(getDb(), packId, parsed.week, parsed.lang);
-});
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id, slug } = await params;
-  const digest = await loadDigest(id, slug);
+  const digest = await requestDigest(id, slug);
   if (!digest) {
     notFound();
   }
@@ -48,8 +40,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * A published digest, readable without an account: its text, with the date of its last correction, and the
- * items it cites that are still kept, each linking to its public page. Read at request time, so a correction
- * shows at once.
+ * items it cites that are still kept, each linking to its public page. A correction expires the cache of
+ * the public pages, so it shows at the next visit.
  */
 export default async function PublicDigestPage({ params }: Props) {
   const locale = await getLocale();
@@ -66,7 +58,7 @@ export default async function PublicDigestPage({ params }: Props) {
 
 async function DigestContent({ params }: Props) {
   const { locale, id, slug } = await params;
-  const digest = await loadDigest(id, slug);
+  const digest = await requestDigest(id, slug);
   if (!digest) {
     notFound();
   }

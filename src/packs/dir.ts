@@ -5,5 +5,6 @@ import path from "node:path";
  * absolute), else `packs` of the working directory. Read at call time, so a script can load `.env` first.
  */
 export function packsDir(env: Readonly<Record<string, string | undefined>> = process.env): string {
-  return path.resolve(env.PACKS_DIR?.trim() || "packs");
+  // The build must not follow this path: it would copy the whole project into each function that imports this file.
+  return path.resolve(/* turbopackIgnore: true */ env.PACKS_DIR?.trim() || "packs");
 }

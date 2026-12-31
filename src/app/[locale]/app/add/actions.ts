@@ -12,6 +12,7 @@ import type { ManualErrors, ManualFormValues } from "@/manual/fields";
 import { manualFormFromData, readManualForm } from "@/manual/input";
 import { fetchPageTitle } from "@/manual/page-title";
 import { afterAddPath } from "@/manual/paths";
+import { changePublicPages } from "@/public/expire";
 
 /**
  * What the form gets back when it stays on the page, always with the values to show: the ones typed, with the
@@ -50,7 +51,7 @@ export async function addLink(_previous: AddLinkState | null, formData: FormData
     return result.status === "invalid" ? { ...result, values } : { status: "title_failed", values };
   }
 
-  const result = await addManualCommand({ db: getDb(), getUser }, raw);
+  const result = await changePublicPages(() => addManualCommand({ db: getDb(), getUser }, raw));
   if (result.status === "forbidden") {
     redirect(loginPath(locale));
   }
