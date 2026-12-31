@@ -1108,7 +1108,22 @@
     "window": "last {days} days",
     "barValue": "{label}: {count, plural, =0 {no item} one {# item} other {# items}}",
     "axisLink": "{label}: {count, plural, =0 {no item} one {# item} other {# items}} past the filter. See those the team kept",
-    "axesNote": "The bars count the items past the filter. An axis opens the selection, which has only the items the team kept: often fewer, sometimes none."
+    "axesNote": "The bars count the items past the filter. An axis opens the selection, which has only the items the team kept: often fewer, sometimes none.",
+    "keptTitle": "What the team kept",
+    "keptIntro": "{count, plural, one {# item} other {# items}} kept over the last {days} days. Here the items count on the day they were kept, under the axis of their sheet, as in the selection. The charts above go by the day of collection, so their numbers can differ.",
+    "keptCount": "{count, plural, =0 {no item} one {# item} other {# items}}",
+    "keptNever": "The team has not kept any item yet. The impact and tags of those it keeps will show here.",
+    "keptNone": "No item was kept over the last {days} days.",
+    "keptAll": "See the whole selection",
+    "impactTitle": "Impact per axis",
+    "impactChart": "Impact of the items kept over the last {days} days, per axis",
+    "impactLink": "{label}: {count, plural, =0 {no item kept} one {# item kept} other {# items kept}}. Impact: high {high}, medium {medium}, low {low}. See them in the selection",
+    "tagsTitle": "Most frequent tags",
+    "tagsChart": "Most frequent tags of the items kept over the last {days} days",
+    "tagLink": "{tag}: {count, plural, one {# item kept} other {# items kept}}. See them in the selection",
+    "tagsTop": "The {shown} most frequent of {total} tags; those used as often are in alphabetical order.",
+    "tagsNote": "An item can have several tags.",
+    "tagsNone": "None of these items has a tag."
   },
   "PackTabs": {
     "label": "Sections of {name}",

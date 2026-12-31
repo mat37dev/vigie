@@ -28,6 +28,8 @@
   --fmt-release: #2e7552;
   --fmt-filing: #1c5e85;
   --fmt-market: #9a5412;
+  /* The medium impact in the charts, 3:1 from the paper on one side and from the ink of the high impact on the other. */
+  --impact-medium: #3f7fa8;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -49,6 +51,7 @@
     --fmt-release: #6cc59a;
     --fmt-filing: #8ec5e8;
     --fmt-market: #f0a868;
+    --impact-medium: #4f82a6;
   }
 }
 
@@ -73,6 +76,7 @@
   --color-fmt-release: var(--fmt-release);
   --color-fmt-filing: var(--fmt-filing);
   --color-fmt-market: var(--fmt-market);
+  --color-impact-medium: var(--impact-medium);
 
   /* The font files come from next/font (src/app/fonts.ts), which sets these variables on <html>. */
   --font-sans: var(--font-atkinson), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

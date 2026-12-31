@@ -1,7 +1,7 @@
-import { and, asc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { FILTERED_RETENTION_DAYS } from "@/collect/tidy";
 import type { Db } from "@/db/client";
-import { collectRuns, items, packs, sources, sourceStats } from "@/db/schema";
+import { collectRuns, type Impact, items, itemSheets, packs, sources, sourceStats } from "@/db/schema";
 import { addDays, startOfDay } from "@/digests/week";
 import { DISPLAY_TIME_ZONE } from "@/i18n/config";
 import type { PackConfig } from "@/packs/schema";
@@ -31,11 +31,24 @@ export type Funnel = { collected: number; passed: number; sorted: number; kept: 
 
 export type LangSplit = { collected: { fr: number; en: number }; kept: { fr: number; en: number } };
 
+/** The kept items of an axis, by the impact their sheet gives them. */
+export type AxisImpact = { axis: string } & Record<Impact, number>;
+
+/** The tags of the kept items: the most frequent ones, and how many different ones there are. */
+export type TagCounts = { top: { tag: string; count: number }[]; total: number };
+
+/** The most tags a chart shows. */
+export const TOP_TAGS = 10;
+
 export type PackStats = {
   daily: DayCount[];
   byAxis: { axis: string; count: number }[];
   funnel: Funnel;
   langs: LangSplit;
+  /** Kept over the window, whenever they were collected: as the selection counts them, unlike the rest. */
+  impact: AxisImpact[];
+  /** Over the same items as `impact`. */
+  tags: TagCounts;
   /** Days from the first item of the pack to today, both included, at most the window; 0 without items. */
   daysOfData: number;
   rising: RisingTerm[];
@@ -59,7 +72,7 @@ const collectedDay = sql<string>`to_char(${items.collectedAt} at time zone ${sql
 const count = (where: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${where})::int`;
 
 /** The charts a page can ask for, by their key in `PackStats`. */
-export type PackStatsPart = "daily" | "byAxis" | "funnel" | "langs" | "rising";
+export type PackStatsPart = "daily" | "byAxis" | "funnel" | "langs" | "rising" | "impact" | "tags";
 
 /** What is known of a pack whatever the charts asked for: whether it has enough data to show them. */
 type PackStatsSpan = Pick<PackStats, "daysOfData" | "risingReady">;
@@ -115,11 +128,13 @@ export async function getPackStats<Part extends PackStatsPart>(
   }
   const risingReady = span >= RISING_MIN_DAYS;
 
-  const [daily, axes, totals, rising] = await Promise.all([
+  const [daily, axes, totals, rising, impact, tags] = await Promise.all([
     asked.has("daily") ? countDays(db, pack.id, since) : null,
     asked.has("byAxis") ? countAxes(db, pack.id, since) : null,
     asked.has("funnel") || asked.has("langs") ? countTotals(db, pack.id, since) : null,
     asked.has("rising") && risingReady ? listRising(db, pack, today) : [],
+    asked.has("impact") ? countImpacts(db, pack, since) : null,
+    asked.has("tags") ? countTags(db, pack.id, since) : null,
   ]);
 
   const computed: Partial<PackStats> = {
@@ -133,6 +148,8 @@ export async function getPackStats<Part extends PackStatsPart>(
     ...(asked.has("funnel") && totals && { funnel: totals.funnel }),
     ...(asked.has("langs") && totals && { langs: totals.langs }),
     ...(asked.has("rising") && { rising }),
+    ...(impact && { impact }),
+    ...(tags && { tags }),
   };
   // Each part asked for was set above; the compiler cannot follow it from `parts`.
   return { daysOfData: Math.min(span, days), risingReady, ...computed } as PackStatsSpan & Pick<PackStats, Part>;
@@ -236,6 +253,54 @@ async function countAxes(db: Db, packId: string, since: Date, until?: Date): Pro
     .where(and(collectedSince(packId, since, until), passed))
     .groupBy(axis);
   return new Map(rows.map((row) => [row.axis, row.count]));
+}
+
+/**
+ * The items of a pack kept since `since`, for a query that joins their sheets. The same rule as the selection over a
+ * period (`listPublicItems`), so that a bar has as many items as the page it opens: the state, since an item put back
+ * in the inbox keeps its sheet, and the date of the decision.
+ */
+const keptSince = (packId: string, since: Date) =>
+  and(eq(items.packId, packId), eq(items.state, "retained"), gte(items.decidedAt, since));
+
+/**
+ * The kept items of each axis by impact, in the pack's order. An axis the pack no longer has comes last if a sheet
+ * still names it, so that no kept item is left out.
+ */
+async function countImpacts(db: Db, pack: { id: string; config: PackConfig }, since: Date): Promise<AxisImpact[]> {
+  const rows = await db
+    .select({ axis: itemSheets.axis, impact: itemSheets.impact, count: sql<number>`count(*)::int` })
+    .from(items)
+    .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
+    .where(keptSince(pack.id, since))
+    .groupBy(itemSheets.axis, itemSheets.impact)
+    .orderBy(asc(itemSheets.axis));
+  const axes = new Map(
+    [...pack.config.axes.map((axis) => axis.id), ...rows.map((row) => row.axis)].map((axis): [string, AxisImpact] => [
+      axis,
+      { axis, high: 0, medium: 0, low: 0 },
+    ]),
+  );
+  for (const { axis, impact, count } of rows) axes.get(axis)![impact] = count;
+  return [...axes.values()];
+}
+
+/** The most frequent tags of the kept items, those used as often in alphabetical order. */
+async function countTags(db: Db, packId: string, since: Date): Promise<TagCounts> {
+  const used = db
+    .select({ itemId: items.id, tag: sql<string>`unnest(${itemSheets.tags})`.as("tag") })
+    .from(items)
+    .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
+    .where(keptSince(packId, since))
+    .as("used");
+  const uses = sql<number>`count(distinct ${used.itemId})::int`;
+  const rows = await db
+    .select({ tag: used.tag, count: uses, total: sql<number>`(count(*) over ())::int` })
+    .from(used)
+    .groupBy(used.tag)
+    .orderBy(desc(uses), sql`${used.tag} collate "C"`)
+    .limit(TOP_TAGS);
+  return { top: rows.map(({ tag, count }) => ({ tag, count })), total: rows[0]?.total ?? 0 };
 }
 
 /**

@@ -1108,7 +1108,22 @@
     "window": "{days} derniers jours",
     "barValue": "{label} : {count, plural, =0 {aucune info} one {# info} other {# infos}}",
     "axisLink": "{label} : {count, plural, =0 {aucune info passée par le filtre} one {# info passée par le filtre} other {# infos passées par le filtre}}. Voir celles que l'équipe a gardées",
-    "axesNote": "Les barres comptent les infos passées par le filtre. Un axe ouvre la Sélection, où figurent seulement les infos que l'équipe a gardées : souvent moins, parfois aucune."
+    "axesNote": "Les barres comptent les infos passées par le filtre. Un axe ouvre la Sélection, où figurent seulement les infos que l'équipe a gardées : souvent moins, parfois aucune.",
+    "keptTitle": "Ce que l'équipe a gardé",
+    "keptIntro": "{count, plural, one {# info gardée} other {# infos gardées}} sur les {days} derniers jours. Ici, une info compte au jour où elle a été gardée et dans l'axe de sa fiche, comme dans la Sélection. Les graphiques du dessus comptent au jour de la collecte : leurs nombres peuvent donc être différents.",
+    "keptCount": "{count, plural, =0 {aucune info} one {# info} other {# infos}}",
+    "keptNever": "L'équipe n'a encore gardé aucune info. L'impact et les tags de celles qu'elle gardera s'afficheront ici.",
+    "keptNone": "Aucune info n'a été gardée sur les {days} derniers jours.",
+    "keptAll": "Voir toute la Sélection",
+    "impactTitle": "Impact par axe",
+    "impactChart": "Impact des infos gardées sur les {days} derniers jours, par axe",
+    "impactLink": "{label} : {count, plural, =0 {aucune info gardée} one {# info gardée} other {# infos gardées}}. Impact : fort {high}, moyen {medium}, faible {low}. Voir dans la Sélection",
+    "tagsTitle": "Tags les plus fréquents",
+    "tagsChart": "Tags les plus fréquents des infos gardées sur les {days} derniers jours",
+    "tagLink": "{tag} : {count, plural, one {# info gardée} other {# infos gardées}}. Voir dans la Sélection",
+    "tagsTop": "Les {shown} plus fréquents sur {total} tags ; à égalité, par ordre alphabétique.",
+    "tagsNote": "Une info peut avoir plusieurs tags.",
+    "tagsNone": "Aucune de ces infos n'a de tag."
   },
   "PackTabs": {
     "label": "Rubriques de {name}",

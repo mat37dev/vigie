@@ -91,7 +91,7 @@ export async function cachedTrends(packId: string, today: string, days: StatsWin
   const db = getDb();
   const pack = await findPack(packId);
   const firstCollectedAt = (await listFirstCollected(db, [packId])).get(packId) ?? null;
-  return getPackStats(db, { pack, firstCollectedAt, today, days, parts: ["rising", "daily", "byAxis", "funnel", "langs"] });
+  return getPackStats(db, { pack, firstCollectedAt, today, days, parts: ["rising", "daily", "byAxis", "funnel", "langs", "impact", "tags"] });
 }
 
 /** A page of the official feed of a pack. */

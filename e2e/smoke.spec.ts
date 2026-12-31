@@ -338,6 +338,11 @@ test("a visitor reads a pack's news, with the official feed, then its selection 
   await periods.getByRole("link", { name: fr.PublicTrends.windowDays.replace("{days}", "7") }).click();
   await expect(page).toHaveURL(/\/fr\/packs\/smoke\/trends\?window=7$/);
   await expect(periods.locator('[aria-current="true"]')).toHaveText(fr.PublicTrends.windowDays.replace("{days}", "7"));
+
+  // The item kept above, with a high impact: its axis opens the selection of the week, where it is alone.
+  await page.locator('[data-chart="impact"]:visible').getByRole("link", { name: /1 info gardée\. Impact : fort 1, moyen 0, faible 0/ }).click();
+  await expect(page).toHaveURL(/\/fr\/packs\/smoke\/selection\?axis=[a-z-]+&period=7d$/);
+  await expect(page.getByRole("link", { name: second, exact: true })).toBeVisible();
 });
 
 test("the decision tab leads from the question to a draft decision, without the evidence that is not public", async () => {
