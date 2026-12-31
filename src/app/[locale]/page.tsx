@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { FunnelChart } from "@/components/charts/funnel-chart";
 import { NotEnoughData } from "@/components/charts/not-enough-data";
@@ -31,6 +32,8 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Home" });
+  // The addresses are those of the running server, which a build may not know. The frame of the page stays static.
+  await connection();
   return publicMetadata({
     locale,
     pathFor: publicHomePath,
