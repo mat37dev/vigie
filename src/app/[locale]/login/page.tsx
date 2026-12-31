@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
+import { ForgetDrafts } from "@/components/forget-drafts";
 import { SiteHeader } from "@/components/site-header";
 import { buttonPrimary, textInput } from "@/components/ui";
 import { signIn } from "./actions";
@@ -32,6 +33,7 @@ export default async function LoginPage({ params, searchParams }: Props) {
 
   return (
     <>
+      <ForgetDrafts />
       <SiteHeader locale={locale} homeLabel={header("home")} />
       <main className="mx-auto w-full max-w-[29rem] flex-1 px-6 pt-14 pb-12 max-sm:px-4">
         <h1 className="mt-0 mb-6 text-[2.75rem] max-sm:text-[2.25rem]">{t("title")}</h1>

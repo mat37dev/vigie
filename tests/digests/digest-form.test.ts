@@ -13,6 +13,7 @@ const messages = JSON.parse(readFileSync(join(process.cwd(), "messages", "en.jso
 
 function render(overrides: Partial<DigestFormProps> = {}): string {
   const props: DigestFormProps = {
+    memberId: "ada",
     locale: "en",
     digestId: 7,
     published: false,
@@ -53,11 +54,20 @@ describe("DigestForm", () => {
     expect(markup).toContain('disabled="" aria-label="Move up: Release notes"');
   });
 
+  it("renders the live region of the local draft empty, before the first field, and says how to save", () => {
+    const markup = render();
+
+    expect(markup.indexOf('role="status" tabindex="-1"></div>')).toBeGreaterThan(-1);
+    expect(markup.indexOf('role="status" tabindex="-1"></div>')).toBeLessThan(markup.indexOf('name="title"'));
+    expect(markup).not.toContain("Restore the draft");
+    expect(markup).toContain("Ctrl+S (Cmd+S on a Mac) saves without publishing.");
+  });
+
   it("offers to publish a draft, the main action, and to save it", () => {
     const markup = render();
 
-    expect(markup).toMatch(/value="publish" class="[^"]*bg-signal[^"]*" name="intent">Publish/);
-    expect(markup).toMatch(/value="save" class="[^"]*border-ink[^"]*" name="intent">Save the draft/);
+    expect(markup).toMatch(/value="publish" disabled="" class="[^"]*bg-signal[^"]*" name="intent">Publish/);
+    expect(markup).toMatch(/value="save" disabled="" class="[^"]*border-ink[^"]*" name="intent">Save the draft/);
     expect(markup).not.toContain("Save the correction");
   });
 

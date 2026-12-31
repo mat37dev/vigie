@@ -23,6 +23,7 @@ const withIntl = (element: ReactElement) =>
 
 function renderForm(overrides: Partial<ArticleFormProps> = {}): string {
   const props: ArticleFormProps = {
+    memberId: "ada",
     locale: "en",
     articleId: 4,
     published: false,
@@ -60,12 +61,21 @@ describe("ArticleForm", () => {
     expect(markup).toContain('aria-label="Cite: Agents &lt;beta&gt;"');
   });
 
+  it("renders the live region of the local draft empty, before the first field, and says how to save", () => {
+    const markup = renderForm();
+
+    expect(markup.indexOf('role="status" tabindex="-1"></div>')).toBeGreaterThan(-1);
+    expect(markup.indexOf('role="status" tabindex="-1"></div>')).toBeLessThan(markup.indexOf('name="title"'));
+    expect(markup).not.toContain("Restore the draft");
+    expect(markup).toContain("Ctrl+S (Cmd+S on a Mac) saves without publishing.");
+  });
+
   it("lets a draft change its address and publish, the main action", () => {
     const markup = renderForm();
 
     expect(markup).toMatch(/id="article-slug"[^>]*value="agentforce-in-production"|value="agentforce-in-production"[^>]*id="article-slug"/);
     expect(markup).toContain("/en/packs/salesforce/articles/");
-    expect(markup).toMatch(/value="publish" class="[^"]*bg-signal[^"]*" name="intent">Publish/);
+    expect(markup).toMatch(/value="publish" disabled="" class="[^"]*bg-signal[^"]*" name="intent">Publish/);
     expect(markup).toContain("6 / 60,000 characters");
   });
 

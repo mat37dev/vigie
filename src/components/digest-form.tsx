@@ -1,8 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { type DigestActionState, type DigestFormValues, saveDigest } from "@/app/[locale]/app/digests/actions";
+import { useEffect, useRef, useState } from "react";
+import { type DigestFormValues, saveDigest } from "@/app/[locale]/app/digests/actions";
 import {
   DIGEST_BODY_MAX_LENGTH,
   DIGEST_FIELDS,
@@ -12,14 +12,20 @@ import {
   type DigestErrors,
   type DigestField,
 } from "@/digests/fields";
+import { draftKey } from "@/drafts/keeper";
 import { type CitedFormItem, CitedItemsField } from "./cited-items-field";
+import { DraftOffer } from "./draft-offer";
 import { MarkdownField } from "./markdown-field";
+import { SaveStatus } from "./save-status";
 import { button, buttonPrimary, textInput } from "./ui";
+import { useFormDraft } from "./use-form-draft";
 
 /** An item the digest cites, with what the form shows of it. */
 export type DigestFormItem = CitedFormItem;
 
 export type DigestFormProps = {
+  /** The signed-in member: a local draft is theirs alone. */
+  memberId: string;
   locale: string;
   digestId: number;
   published: boolean;
@@ -40,27 +46,35 @@ function controlId(field: DigestField): string {
   return field === "lang" ? `digest-lang-${DIGEST_LANGS[0]}` : field === "items" ? "digest-items" : `digest-${field}`;
 }
 
+const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value : "");
+
+function readForm(formData: FormData): DigestFormValues {
+  return {
+    title: text(formData.get("title")),
+    body: text(formData.get("body")),
+    lang: text(formData.get("lang")),
+    items: formData.getAll("items").map(text),
+  };
+}
+
 /**
  * The form of a digest. It posts to `saveDigest` and stays on the page: the answer of the server comes back as
- * a status line, or with the error codes and the values typed, which the fields start again from.
+ * a status line, or with the error codes. What is typed is kept as a local draft until it is saved.
  */
-export function DigestForm({ locale, digestId, published, initial, items }: DigestFormProps) {
+export function DigestForm({ memberId, locale, digestId, published, initial, items }: DigestFormProps) {
   const t = useTranslations("DigestForm");
-  const [state, formAction, pending] = useActionState<DigestActionState | null, FormData>(saveDigest, null);
-  // Each answer of the server remounts the fields, so they start from what it sent back.
-  const [seen, setSeen] = useState(state);
-  const [round, setRound] = useState(0);
-  if (state !== seen) {
-    setSeen(state);
-    setRound(round + 1);
-  }
+  const drafts = useTranslations("Drafts");
+  const draft = useFormDraft({ action: saveDigest, storageKey: draftKey(memberId, "digest", digestId), saved: initial, published, read: readForm });
+  const { formRef, onSubmit, state, pending, canSubmit, byShortcut, start } = draft;
 
+  // Saved with the keyboard: the member goes on writing, so the focus stays in the text and the notice comes to it.
+  const inPlace = byShortcut && (state?.status === "done" || state?.status === "unchanged");
   const alertRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (state) {
+    if (state && !inPlace) {
       alertRef.current?.focus();
     }
-  }, [state]);
+  }, [state, inPlace]);
 
   const errors: DigestErrors = state?.status === "invalid" && state.errors ? state.errors : {};
   const message = (field: DigestField, code: DigestErrorCode) => t(`errors.${field}.${code}`, { max: LIMITS[field] ?? 0 });
@@ -80,11 +94,13 @@ export function DigestForm({ locale, digestId, published, initial, items }: Dige
             : { kind: "error", text: t(state.status === "missing" ? "missing" : "failed") };
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-7">
+    <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-7">
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="digest" value={digestId} />
 
-      {notice ? (
+      <DraftOffer {...draft} />
+
+      {notice && !inPlace ? (
         <div
           ref={alertRef}
           tabIndex={-1}
@@ -112,26 +128,28 @@ export function DigestForm({ locale, digestId, published, initial, items }: Dige
         </div>
       ) : null}
 
-      <DigestFields key={round} values={state?.values ?? initial} errors={errors} items={items} message={message} />
+      <DigestFields key={start.round} values={start.values} errors={errors} items={items} message={message} />
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
         {/* Two buttons send the form, so neither changes its label while it is sent: a line after them says so. */}
         {published ? (
-          <button type="submit" name="intent" value="save" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
+          <button type="submit" name="intent" value="save" disabled={!canSubmit} className={`${buttonPrimary} disabled:cursor-wait disabled:opacity-60`}>
             {t("saveCorrection")}
           </button>
         ) : (
           <>
-            <button type="submit" name="intent" value="publish" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
+            <button type="submit" name="intent" value="publish" disabled={!canSubmit} className={`${buttonPrimary} disabled:cursor-wait disabled:opacity-60`}>
               {t("publish")}
             </button>
-            <button type="submit" name="intent" value="save" disabled={pending} className={`${button} disabled:cursor-wait`}>
+            <button type="submit" name="intent" value="save" disabled={!canSubmit} className={`${button} disabled:cursor-wait disabled:opacity-60`}>
               {t("saveDraft")}
             </button>
           </>
         )}
         {pending ? <span className="text-[0.9375rem] text-muted">{t("saving")}</span> : null}
+        <p className="m-0 w-full text-sm text-muted">{drafts("hint")}</p>
       </div>
+      <SaveStatus text={byShortcut && pending ? t("saving") : inPlace && notice ? notice.text : null} />
     </form>
   );
 }

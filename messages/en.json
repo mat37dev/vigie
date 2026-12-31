@@ -787,6 +787,20 @@
     "previewEmpty": "Nothing to show yet.",
     "count": "{count, number} / {max, number} characters"
   },
+  "Drafts": {
+    "offer": "An unsaved draft from {date} is kept in this browser.",
+    "offerHelp": "Restore it in the form, or delete it.",
+    "offerOutdated": "The text was saved since, perhaps by another member. Restoring this draft replaces that newer version in the form; it stays in place until you save.",
+    "restore": "Restore the draft",
+    "discard": "Delete the draft",
+    "restored": "Draft restored. It is not saved yet.",
+    "discarded": "Draft deleted.",
+    "replaceTyped": "Restoring the draft replaces what you have typed since. Continue?",
+    "leave": "Some changes are not saved. Leave the page? A draft stays in this browser.",
+    "leaveNotKept": "Some changes are not saved, and this browser could not keep a draft: they will be lost. Leave the page?",
+    "leaveSignOut": "Some changes are not saved. Signing out erases them, with the drafts kept in this browser. Sign out?",
+    "hint": "Ctrl+S (Cmd+S on a Mac) saves without publishing. What is not saved is kept in this browser until you sign out."
+  },
   "CitedItems": {
     "noItems": "No item cited.",
     "moveUp": "Up",

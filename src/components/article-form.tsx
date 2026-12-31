@@ -1,8 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { type ArticleActionState, type ArticleFormValues, saveArticle } from "@/app/[locale]/app/articles/actions";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { type ArticleFormValues, saveArticle } from "@/app/[locale]/app/articles/actions";
 import {
   ARTICLE_BODY_MAX_LENGTH,
   ARTICLE_FIELDS,
@@ -14,11 +14,17 @@ import {
   type ArticleErrors,
   type ArticleField,
 } from "@/articles/fields";
+import { draftKey, dropNewArticleDraft } from "@/drafts/keeper";
 import { type CitableFormItem, type CitedFormItem, CitedItemsField } from "./cited-items-field";
+import { DraftOffer } from "./draft-offer";
 import { MarkdownField } from "./markdown-field";
+import { SaveStatus } from "./save-status";
 import { button, buttonPrimary, textInput } from "./ui";
+import { useFormDraft } from "./use-form-draft";
 
 export type ArticleFormProps = {
+  /** The signed-in member: a local draft is theirs alone. */
+  memberId: string;
   locale: string;
   articleId: number;
   published: boolean;
@@ -48,27 +54,47 @@ function controlId(field: ArticleField): string {
   return field === "lang" ? `article-lang-${ARTICLE_LANGS[0]}` : `article-${field}`;
 }
 
+const text = (value: FormDataEntryValue | null) => (typeof value === "string" ? value : "");
+
+function readForm(formData: FormData): ArticleFormValues {
+  return {
+    title: text(formData.get("title")),
+    slug: formData.has("slug") ? text(formData.get("slug")) : null,
+    body: text(formData.get("body")),
+    lang: text(formData.get("lang")),
+    items: formData.getAll("items").map(text),
+  };
+}
+
 /**
  * The form of an article, built like the digest form: it posts to `saveArticle` and stays on the page, and the
- * answer of the server comes back as a status line, or with the error codes and the values typed.
+ * answer of the server comes back as a status line, or with the error codes. What is typed is kept as a local draft
+ * until it is saved.
  */
-export function ArticleForm({ locale, articleId, published, addressPrefix, initial, items, candidates }: ArticleFormProps) {
+export function ArticleForm({ memberId, locale, articleId, published, addressPrefix, initial, items, candidates }: ArticleFormProps) {
   const t = useTranslations("ArticleForm");
-  const [state, formAction, pending] = useActionState<ArticleActionState | null, FormData>(saveArticle, null);
-  // Each answer of the server remounts the fields, so they start from what it sent back.
-  const [seen, setSeen] = useState(state);
-  const [round, setRound] = useState(0);
-  if (state !== seen) {
-    setSeen(state);
-    setRound(round + 1);
-  }
+  const drafts = useTranslations("Drafts");
+  // A published article's form sends no slug: it is the one the page was rendered with.
+  const saved = useMemo(() => (published ? { ...initial, slug: null } : initial), [published, initial]);
+  const draft = useFormDraft({ action: saveArticle, storageKey: draftKey(memberId, "article", articleId), saved, published, read: readForm });
+  const { formRef, onSubmit, state, pending, canSubmit, byShortcut, start } = draft;
 
+  useEffect(() => {
+    try {
+      dropNewArticleDraft(window.localStorage, memberId, initial.title);
+    } catch {
+      // Forbidden storage: there is no draft.
+    }
+  }, [memberId, initial.title]);
+
+  // Saved with the keyboard: the member goes on writing, so the focus stays in the text and the notice comes to it.
+  const inPlace = byShortcut && (state?.status === "done" || state?.status === "unchanged");
   const alertRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (state) {
+    if (state && !inPlace) {
       alertRef.current?.focus();
     }
-  }, [state]);
+  }, [state, inPlace]);
 
   const errors: ArticleErrors = state?.status === "invalid" && state.errors ? state.errors : {};
   const message = (field: ArticleField, code: ArticleErrorCode) => t(`errors.${field}.${code}`, { max: LIMITS[field] ?? 0 });
@@ -86,15 +112,15 @@ export function ArticleForm({ locale, articleId, published, addressPrefix, initi
           : state.status === "unchanged"
             ? { kind: "ok", text: t("unchanged") }
             : { kind: "error", text: t(state.status === "missing" ? "missing" : "failed") };
-  // A published article's form sends no slug: it is the one the page was rendered with.
-  const values = state ? { ...state.values, slug: state.values.slug ?? initial.slug } : initial;
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-7">
+    <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-7">
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="article" value={articleId} />
 
-      {notice ? (
+      <DraftOffer {...draft} />
+
+      {notice && !inPlace ? (
         <div
           ref={alertRef}
           tabIndex={-1}
@@ -117,8 +143,9 @@ export function ArticleForm({ locale, articleId, published, addressPrefix, initi
       ) : null}
 
       <ArticleFields
-        key={round}
-        values={values}
+        key={start.round}
+        values={start.values}
+        slug={initial.slug}
         published={published}
         addressPrefix={addressPrefix}
         errors={errors}
@@ -130,32 +157,36 @@ export function ArticleForm({ locale, articleId, published, addressPrefix, initi
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
         {/* Two buttons send the form, so neither changes its label while it is sent: a line after them says so. */}
         {published ? (
-          <button type="submit" name="intent" value="save" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
+          <button type="submit" name="intent" value="save" disabled={!canSubmit} className={`${buttonPrimary} disabled:cursor-wait disabled:opacity-60`}>
             {t("saveCorrection")}
           </button>
         ) : (
           <>
-            <button type="submit" name="intent" value="publish" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
+            <button type="submit" name="intent" value="publish" disabled={!canSubmit} className={`${buttonPrimary} disabled:cursor-wait disabled:opacity-60`}>
               {t("publish")}
             </button>
-            <button type="submit" name="intent" value="save" disabled={pending} className={`${button} disabled:cursor-wait`}>
+            <button type="submit" name="intent" value="save" disabled={!canSubmit} className={`${button} disabled:cursor-wait disabled:opacity-60`}>
               {t("saveDraft")}
             </button>
           </>
         )}
         {pending ? <span className="text-[0.9375rem] text-muted">{t("saving")}</span> : null}
+        <p className="m-0 w-full text-sm text-muted">{drafts("hint")}</p>
       </div>
+      <SaveStatus text={byShortcut && pending ? t("saving") : inPlace && notice ? notice.text : null} />
     </form>
   );
 }
 
 type FieldsProps = Pick<ArticleFormProps, "published" | "addressPrefix" | "items" | "candidates"> & {
   values: ArticleFormValues;
+  /** The address of the article as saved. */
+  slug: string | null;
   errors: ArticleErrors;
   message: (field: ArticleField, code: ArticleErrorCode) => string;
 };
 
-function ArticleFields({ values, published, addressPrefix, errors, items, candidates, message }: FieldsProps) {
+function ArticleFields({ values, slug, published, addressPrefix, errors, items, candidates, message }: FieldsProps) {
   const t = useTranslations("ArticleForm");
   const sheet = useTranslations("Sheet");
   const [lang, setLang] = useState(values.lang);
@@ -196,7 +227,7 @@ function ArticleFields({ values, published, addressPrefix, errors, items, candid
           <p className={hint}>{t("slugLocked")}</p>
           <p data-slug className="m-0 font-mono text-[0.9375rem] wrap-anywhere">
             {addressPrefix}
-            <strong>{values.slug}</strong>
+            <strong>{slug}</strong>
           </p>
         </div>
       ) : (

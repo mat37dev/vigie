@@ -77,8 +77,8 @@ export default async function ArticlesPage({ params, searchParams }: Props) {
           {t("newTitle")}
         </h2>
         <p className="mt-0 mb-4 text-[0.9375rem] text-muted">{t("newHelp")}</p>
-        {/* Keyed by pack, so switching tabs starts from an empty form. */}
-        <NewArticleForm key={pack.id} locale={locale} packId={pack.id} />
+        {/* Keyed by pack, so switching tabs starts from an empty form, and by member, so nobody finds the text of another. */}
+        <NewArticleForm key={`${user.id}:${pack.id}`} locale={locale} packId={pack.id} memberId={user.id} />
       </section>
 
       <section aria-labelledby="article-list" className="max-w-measure">

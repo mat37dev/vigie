@@ -787,6 +787,20 @@
     "previewEmpty": "Rien à afficher pour l'instant.",
     "count": "{count, number} / {max, number} caractères"
   },
+  "Drafts": {
+    "offer": "Un brouillon non enregistré du {date} est gardé dans ce navigateur.",
+    "offerHelp": "Reprenez-le dans le formulaire, ou supprimez-le.",
+    "offerOutdated": "Le texte a été enregistré depuis, peut-être par un autre membre. Reprendre ce brouillon remplace cette version plus récente dans le formulaire ; elle reste en place tant que vous n'enregistrez pas.",
+    "restore": "Reprendre le brouillon",
+    "discard": "Supprimer le brouillon",
+    "restored": "Brouillon repris. Il n'est pas encore enregistré.",
+    "discarded": "Brouillon supprimé.",
+    "replaceTyped": "Reprendre le brouillon remplace ce que vous avez saisi depuis. Continuer ?",
+    "leave": "Des modifications ne sont pas enregistrées. Quitter la page ? Un brouillon reste dans ce navigateur.",
+    "leaveNotKept": "Des modifications ne sont pas enregistrées, et ce navigateur n'a pas pu garder de brouillon : elles seront perdues. Quitter la page ?",
+    "leaveSignOut": "Des modifications ne sont pas enregistrées. Se déconnecter les efface, avec les brouillons gardés dans ce navigateur. Se déconnecter ?",
+    "hint": "Ctrl+S (Cmd+S sur Mac) enregistre sans publier. Ce qui n'est pas enregistré est gardé dans ce navigateur jusqu'à la déconnexion."
+  },
   "CitedItems": {
     "noItems": "Aucune info citée.",
     "moveUp": "Monter",
