@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { requireUser } from "@/auth/session";
+import { RateBars } from "@/components/charts/rate-bars";
 import { button, pageFrame, pageTitle, tab, toggleDivider, toggleGroup, toggleLink } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { localized } from "@/inbox/format";
@@ -12,6 +13,7 @@ import { firstValue, pickPack } from "@/inbox/params";
 import { listOwnedPackIds, listPacks } from "@/inbox/queries";
 import { DISCARD_REASONS } from "@/inbox/reasons";
 import { formatRate } from "@/public/method";
+import { keepRateChart } from "@/sources/keep-rate";
 import {
   defaultDirection,
   LOW_YIELD_MAX_RATE,
@@ -34,6 +36,7 @@ const cell = `${cellBase} text-left`;
 const numCell = `${cellBase} text-right tabular-nums`;
 const headBase = "border-b-2 border-ink px-2 py-2.5 align-bottom text-[0.8125rem] font-bold text-muted first:pl-0 sm:px-3 sm:whitespace-nowrap";
 const tableTitle = "mt-10 mb-1 text-[1.625rem]";
+const chartTitle = "mt-6 mb-1 text-[1.625rem]";
 const label = "inline-block rounded px-1.5 py-px text-[0.8125rem] whitespace-nowrap";
 
 type Props = {
@@ -48,8 +51,9 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 }
 
 /**
- * The readjustment table of a pack: per source, over the last 30 or 90 days, what was collected, set aside,
- * discarded, kept and expired, and the retention rate. The lowest rates come first, so the sources to replace are on top.
+ * The readjustment page of a pack, over the last 30 or 90 days: a chart of the retention rate of each source, then a
+ * table with, per source, what was collected, set aside, discarded, kept and expired, and the rate. The lowest rates
+ * come first in both, so the sources to replace are on top.
  * Two tables follow over the same window: why items were discarded, per source, and the retention rate of each term.
  */
 export default async function ReadjustmentPage({ params, searchParams }: Props) {
@@ -89,6 +93,15 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
   const reasonWord = await getTranslations({ locale, namespace: "DiscardReasons" });
   const packName = localized(pack.config.name, locale);
   const view = { pack: pack.id, window: days, sort, dir };
+  const chart = keepRateChart(rows);
+  /** What sets a source apart, under its name in the chart and in the table. */
+  const marks = (row: (typeof rows)[number]) =>
+    row.lowYield || row.removedAt ? (
+      <span className="mt-1 flex flex-wrap gap-1.5 font-normal">
+        {row.lowYield ? <span className={`${label} border border-error font-bold text-error`}>{t("lowYield")}</span> : null}
+        {row.removedAt ? <span className={`${label} bg-chip text-ink`}>{t("removed")}</span> : null}
+      </span>
+    ) : null;
 
   const columns: Array<{ key: ReadjustmentSort; name: string; numeric: boolean }> = [
     { key: "source", name: t("source"), numeric: false },
@@ -149,6 +162,51 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
         ) : null}
       </div>
 
+      {rows.length > 0 ? (
+        <>
+          <section data-chart="keep-rate" aria-labelledby="readjustment-chart">
+            <h2 id="readjustment-chart" className={chartTitle}>
+              {t("chartTitle")}
+            </h2>
+            {chart.bars.length === 0 ? (
+              <p>{t("chartEmpty")}</p>
+            ) : (
+              <>
+                <p className="mt-0 mb-4 max-w-measure text-muted">{t("chartIntro")}</p>
+                <RateBars
+                  title={t("chartLabel", { name: packName, days })}
+                  threshold={LOW_YIELD_MAX_RATE}
+                  thresholdLabel={t("chartThreshold", { rate: formatRate(LOW_YIELD_MAX_RATE, locale), min: LOW_YIELD_MIN_COLLECTED })}
+                  bars={chart.bars.map(({ row, rate, sorted }) => {
+                    const value = formatRate(rate, locale);
+                    const text = t("chartValue", { name: nameOf(row), rate: value, retained: row.retained, count: sorted });
+                    const said = [text, row.lowYield && t("lowYield"), row.removedAt && t("removed")].filter(Boolean).join(" · ");
+                    return {
+                      id: row.id,
+                      label: nameOf(row),
+                      rate,
+                      value,
+                      count: t("chartCount", { retained: row.retained, count: sorted }),
+                      text: said,
+                      mark: marks(row),
+                    };
+                  })}
+                />
+                {chart.undecided.length > 0 ? (
+                  <p data-undecided className="mt-3 mb-0 max-w-measure text-sm text-muted">
+                    {t("chartUndecided", {
+                      count: chart.undecided.length,
+                      names: new Intl.ListFormat(locale, { type: "unit" }).format(chart.undecided.map(nameOf)),
+                    })}
+                  </p>
+                ) : null}
+              </>
+            )}
+          </section>
+          <h2 className={tableTitle}>{t("tableTitle")}</h2>
+        </>
+      ) : null}
+
       {rows.length === 0 ? (
         <p>{t("noSources")}</p>
       ) : (
@@ -184,14 +242,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
                 <tr key={row.id} data-low-yield={row.lowYield ? "true" : undefined}>
                   <th scope="row" className={`${cell} min-w-32 font-bold wrap-anywhere sm:min-w-44`}>
                     <span className={row.removedAt ? "text-muted" : undefined}>{nameOf(row)}</span>
-                    {row.lowYield || row.removedAt ? (
-                      <span className="mt-1 flex flex-wrap gap-1.5 font-normal">
-                        {row.lowYield ? (
-                          <span className={`${label} border border-error font-bold text-error`}>{t("lowYield")}</span>
-                        ) : null}
-                        {row.removedAt ? <span className={`${label} bg-chip text-ink`}>{t("removed")}</span> : null}
-                      </span>
-                    ) : null}
+                    {marks(row)}
                   </th>
                   <td className={numCell}>{row.collected}</td>
                   <td className={numCell}>{row.filtered}</td>
