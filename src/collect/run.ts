@@ -133,7 +133,7 @@ export function buildRows(
       continue;
     }
     seen.add(hash);
-    const { passes, axes } = matchItem(entry, pack.config, config.filter);
+    const { passes, axes } = matchItem(entry, pack.config, config.filter, config.exclude);
     rows.push({
       packId: pack.config.id,
       sourceId,

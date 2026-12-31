@@ -40,18 +40,21 @@ function matchesAny(terms: string[], haystack: string): boolean {
 
 /**
  * Decide whether an item belongs to the pack and which axes it touches. In `terms` mode the item passes when
- * one of the pack terms appears in its title or excerpt; in `all` mode it always passes. Axes are listed in
- * pack order, whatever the mode.
+ * one of the pack terms appears in its title or excerpt; in `all` mode it always does. An excluded term, of the
+ * pack or of the source (`sourceExclude`), rejects the item in both modes, whatever else it matches. Axes are
+ * listed in pack order, whatever the mode and the exclusions.
  */
 export function matchItem(
   text: { title: string; excerpt: string },
   pack: PackConfig,
   mode: "terms" | "all",
+  sourceExclude: string[] = [],
 ): FilterResult {
   const haystack = fold(`${text.title}\n${text.excerpt}`);
   const axes = pack.axes
     .filter((axis) => matchesAny([...axis.keywords.fr, ...axis.keywords.en], haystack))
     .map((axis) => axis.id);
-  const passes = mode === "all" || matchesAny(pack.terms, haystack);
+  const excluded = matchesAny([...(pack.exclude ?? []), ...sourceExclude], haystack);
+  const passes = !excluded && (mode === "all" || matchesAny(pack.terms, haystack));
   return { passes, axes };
 }

@@ -27,7 +27,9 @@ Early development. Phase 1, collection, is in place: the Salesforce watch is col
 
 ## Packs
 
-A watch is described by a pack: a folder of two YAML files under `packs/`. [packs/README.md](packs/README.md) explains every field, how terms match, what the collector reads and how to check a pack before opening a pull request, with a small example.
+A watch is described by a pack: a folder of two YAML files under `packs/`. [packs/README.md](packs/README.md) explains every field, how terms match, how to exclude noise, what the collector reads and how to check a pack before opening a pull request, with a small example.
+
+The `terms` of a pack say which entries to keep. An optional `exclude` list, in `pack.yml` for every source or on one source in `sources.yml`, says which to reject. It follows the same matching rules and always wins, also for a source that takes everything (`filter: all`): the entry stays out of the inbox.
 
 ## Run it locally
 
@@ -70,7 +72,7 @@ Each run also tidies the database: items the terms set aside are deleted after 9
 
 Two related commands need no database: `npm run packs:validate` checks the pack files, and `npm run packs:check -- <pack>` queries every source of a pack live and shows what a first collection would store.
 
-After changing the terms or the axes of a pack, `npm run packs:refilter -- <pack>` shows how the items already stored would change (a dry run: it writes nothing); with `--apply` it writes the changes. It needs the database. See [packs/README.md](packs/README.md#changing-the-terms-or-the-axes).
+After changing the terms, the exclusions or the axes of a pack, `npm run packs:refilter -- <pack>` shows how the items already stored would change (a dry run: it writes nothing); with `--apply` it writes the changes. It needs the database. See [packs/README.md](packs/README.md#changing-the-terms-or-the-axes).
 
 Besides feeds, a source can read the filings of a company with the US Securities and Exchange Commission (`type: sec-filings`, see [packs/README.md](packs/README.md#sec-filings)). The SEC asks automated clients to name a contact, so these sources need `SEC_CONTACT`, an e-mail address or a web address where the people who run the collection can be reached; without it they fail with `SEC_CONTACT is not set` and the other sources are collected as usual.
 

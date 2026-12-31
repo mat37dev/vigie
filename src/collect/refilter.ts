@@ -22,8 +22,9 @@ export type RefilterChange = {
 };
 
 /**
- * What re-applying the terms and axes of a pack would change. `examined` counts the items looked at: those of
- * the pack in state `new` or `filtered`, not added by hand. `axesChanged` lists only the items whose state stays.
+ * What re-applying the terms, exclusions and axes of a pack would change. `examined` counts the items looked at:
+ * those of the pack in state `new` or `filtered`, not added by hand. `axesChanged` lists only the items whose
+ * state stays.
  */
 export type RefilterPlan = {
   packId: string;
@@ -38,11 +39,12 @@ function sameSet(a: string[], b: string[]): boolean {
 }
 
 /**
- * Re-evaluate the stored `new` and `filtered` items of a pack against the terms and axes of `pack`, and list
- * what would change. Nothing is written. An item a member decided on (any other state) or added by hand (it has
- * an author, or belongs to the manual source) is left out. The filter mode is the one of the item's source in
- * the pack files, else the one stored with the source; the item's own title and excerpt are matched, with the
- * same function as the collector. Like the collector, a filtered item keeps the axes found in its text.
+ * Re-evaluate the stored `new` and `filtered` items of a pack against the terms, exclusions and axes of `pack`,
+ * and list what would change. Nothing is written. An item a member decided on (any other state) or added by hand
+ * (it has an author, or belongs to the manual source) is left out. The filter mode is the one of the item's
+ * source in the pack files, else the one stored with the source; the exclusions of a source are only in the
+ * files, so those of a source removed from them no longer apply. The item's own title and excerpt are matched,
+ * with the same function as the collector. Like the collector, a filtered item keeps the axes found in its text.
  */
 export async function planRefilter(db: Db, pack: Pack): Promise<RefilterPlan> {
   const packId = pack.config.id;
@@ -68,11 +70,12 @@ export async function planRefilter(db: Db, pack: Pack): Promise<RefilterPlan> {
     )
     .orderBy(asc(items.id));
 
-  const modeInFiles = new Map(pack.sources.map((source) => [`${packId}/${source.id}`, source.filter]));
+  const inFiles = new Map(pack.sources.map((source) => [`${packId}/${source.id}`, source]));
   const plan: RefilterPlan = { packId, examined: rows.length, becomeNew: [], setAside: [], axesChanged: [] };
   for (const row of rows) {
     const from = row.state as Refilterable;
-    const { passes, axes } = matchItem(row, pack.config, modeInFiles.get(row.sourceId) ?? row.storedMode);
+    const source = inFiles.get(row.sourceId);
+    const { passes, axes } = matchItem(row, pack.config, source?.filter ?? row.storedMode, source?.exclude);
     const to: Refilterable = passes ? "new" : "filtered";
     const change: RefilterChange = {
       id: row.id,

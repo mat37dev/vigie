@@ -16,7 +16,7 @@ Files directly under `packs/` (such as this README) are ignored. Every folder un
 ## How a pack works
 
 1. The collector reads each source of the pack and takes its most recent entries (see [What the collector reads](#what-the-collector-reads)).
-2. For each entry it tests the title and excerpt against the pack `terms`. This is the gate: an entry that fails is stored as `filtered` and stays out of the inbox, unless the source has `filter: all`.
+2. For each entry it tests the title and excerpt against the pack `terms`. This is the gate: an entry that fails is stored as `filtered` and stays out of the inbox, unless the source has `filter: all`. An entry that holds a term of an `exclude` list fails the gate in every case.
 3. Independently of the gate, it labels the entry with every axis one of whose keywords appears in the text. Axes never hide anything.
 4. Entries that pass are stored as `new` and appear in the inbox, where members discard them or keep them.
 
@@ -39,6 +39,7 @@ An item has one of four states: `new` (in the inbox), `filtered` (kept for 90 da
 | `question` | `{ fr, en }` | no | display | The question the watch answers, shown at the top of the pack's pages and of its card on the home page. Without it, they show the description. |
 | `readjusted` | `YYYY-MM-DD` | no | display | The day the sources were last readjusted. Update it in the pull request of each readjustment: the private area reminds the next one a month later. |
 | `terms` | list of strings | yes, at least one | behaviour | The gate: for a source with `filter: terms`, an entry must contain one of them. See [How terms match](#how-terms-match). |
+| `exclude` | list of strings | no | behaviour | Terms that reject an entry of any source of the pack, even one that matches `terms` or comes from a source with `filter: all`. Same rules as `terms`. See [Excluding terms](#excluding-terms). |
 | `axes` | list | yes (may be empty) | behaviour | Themes the pack is split into. Axis ids are unique within the pack. |
 | `tags` | list of strings | no, default `[]` | descriptive | Free-form labels for the pack. |
 | `dates` | list | no | display | Key dates of the watch (releases, events, end of support), shown on the pack's calendar page and in its calendar feed. See [Key dates](#key-dates). |
@@ -52,7 +53,7 @@ Each entry of `axes`:
 | `keywords` | `{ fr: [...], en: [...] }` | yes | behaviour | Words that place an item on this axis. Both keys are required, either list may be empty. Both lists apply to every item, whatever its language. |
 | `queries` | list of strings | no, default `[]` | descriptive | Search queries associated with the axis, for people who look for sources by hand. |
 
-Every term and keyword must be a non-empty string.
+Every term, excluded term and keyword must be a non-empty string.
 
 ### Key dates
 
@@ -104,7 +105,8 @@ The file has a single key, `sources`, holding a list (which may be empty). Sourc
 | `category` | see below | yes | descriptive | Kind of source. `packs:check` counts the distinct categories among the sources that answered. |
 | `method` | `push` or `pull` | yes | descriptive | How the source reaches you. It does not change how the feed is fetched. |
 | `owner` | string | yes | behaviour | GitHub login of the member who looks after the source: letters, digits and single hyphens, 1 to 39 characters. See [Owners](#owners). |
-| `filter` | `terms` or `all` | no, default `terms` | behaviour | `terms` stores an entry as `new` only if it matches the pack `terms`; `all` stores every entry as `new`. |
+| `filter` | `terms` or `all` | no, default `terms` | behaviour | `terms` stores an entry as `new` only if it matches the pack `terms`; `all` stores every entry as `new`. Either way, an excluded entry is stored as `filtered`. |
+| `exclude` | list of strings | no | behaviour | Terms that reject an entry of this source, added to the `exclude` list of the pack. See [Excluding terms](#excluding-terms). |
 | `showcase` | `true` or `false` | no, default `true` for `category: official`, `false` otherwise | display | Whether the source's items appear in the pack's official feed: the public list of what the source publishes, shown as it arrives, before anyone sorted it. Items that do not pass the filter or that a member discarded never appear. Set `true` on an official channel filed under another category, `false` on an official source too noisy to show unsorted. Only the title, link, date, source, format and axes are shown, never the excerpt. |
 
 Categories: `press`, `experts`, `video-podcast`, `events`, `communities`, `official`, `search`.
@@ -211,8 +213,33 @@ The same matching is used for `terms` and for axis `keywords`. The text tested i
 
 ### The gate and the axes
 
-- `terms` decide whether an entry enters the inbox, only for sources with `filter: terms`. A source with `filter: all` skips the gate: use it for a feed that is wholly on topic.
+- `terms` decide whether an entry enters the inbox, only for sources with `filter: terms`. A source with `filter: all` skips the terms: use it for a feed that is wholly on topic, with an `exclude` list if part of it is noise.
 - Axis `keywords` only label. They are tested on every entry, whatever the filter, and the matching axis ids are stored in the pack's order. An entry that matches no axis is still kept, with no label, and an entry that matches an axis but no term is still filtered out when the source uses `filter: terms`. So a keyword that you want to open the gate must also be a term.
+
+### Excluding terms
+
+`exclude` rejects the entries that hold one of its terms, in the title or the excerpt. Write it in `pack.yml` for a subject no source should bring, in `sources.yml` for the noise of one feed:
+
+```yaml
+# pack.yml
+exclude:
+  - garden centre shares
+  - stock market
+```
+
+```yaml
+# sources.yml
+  - id: green-thumb
+    # ...
+    filter: all
+    exclude: [giveaway*, sponsored]
+```
+
+- The matching rules are those of `terms`: whole words, case and accents ignored, `*` at the end of a term for a prefix.
+- An exclusion always wins: over a pack term that matches (even the same term, written in both lists), and over `filter: all`. The entry is stored as `filtered`, with the axes its text matches.
+- An entry of a source is tested against the list of the pack and the list of the source together. The list of a source says nothing about the other sources: when another source of the pack gives the same address and does not exclude it, the item enters the inbox under that source (see [An item seen again](#an-item-seen-again)).
+- An empty list excludes nothing. A link a member adds by hand is never excluded.
+- An excluded word that also appears in good entries removes them too. Prefer a precise phrase, and look at what it would set aside with `packs:check` and the dry run of `packs:refilter`.
 
 ## What the collector reads
 
@@ -271,7 +298,7 @@ A source that fails (HTTP error, timeout, not a feed, missing setting, ...) is r
 
 ### An item seen again
 
-The first source to store an address keeps it. The one exception is a `filtered` item: when a later fetch returns the same address as passing, from another source of the pack with `filter: all` or from the same source after the pack terms changed, the item is promoted to `new` and takes the axes, source, title, excerpt, language and dates of the passing copy. Items that are `new`, `discarded` or `retained` are never changed by the collector.
+The first source to store an address keeps it. The one exception is a `filtered` item: when a later fetch returns the same address as passing, from another source of the pack with `filter: all` or from the same source after the terms or the exclusions changed, the item is promoted to `new` and takes the axes, source, title, excerpt, language and dates of the passing copy. Items that are `new`, `discarded` or `retained` are never changed by the collector.
 
 When a source returns an address that another source of the pack stored, the item keeps its content and the source is added to the item's `also_seen_in` list, once. That entry is a *duplicate* in the run report and in the daily statistics of the source (`duplicate_count`). Every other entry that matches a stored address is *known*: it appears in the `known` column of the run report and is not stored in the statistics.
 
@@ -317,8 +344,8 @@ old-blog     stale        12  2026-07-14    0         0       12        0
 ```
 
 - `entries` is how many usable entries the source gave (feed entries, filings), 50 at most; `newest` is the date of the most recent one, or `-` when no entry has a date.
-- `new` is how many of them would be stored as `new` by a first run, with the source's own `filter`. A `terms` source with `0` new and many `filtered` means the terms do not fit that feed: fix the terms, or use `filter: all` if the feed is wholly on topic.
-- `filtered` would be stored as `filtered`; `too old` is refused by the age limit; `dropped` cannot be used (no link or title, or a link that is no `http(s)` address). Entries that repeat an address already given by the same source are in none of the columns.
+- `new` is how many of them would be stored as `new` by a first run, with the source's own `filter` and the exclusions of the pack and of the source. A `terms` source with `0` new and many `filtered` means the terms do not fit that feed: fix the terms, or use `filter: all` if the feed is wholly on topic.
+- `filtered` would be stored as `filtered`: no term matches, or an excluded term does. For a source with `filter: all`, they are the excluded entries. `too old` is refused by the age limit; `dropped` cannot be used (no link or title, or a link that is no `http(s)` address). Entries that repeat an address already given by the same source are in none of the columns.
 - A source that answers but looks dead shows `stale` instead of `ok`: its most recent entry is older than 90 days, or no entry has a date (this includes a feed with no entry). Only feeds can be stale: a source of filings or of stock moves is quiet by nature. `stale` is not a failure: the source counts as ok in the last line, which also gives the number of stale sources.
 - A failed source shows `error: <reason>` instead of `ok`, for example `HTTP 503`, `timeout after 15000 ms`, `not a feed`, `SEC_CONTACT is not set`, `no quote for this symbol` or `network error: ...`. It reads `.env`, like the collector, so `SEC_CONTACT` can be set there. The command still exits with code 0; it exits with code 1 only when a pack file is invalid or the pack id is unknown.
 - The last line counts the sources that answered, how many of them are French, and which categories they cover.
@@ -334,7 +361,7 @@ The collector copies the pack files into the database before every run, so the f
 | Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page. Its items stay in the inbox. |
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |
 | Add, change or remove a key date | Shown on the calendar page and in the feed after the next run. Subscribed calendar apps update the event with the same `id` at their next refresh. |
-| Change `terms`, keywords or axes | Applies to the entries collected from then on. Stored items are not re-evaluated by the collector: a `new` item stays in the inbox with its axes, an axis that no longer exists is shown on old items under its id. A `filtered` item is promoted only if a feed returns it again and it now passes. To apply the change to the stored items too, run `npm run packs:refilter`, see below. |
+| Change `terms`, `exclude`, keywords or axes | Applies to the entries collected from then on. Stored items are not re-evaluated by the collector: a `new` item stays in the inbox with its axes, an axis that no longer exists is shown on old items under its id. A `filtered` item is promoted only if a feed returns it again and it now passes. To apply the change to the stored items too, run `npm run packs:refilter`, see below. |
 | Remove a pack folder | The pack is archived at the next run: no longer collected, its sources marked removed, gone from the private area (inbox, sources, retained items, digests, articles) and from the list of packs on the home page. Nothing is deleted: its public pages, items, digests and articles stay reachable by their address, with a note that the watch is archived. The run prints the archived packs. |
 | Put the folder back | The pack is restored with its history and its sources, as if it had never left. |
 | Rename a pack `id` | This is a new pack, which starts empty. The old one is archived as above and keeps its data. |
@@ -348,7 +375,7 @@ npm run packs:refilter -- home-gardening
 npm run packs:refilter -- home-gardening --apply
 ```
 
-`packs:refilter -- <id>` re-evaluates the items already stored for a pack against its current `terms` and axis keywords. It is a dry run: it writes nothing and prints what would change. Add `--apply` to write the changes, all together in one transaction. It needs `DATABASE_URL` (it reads `.env`, like the collector), but it does not sync the pack: it reads the terms and axes from the files, so a pack that was never synced simply has no item to examine.
+`packs:refilter -- <id>` re-evaluates the items already stored for a pack against its current `terms`, `exclude` lists and axis keywords. It is a dry run: it writes nothing and prints what would change. Add `--apply` to write the changes, all together in one transaction. It needs `DATABASE_URL` (it reads `.env`, like the collector), but it does not sync the pack: it reads the terms, exclusions and axes from the files, so a pack that was never synced simply has no item to examine.
 
 ```
 filtered → new (1)
@@ -367,7 +394,8 @@ Nothing was written. To write these changes, run: npm run packs:refilter -- home
 ```
 
 - It examines only the items of the pack in state `new` or `filtered`. An item a member decided on (`retained` or `discarded`) and an item added by hand are never touched: a member chose them.
-- Each item is matched like the collector does, on its stored title and excerpt, with the `filter` mode of its source: the one in the pack files, or, for a source that was removed from them, the one stored when it was last synced. With `filter: all` an item always passes.
+- Each item is matched like the collector does, on its stored title and excerpt, with the `filter` mode of its source: the one in the pack files, or, for a source that was removed from them, the one stored when it was last synced. With `filter: all` an item passes unless it is excluded.
+- The `exclude` list of the pack applies to every item examined, that of a source to the items of this source. The list of a source is only in the pack files: once the source is removed from them, its list no longer applies, and the items it had set aside can become `new` again. To keep such items out, move the terms to the `exclude` list of the pack before you apply.
 - A `filtered` item that now passes becomes `new`, with its axes. A `new` item that no longer passes becomes `filtered`; as for any filtered item, it keeps the axes its text matches. When the state stays the same but the axes found are not the same set as the stored ones, the axes are updated.
 - Nothing else changes: the date of collection, the source, the other sources that gave the link and the statistics of the sources (which describe what happened when each run collected) stay as they were.
 - The collector deletes a `filtered` item 90 days after it was collected. Only what is still stored can come back: an item already deleted returns only if a feed gives it again.

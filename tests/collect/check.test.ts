@@ -60,6 +60,18 @@ describe("checkPack", () => {
     ]);
   });
 
+  it("counts the entries the exclusions reject as filtered, for a source with filter all too", async () => {
+    const pack = makePack("demo", [makeSource("a"), makeSource("b", { filter: "all", exclude: ["nightly"] })]);
+    pack.config.exclude = ["shares"];
+    const connector: Connector = async () =>
+      found([entry("LWC tip", NOW), entry("LWC shares", NOW), entry("LWC nightly", NOW), entry("Unrelated", NOW)]);
+
+    const rows = await checkPack(pack, { ...deps, connectors: { rss: connector } });
+
+    expect(rows[0]).toMatchObject({ entries: 4, newItems: 2, filtered: 2 });
+    expect(rows[1]).toMatchObject({ entries: 4, newItems: 2, filtered: 2 });
+  });
+
   it("counts an entry older than the age limit as too old, not as new", async () => {
     const pack = makePack("demo", [makeSource("a")]);
     const connector: Connector = async () =>

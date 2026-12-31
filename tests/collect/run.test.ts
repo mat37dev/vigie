@@ -164,6 +164,40 @@ describe("runCollect", () => {
     ]);
   });
 
+  it("stores an entry excluded by the pack or by its source as filtered", async () => {
+    const packs = [makePack("sf", [makeSource("a", { filter: "all", exclude: ["nightly"] })])];
+    packs[0].config.exclude = ["shares"];
+    const report = await collect(
+      packs,
+      fixed([
+        entry("kept", { title: "LWC component" }),
+        entry("pack", { title: "LWC shares" }),
+        entry("source", { title: "LWC nightly" }),
+      ]),
+    );
+    expect(report.sources[0]).toMatchObject({ inserted: 1, filtered: 2 });
+    const rows = await db.select({ url: items.url, state: items.state }).from(items).orderBy(items.url);
+    expect(rows).toEqual([
+      { url: "https://ex.com/kept", state: "new" },
+      { url: "https://ex.com/pack", state: "filtered" },
+      { url: "https://ex.com/source", state: "filtered" },
+    ]);
+  });
+
+  it("promotes an item one source excluded when another source, which does not, gives it", async () => {
+    const excluding = makeSource("a", { filter: "all", exclude: ["nightly"] });
+    const packs = [makePack("sf", [excluding])];
+    const feed = fixed([entry("x", { title: "LWC nightly" })]);
+    await collect(packs, feed);
+    expect((await db.select().from(items))[0].state).toBe("filtered");
+
+    await collect([makePack("sf", [excluding, makeSource("b")])], feed);
+
+    const rows = await db.select().from(items);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ state: "new", sourceId: "sf/b", alsoSeenIn: ["sf/a"] });
+  });
+
   it("ignores an entry whose address cannot be made canonical", async () => {
     const report = await collect(single(), fixed([entry("ok"), entry("x", { url: "ftp://ex.com/file" })]));
     expect(report.sources[0]).toMatchObject({ fetched: 2, inserted: 1, duplicates: 0, dropped: 1 });

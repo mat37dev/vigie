@@ -106,6 +106,8 @@ export const packConfigSchema = z
     /** The day the sources were last readjusted, updated by the readjustment pull request. */
     readjusted: isoDay.optional(),
     terms: z.array(term).min(1, "must contain at least one term"),
+    /** Terms that reject an entry of any source, even one that matches; optional for the same reason as `dates`. */
+    exclude: z.array(term).optional(),
     axes: z.array(axis).superRefine((axes, ctx) => rejectDuplicateIds(axes, "axis", ctx)),
     tags: z.array(text).default([]),
     // Optional rather than defaulted: the packs copied into the database before this field existed have none.
@@ -139,6 +141,8 @@ const sourceBase = {
   method: z.enum(["push", "pull"]),
   owner: githubLogin,
   filter: z.enum(["terms", "all"]).default("terms"),
+  /** Terms that reject an entry of this source, on top of those of the pack. Read from the files, never stored. */
+  exclude: z.array(term).optional(),
   /** Whether the items of the source go to the pack's official feed; see `showcaseOf` for the default. */
   showcase: z.boolean().optional(),
 };

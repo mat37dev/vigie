@@ -43,6 +43,12 @@ docker rm -f vigie-e2e-pg
 
 When the database schema changes, generate the migration with `npm run db:generate -- --name <short-name>` and commit the files it creates in `drizzle/`. Migrations are additive: never edit one that has been merged.
 
+## Changing a pack
+
+[packs/README.md](packs/README.md) describes every field. When a source brings noise, try an `exclude` list before removing it: at the top of `pack.yml` it applies to every source, on a source in `sources.yml` to that source only. It takes the same kind of terms as `terms` (whole words, case and accents ignored, `*` at the end for a prefix) and always wins, also with `filter: all`.
+
+Before opening the pull request, run `npm run packs:validate`, then `npm run packs:check -- <pack>` to see how many entries of each source would be kept. The items already stored follow only when someone runs `npm run packs:refilter -- <pack>`: it shows the changes, writes them with `--apply`, and never touches an item a member kept, discarded or added.
+
 ## What the project keeps
 
 Of a collected item, keep only the title, the link, the date, the source and the feed's short excerpt (500 characters at most). The excerpt is private and is not rendered on public pages. No secrets in the repository; `.env.example` lists the variables, with empty values.

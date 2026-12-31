@@ -64,6 +64,40 @@ describe("pack question and last readjustment", () => {
   });
 });
 
+describe("excluded terms", () => {
+  it("accepts a list in the pack and in a source, whatever the filter of the source", async () => {
+    const pack = await load("exclude: [shares, stock*]\n", "    filter: all\n    exclude: [nightly]\n");
+    expect(pack.config.exclude).toEqual(["shares", "stock*"]);
+    expect(pack.sources[0].exclude).toEqual(["nightly"]);
+  });
+
+  it("keeps both lists optional", async () => {
+    const pack = await load("");
+    expect(pack.config.exclude).toBeUndefined();
+    expect(pack.sources[0].exclude).toBeUndefined();
+  });
+
+  it("accepts an empty list", async () => {
+    const pack = await load("exclude: []\n", "    exclude: []\n");
+    expect(pack.config.exclude).toEqual([]);
+    expect(pack.sources[0].exclude).toEqual([]);
+  });
+
+  it("accepts a term that is also in the pack terms", async () => {
+    expect((await load("exclude: [demo]\n")).config.exclude).toEqual(["demo"]);
+  });
+
+  it("refuses a * before the end of a term and an empty term, and names the position", async () => {
+    await expect(load("exclude: [shares, st*ck]\n")).rejects.toThrow(/^exclude\[1\]: a \* only works at the end/);
+    await expect(load("", '    exclude: [" "]\n')).rejects.toThrow("sources[0].exclude[0]: must not be empty");
+  });
+
+  it("refuses a value that is not a list", async () => {
+    await expect(load("exclude: shares\n")).rejects.toThrow(/^exclude: /);
+    await expect(load("", "    exclude: nightly\n")).rejects.toThrow(/^sources\[0\]\.exclude: /);
+  });
+});
+
 describe("showcase flag", () => {
   it("accepts true and false", async () => {
     expect((await load("", "    showcase: false\n")).sources[0].showcase).toBe(false);

@@ -206,6 +206,42 @@ describe("planRefilter", () => {
     expect(plan.becomeNew.map((change) => change.id)).toEqual([passing]);
   });
 
+  it("sets aside the new items that the exclusions of the pack or of their source reject", async () => {
+    const pack = sfPack([makeSource("a", { filter: "all", exclude: ["nightly"] }), makeSource("b")]);
+    pack.config.exclude = ["shares"];
+    await seed(pack);
+    const byPack = await put({ sourceKey: "b", state: "new", title: "LWC shares", excerpt: "" });
+    const bySource = await put({ sourceKey: "a", state: "new", title: "LWC nightly", excerpt: "" });
+    // The exclusion of a source does not reach the items of another one.
+    await put({ sourceKey: "b", state: "new", title: "LWC nightly", excerpt: "" });
+    await put({ sourceKey: "a", state: "new", title: "Gardening news", excerpt: "" });
+
+    const plan = await planRefilter(db, pack);
+
+    expect(plan.setAside.map((change) => change.id)).toEqual([byPack, bySource]);
+    expect(plan.becomeNew).toEqual([]);
+  });
+
+  it("keeps an excluded item filtered, and brings it back once the exclusion is gone", async () => {
+    const excluding = sfPack([makeSource("a", { filter: "all", exclude: ["nightly"] })]);
+    await seed(excluding);
+    const id = await put({ sourceKey: "a", state: "filtered", title: "LWC nightly", excerpt: "" });
+
+    expect((await planRefilter(db, excluding)).becomeNew).toEqual([]);
+    const plan = await planRefilter(db, sfPack([makeSource("a", { filter: "all" })]));
+    expect(plan.becomeNew.map((change) => change.id)).toEqual([id]);
+  });
+
+  it("applies only the exclusions of the pack to a source that is no longer in the pack files", async () => {
+    await seed(sfPack([makeSource("a"), makeSource("gone", { filter: "all", exclude: ["nightly"] })]));
+    const byPack = await put({ sourceKey: "gone", state: "new", title: "LWC shares", excerpt: "" });
+    await put({ sourceKey: "gone", state: "new", title: "LWC nightly", excerpt: "" });
+    const pack = sfPack([makeSource("a")]);
+    pack.config.exclude = ["shares"];
+
+    expect((await planRefilter(db, pack)).setAside.map((change) => change.id)).toEqual([byPack]);
+  });
+
   it("lists the changes in the order of the items", async () => {
     const pack = sfPack();
     await seed(pack);
@@ -285,6 +321,27 @@ describe("applyRefilter", () => {
     expect(second.setAside).toEqual([]);
     expect(second.axesChanged).toEqual([]);
     expect(second.examined).toBeGreaterThan(0);
+  });
+
+  it("never undoes the decision of a member on an item that is now excluded", async () => {
+    const pack = sfPack([makeSource("a", { filter: "all", exclude: ["nightly"] })]);
+    pack.config.exclude = ["shares"];
+    await seed(pack);
+    await addUser(db, "alice");
+    const decided = { sourceKey: "a", decidedBy: "alice", decidedAt: T1, axes: ["data"] };
+    await put({ ...decided, state: "retained", title: "LWC shares" });
+    await put({ ...decided, state: "retained", title: "LWC nightly" });
+    await put({ ...decided, state: "discarded", title: "LWC shares again" });
+    await put({ ...decided, state: "discarded", title: "LWC steady" });
+    await put({ sourceKey: "a", state: "new", title: "LWC shares by hand", axes: ["data"], addedBy: "alice" });
+    const before = await allItems();
+    const id = await put({ sourceKey: "a", state: "new", title: "LWC shares, unsorted", excerpt: "" });
+
+    const plan = await runRefilter(db, pack, true);
+
+    expect(plan.examined).toBe(1);
+    expect((await itemRow(id)).state).toBe("filtered");
+    expect((await allItems()).filter((row) => row.id !== id)).toEqual(before);
   });
 
   it("does not touch an item a member decided on between the plan and the write", async () => {

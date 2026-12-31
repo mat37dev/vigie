@@ -140,3 +140,65 @@ describe("matchItem", () => {
     expect(matchItem(item("spring cleaning 2026"), p, "terms").passes).toBe(false);
   });
 });
+
+describe("matchItem with exclusions", () => {
+  const excluding = (exclude: string[], overrides: Partial<PackConfig> = {}) => makePack({ exclude, ...overrides });
+
+  it("rejects an entry that holds an excluded term, even when a pack term matches", () => {
+    const p = excluding(["shares"]);
+    expect(matchItem(item("Salesforce shares fall"), p, "terms").passes).toBe(false);
+    expect(matchItem(item("Salesforce ships a release"), p, "terms").passes).toBe(true);
+  });
+
+  it("looks for an excluded term in the excerpt too", () => {
+    expect(matchItem(item("Salesforce news", "What the shares did"), excluding(["shares"]), "terms").passes).toBe(false);
+  });
+
+  it("rejects an entry in all mode", () => {
+    const p = excluding(["nightly"]);
+    expect(matchItem(item("CLI nightly build"), p, "all").passes).toBe(false);
+    expect(matchItem(item("CLI stable build"), p, "all").passes).toBe(true);
+  });
+
+  it("applies the exclusions of the pack and of the source together", () => {
+    const p = excluding(["shares"]);
+    expect(matchItem(item("Salesforce shares fall"), p, "all", ["nightly"]).passes).toBe(false);
+    expect(matchItem(item("Salesforce nightly build"), p, "all", ["nightly"]).passes).toBe(false);
+    expect(matchItem(item("Salesforce stable build"), p, "all", ["nightly"]).passes).toBe(true);
+  });
+
+  it("applies the exclusions of the source when the pack has none", () => {
+    expect(matchItem(item("Salesforce nightly build"), pack, "terms", ["nightly"]).passes).toBe(false);
+    expect(matchItem(item("Salesforce nightly build"), pack, "terms").passes).toBe(true);
+  });
+
+  it("lets the exclusion win when the same term is in both lists", () => {
+    const p = excluding(["Agentforce"]);
+    expect(matchItem(item("Agentforce 3 is here"), p, "terms").passes).toBe(false);
+    expect(matchItem(item("Agentforce 3 is here"), pack, "terms", ["agentforce"]).passes).toBe(false);
+    expect(matchItem(item("Salesforce 3 is here"), p, "terms").passes).toBe(true);
+  });
+
+  it("matches whole words only, unless the term ends with a star", () => {
+    expect(matchItem(item("Salesforce shareholders"), excluding(["share"]), "terms").passes).toBe(true);
+    expect(matchItem(item("Salesforce shareholders"), excluding(["share*"]), "terms").passes).toBe(false);
+    expect(matchItem(item("Salesforce timeshare"), excluding(["share*"]), "terms").passes).toBe(true);
+  });
+
+  it("ignores case, accents, apostrophe forms and the length of spaces", () => {
+    expect(matchItem(item("Salesforce : COTEES EN BOURSE"), excluding(["cotées en bourse"]), "terms").passes).toBe(false);
+    expect(matchItem(item("Salesforce : l’Action  Cotée"), excluding(["l'action cotee"]), "terms").passes).toBe(false);
+  });
+
+  it("excludes nothing with an empty list", () => {
+    expect(matchItem(item("Salesforce shares fall"), excluding([]), "terms", []).passes).toBe(true);
+    expect(matchItem(item("Anything"), excluding([]), "all", []).passes).toBe(true);
+  });
+
+  it("still labels the axes of an excluded entry", () => {
+    expect(matchItem(item("Agentforce earnings"), excluding(["earnings"]), "terms")).toEqual({
+      passes: false,
+      axes: ["ia-agents", "marche"],
+    });
+  });
+});

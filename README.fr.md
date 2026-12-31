@@ -27,7 +27,9 @@ Développement initial. La phase 1, la collecte, est en place : la veille Salesf
 
 ## Packs
 
-Une veille est décrite par un pack : un dossier de deux fichiers YAML sous `packs/`. [packs/README.md](packs/README.md) (en anglais) détaille chaque champ, la façon dont les termes sont comparés, ce que lit la collecte et comment vérifier un pack avant d'ouvrir une pull request, avec un petit exemple.
+Une veille est décrite par un pack : un dossier de deux fichiers YAML sous `packs/`. [packs/README.md](packs/README.md) (en anglais) détaille chaque champ, la façon dont les termes sont comparés, comment exclure le bruit, ce que lit la collecte et comment vérifier un pack avant d'ouvrir une pull request, avec un petit exemple.
+
+Les `terms` d'un pack disent quelles entrées garder. Une liste `exclude` facultative, dans `pack.yml` pour toutes les sources ou sur une source dans `sources.yml`, dit lesquelles rejeter. Elle suit les mêmes règles de comparaison et l'emporte toujours, même pour une source qui prend tout (`filter: all`) : l'entrée n'arrive pas dans la boîte à trier.
 
 ## Lancer en local
 
@@ -70,7 +72,7 @@ Chaque passage fait aussi le ménage dans la base : les infos écartées par les
 
 Deux commandes voisines se passent de base : `npm run packs:validate` vérifie les fichiers des packs, et `npm run packs:check -- <pack>` interroge en direct chaque source d'un pack et montre ce qu'un premier passage de collecte enregistrerait.
 
-Après avoir changé les termes ou les axes d'un pack, `npm run packs:refilter -- <pack>` montre comment les infos déjà enregistrées changeraient (à blanc : rien n'est écrit) ; avec `--apply`, il écrit les changements. Elle a besoin de la base. Voir [packs/README.md](packs/README.md#changing-the-terms-or-the-axes).
+Après avoir changé les termes, les exclusions ou les axes d'un pack, `npm run packs:refilter -- <pack>` montre comment les infos déjà enregistrées changeraient (à blanc : rien n'est écrit) ; avec `--apply`, il écrit les changements. Elle a besoin de la base. Voir [packs/README.md](packs/README.md#changing-the-terms-or-the-axes).
 
 Outre les flux, une source peut lire les dépôts d'une société auprès de l'autorité boursière américaine, la SEC (`type: sec-filings`, voir [packs/README.md](packs/README.md#sec-filings)). La SEC demande aux clients automatisés de donner un contact : ces sources ont besoin de `SEC_CONTACT`, une adresse e-mail ou web où joindre les personnes qui font tourner la collecte ; sans elle, elles échouent avec `SEC_CONTACT is not set` et les autres sources sont collectées comme d'habitude.
 

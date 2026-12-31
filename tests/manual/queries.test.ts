@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { canonicalUrl, urlHash } from "@/collect/normalize";
 import { user } from "@/db/auth-schema";
 import type { Db } from "@/db/client";
-import { items, itemSheets, sourceStats, sources, type ItemState } from "@/db/schema";
+import { items, itemSheets, packs, sourceStats, sources, type ItemState } from "@/db/schema";
 import { listInbox, listSourceHealth } from "@/inbox/queries";
 import type { ManualInput } from "@/manual/input";
 import { addManualItem, manualSourceId } from "@/manual/queries";
@@ -114,6 +114,15 @@ describe("addManualItem", () => {
       addedBy: "alice",
       decidedBy: null,
     });
+  });
+
+  it("adds an item whose title holds an excluded term: a member chose it", async () => {
+    const [pack] = await db.select().from(packs).where(eq(packs.id, "sf"));
+    await db.update(packs).set({ config: { ...pack.config, exclude: ["LWC"] } }).where(eq(packs.id, "sf"));
+
+    const result = await add();
+
+    expect(result.status === "added" && (await itemRow(result.itemId)).state).toBe("new");
   });
 
   it("gives the item the format its link tells", async () => {
