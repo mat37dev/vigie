@@ -3,10 +3,10 @@ import type { Db } from "@/db/client";
 import { items, sources as sourcesTable, type ItemState } from "@/db/schema";
 import type { Pack } from "@/packs/schema";
 import { matchItem } from "./filter";
+import { REPORT_MAX_ROWS, shortTitle, table } from "./text-table";
 
 /** The most rows a section of the report lists; the rest is counted. */
-export const REFILTER_MAX_ROWS = 50;
-const TITLE_MAX = 60;
+export const REFILTER_MAX_ROWS = REPORT_MAX_ROWS;
 
 type Refilterable = Extract<ItemState, "new" | "filtered">;
 
@@ -123,22 +123,6 @@ export async function runRefilter(db: Db, pack: Pack, apply: boolean): Promise<R
   const plan = await planRefilter(db, pack);
   if (apply) await applyRefilter(db, plan);
   return plan;
-}
-
-function table(headers: string[], rows: string[][]): string[] {
-  const lines = [headers, ...rows];
-  const widths = headers.map((_, column) => Math.max(...lines.map((line) => line[column].length)));
-  return lines.map((line) =>
-    line
-      .map((cell, column) => (column === line.length - 1 ? cell : cell.padEnd(widths[column])))
-      .join("  ")
-      .trimEnd(),
-  );
-}
-
-function shortTitle(title: string): string {
-  const flat = title.replace(/\s+/g, " ").trim();
-  return flat.length > TITLE_MAX ? `${flat.slice(0, TITLE_MAX - 1).trimEnd()}…` : flat;
 }
 
 function axesText(axes: string[]): string {

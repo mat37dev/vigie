@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { canonicalUrl, urlHash } from "@/collect/normalize";
+import { canonicalUrl, sha256, urlHash } from "@/collect/normalize";
 import { user } from "@/db/auth-schema";
 import type { Db } from "@/db/client";
 import { itemReads, items, itemSheets, packs, sourceStats, sources, type ItemState } from "@/db/schema";
@@ -320,5 +320,21 @@ describe("an item added by hand", () => {
     expect(french.items.map((item) => [item.sourceName, item.sourceLang])).toEqual([["LinkedIn", "fr"]]);
     const english = await listRetained(db, { packId: "sf", page: 1, lang: "en" });
     expect(english.items.map((item) => [item.sourceName, item.sourceLang])).toEqual([["Medium", "en"]]);
+  });
+
+  it("refuses another form of a link of the pack, stored under its current hash or a former one", async () => {
+    const url = "https://www.example.com/known?trk=1";
+    const id = await addItem(db, "sf", { url, urlHash: sha256(url), state: "discarded" });
+    for (const form of [url, "http://example.com/known", "https://example.com/known?_hsenc=2"]) {
+      expect(await add({ url: form })).toEqual({ status: "duplicate", itemId: id, state: "discarded" });
+    }
+    expect((await itemRow(id)).url).toBe(url);
+  });
+
+  it("revives an expired item stored under a former hash", async () => {
+    const url = "https://www.example.com/late";
+    const id = await addItem(db, "sf", { url, urlHash: sha256(url), state: "expired", excerpt: "" });
+    expect(await add({ url: "http://example.com/late" })).toEqual({ status: "revived", itemId: id });
+    expect(await db.select().from(items)).toHaveLength(1);
   });
 });

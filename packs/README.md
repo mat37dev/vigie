@@ -374,7 +374,7 @@ Of an item the collector keeps the title, the link, the date, the source and thi
 | Filtered items | Deleted 90 days after they were collected. The daily counts of each source stay. |
 | Schedule | The scheduled workflow runs four times a day (at 08:17, 12:17, 16:17 and 20:17 UTC), so a new source or term takes effect at the next run. |
 
-The canonical URL drops the fragment (`#...`), the parameters `utm_*`, `fbclid`, `gclid`, `mc_cid`, `mc_eid` and `igshid`, and trailing slashes, and unwraps Google redirect links (`google.com/url?...`, as in Google Alerts feeds). The host is compared in lower case. `http` and `https` are different addresses, and so are a host with and without `www.`. The same address in two packs is stored once in each.
+The canonical URL drops the fragment (`#...`), the tracking parameters and trailing slashes, and unwraps Google redirect links (`google.com/url?...`, as in Google Alerts feeds). The tracking parameters, in any case, are `utm_*`, `sc_*`, `fbclid`, `igshid`, `gclid`, `mc_cid` and `mc_eid` (Mailchimp), `_hsenc` and `_hsmi` (HubSpot), `mkt_tok` (Marketo), `trk` (LinkedIn) and `cmp`. The host is compared in lower case. Two addresses that differ only by `http` or `https`, or by a leading `www.`, are the same; the link stored is the first one given, with its own scheme and `www.`. The same address in two packs is stored once in each.
 
 An entry that cannot be used is dropped: it has no link or no title (or a title that is only markup), or its link is not an `http` or `https` address (`mailto:`, `javascript:`, ...). Dropped entries are not stored; `npm run collect` and `packs:check` count them in a `dropped` column.
 
@@ -387,6 +387,35 @@ The first source to store an address keeps it. The one exception is a `filtered`
 When a source returns an address that another source of the pack stored, the item keeps its content and the source is added to the item's `also_seen_in` list, once. That entry is a *duplicate* in the run report and in the daily statistics of the source (`duplicate_count`). Every other entry that matches a stored address is *known*: it appears in the `known` column of the run report and is not stored in the statistics.
 
 The run report adds up for each source: `fetched` = `new` + `filtered` + `duplicates` + `known` + `too old` + the entries `dropped` for an unusable link (`dropped` also counts what the connector left out, which is not in `fetched`). The counters are events of a source, not distinct items: an address that one source stored as filtered and another then promoted counts as filtered for the first and as new for the second.
+
+### Links stored more than once
+
+```
+npm run items:rehash
+npm run items:rehash -- --apply
+```
+
+Each item keeps a fingerprint of its address, which tells whether the pack already has a link. When the rules above change, `items:rehash` computes the fingerprints of the stored items again, in every pack, and merges the items that turn out to be the same link. It is a dry run: add `--apply` to write the changes, all together in one transaction. Running it again changes nothing.
+
+```
+same link, merged (1)
+kept                             removed                          title
+#101 new (home-gardening/a-feed)  #205 new (home-gardening/alerts)  Mulch your beds this winter
+
+same link, left apart: a member worked on each (0)
+  none
+
+2509 items examined, 1893 hashes would change, 1 item would be removed
+Nothing was written. To write these changes, run: npm run items:rehash -- --apply
+```
+
+- The item kept is the oldest of those worth the same. Before age come, in this order: a retained item; one still to sort or discarded with a sheet, a review, a citation in an article or a digest, or that a member added by hand; a discarded one; one still to sort; an expired one; and last a filtered one.
+- What a member did is never deleted: a retained item, one with a sheet, a review or a citation, one added by hand, or a discard while the item kept is still to sort. When such an item is not the one kept, it stays as it is and is listed as left apart: new entries go to the item kept, and the members can sort out the other.
+- An expired item does not bring a link back, nor take away one that is still to sort.
+- The item kept gets the other sources of those removed ("Also seen in") and their read marks. If one of those removed was put back in the inbox, the item kept waits from that day. Its address, its text and its other dates do not change, nor do the daily statistics of the sources.
+- When a discarded item is merged into a retained or another discarded one, the trace of that discard goes with it.
+- Run it after the new version is in place, not before: a collection by the old version would store the links again under their old fingerprint. If that happened, run it again, which merges them.
+- A collection by the new version can run before it. The collector looks for a link under its former fingerprints too, so nothing already stored comes back as new. While `--apply` writes, collections and members wait for it, a few seconds at most.
 
 ## Owners
 

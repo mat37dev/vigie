@@ -6,10 +6,10 @@ import { syncPacks } from "@/collect/sync";
 import type { Db } from "@/db/client";
 import { collectRuns, items, sourceStats, sources } from "@/db/schema";
 import type { Pack } from "@/packs/schema";
-import { canonicalUrl, urlHash } from "@/collect/normalize";
+import { canonicalUrl, sha256, urlHash } from "@/collect/normalize";
 import { addManualItem } from "@/manual/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
-import { addUser } from "../helpers/inbox";
+import { addItem, addUser } from "../helpers/inbox";
 import { makePack, makeSource } from "../helpers/packs";
 
 const NOW = new Date("2026-12-08T12:00:00Z");
@@ -892,5 +892,79 @@ describe("exitCodeFor", () => {
 
   it("returns 0 when there is no source", () => {
     expect(exitCodeFor(report())).toBe(0);
+  });
+});
+
+describe("links stored before the scheme, the www and the marketing parameters were ignored", () => {
+  const packs = () => [makePack("sf", [makeSource("a"), makeSource("b")])];
+
+  /** An item stored under the hash of its whole address, as before. */
+  async function storedBefore(url: string, overrides: Parameters<typeof addItem>[2] = {}): Promise<number> {
+    return addItem(db, "sf", { sourceKey: "a", url, urlHash: sha256(url), state: "new", ...overrides });
+  }
+
+  async function giving(urls: string[], sourceKey = "a", overrides: Partial<RawEntry> = {}): Promise<SourceReport> {
+    const entries = urls.map((url) => entry("x", { url, ...overrides }));
+    const report = await runCollect(db, packs(), {
+      connectors: { rss: async (config) => found(config.id === sourceKey ? entries : []) },
+      fetch,
+      now: () => NOW,
+    });
+    return report.sources.find((source) => source.id === `sf/${sourceKey}`)!;
+  }
+
+  beforeEach(() => syncPacks(db, packs(), NOW));
+
+  it("are known to their source at the next run, and take their current hash", async () => {
+    const urls = ["https://www.ex.com/a", "http://ex.com/b", "https://ex.com/c?trk=1&_hsmi=2", "https://ex.com/d"];
+    for (const url of urls) await storedBefore(url);
+
+    expect(await giving(urls)).toMatchObject({ status: "ok", inserted: 0, filtered: 0, duplicates: 0, known: 4 });
+
+    const rows = await db.select().from(items).orderBy(items.id);
+    expect(rows.map((row) => row.url)).toEqual(urls);
+    expect(rows.map((row) => row.urlHash)).toEqual(urls.map(urlHash));
+    expect(await giving(urls)).toMatchObject({ inserted: 0, known: 4 });
+  });
+
+  it.each(["retained", "discarded", "expired"] as const)("stay %s when a source gives them again", async (state) => {
+    const id = await storedBefore("https://www.ex.com/a", { state });
+    expect(await giving(["https://www.ex.com/a"])).toMatchObject({ inserted: 0, known: 1 });
+    expect(await db.select().from(items)).toMatchObject([{ id, state }]);
+  });
+
+  it("are duplicates for another source that gives another form of the link", async () => {
+    const id = await storedBefore("https://www.ex.com/a");
+    expect(await giving(["http://ex.com/a?mkt_tok=1"], "b")).toMatchObject({ inserted: 0, duplicates: 1 });
+    expect(await db.select().from(items)).toMatchObject([{ id, url: "https://www.ex.com/a", alsoSeenIn: ["sf/b"] }]);
+  });
+
+  it("are still promoted when they were filtered", async () => {
+    const id = await storedBefore("https://www.ex.com/a", { state: "filtered" });
+    expect(await giving(["https://www.ex.com/a"])).toMatchObject({ inserted: 1 });
+    expect(await db.select().from(items)).toMatchObject([{ id, state: "new" }]);
+  });
+
+  it("give the hash to the item worth keeping when two were stored, and lose none", async () => {
+    await storedBefore("http://ex.com/a", { state: "filtered" });
+    const kept = await storedBefore("https://www.ex.com/a", { state: "retained" });
+    expect(await giving(["http://ex.com/a", "https://www.ex.com/a"])).toMatchObject({ inserted: 0, known: 2 });
+    const rows = await db.select().from(items);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.urlHash === urlHash("https://ex.com/a"))?.id).toBe(kept);
+  });
+
+  it("are left to their own pack", async () => {
+    await syncPacks(db, [...packs(), makePack("web", [makeSource("a")])], NOW);
+    const url = "https://www.ex.com/a";
+    const other = await addItem(db, "web", { sourceKey: "a", url, urlHash: sha256(url) });
+    expect(await giving([url])).toMatchObject({ inserted: 1 });
+    const [row] = await db.select().from(items).where(eq(items.id, other));
+    expect(row.urlHash).toBe(sha256(url));
+  });
+
+  it("two forms of a link in one batch give one item", async () => {
+    expect(await giving(["http://www.ex.com/a?cmp=1", "https://ex.com/a"])).toMatchObject({ inserted: 1, known: 1 });
+    expect(await db.select().from(items)).toMatchObject([{ url: "http://www.ex.com/a", urlHash: urlHash("https://ex.com/a") }]);
   });
 });

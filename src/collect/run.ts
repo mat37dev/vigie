@@ -13,7 +13,8 @@ import { isResting } from "./backoff";
 import type { Connector, RawEntry } from "./connectors";
 import { matchItem } from "./filter";
 import { itemFormat } from "./format";
-import { canonicalUrl, urlHash } from "./normalize";
+import { canonicalUrl, formerUrlHashes, urlHash } from "./normalize";
+import { adoptStoredLinks } from "./rehash";
 import { type TidiedItems, tidyItems } from "./tidy";
 
 export const MAX_AGE_DAYS = 14;
@@ -101,7 +102,14 @@ export async function mapWithLimit<T, R>(list: T[], limit: number, task: (item: 
   return results;
 }
 
-type BuiltRows = { rows: NewItem[]; tooOld: number; known: number; dropped: number };
+type BuiltRows = {
+  rows: NewItem[];
+  /** For the hash of each row, those its link may still be stored under (`adoptStoredLinks`). */
+  formerHashes: Map<string, string[]>;
+  tooOld: number;
+  known: number;
+  dropped: number;
+};
 
 /**
  * Turn raw entries into item rows: canonical URL, age limit, de-duplication inside the batch, filter state.
@@ -118,7 +126,7 @@ export function buildRows(
   let tooOld = 0;
   let known = 0;
   let dropped = 0;
-  const seen = new Set<string>();
+  const formerHashes = new Map<string, string[]>();
   const rows: NewItem[] = [];
   for (const entry of entries) {
     const url = canonicalUrl(entry.url);
@@ -131,11 +139,13 @@ export function buildRows(
       continue;
     }
     const hash = urlHash(url);
-    if (seen.has(hash)) {
+    const seen = formerHashes.get(hash);
+    // Two forms of the link in the batch may each be stored under their own former hash.
+    formerHashes.set(hash, [...(seen ?? []), ...formerUrlHashes(entry.url)]);
+    if (seen) {
       known += 1;
       continue;
     }
-    seen.add(hash);
     const { passes, axes } = matchItem(entry, pack.config, config.filter, config.exclude);
     rows.push({
       packId: pack.config.id,
@@ -154,7 +164,7 @@ export function buildRows(
   }
   // Same key order in every statement, so concurrent inserts that share URLs cannot deadlock on each other.
   rows.sort((a, b) => (a.urlHash < b.urlHash ? -1 : a.urlHash > b.urlHash ? 1 : 0));
-  return { rows, tooOld, known, dropped };
+  return { rows, formerHashes, tooOld, known, dropped };
 }
 
 /** What happened to one row given to `storeItems`. A row that left no trace is not listed: its entry is known. */
@@ -267,6 +277,9 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
   const built = buildRows(entries, { pack, config, sourceId: row.id, now, since });
   const { rows, tooOld } = built;
   const dropped = droppedByConnector + built.dropped;
+
+  // On its own, before the rest: whatever happens next, these hashes are right.
+  await adoptStoredLinks(db, pack.config.id, built.formerHashes);
 
   // The items, the counters and the status of the source are stored together: a failure keeps none of them.
   const counts = await db.transaction(async (tx) => {

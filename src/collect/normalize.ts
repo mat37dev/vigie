@@ -1,11 +1,35 @@
 import { createHash } from "node:crypto";
 
-const TRACKING_PARAMS = new Set(["fbclid", "gclid", "mc_cid", "mc_eid", "igshid"]);
+/**
+ * Parameters that only tell where a click comes from. The list is short on purpose: a parameter added here makes
+ * one link of all those it tells apart. After a change, run `npm run items:rehash` on the stored items.
+ */
+const TRACKING_PARAMS = new Set([
+  "fbclid", // Facebook
+  "igshid", // Instagram
+  "gclid", // Google Ads
+  "mc_cid", // Mailchimp
+  "mc_eid",
+  "_hsenc", // HubSpot
+  "_hsmi",
+  "mkt_tok", // Marketo
+  "trk", // LinkedIn
+  "cmp", // campaign codes of several press sites
+]);
+const TRACKING_PREFIXES = [
+  "utm_", // Google Analytics, and most tools after it
+  "sc_", // AWS and Adobe campaigns (`sc_channel`, `sc_cid`)
+];
 
-function isTrackingParam(name: string): boolean {
+type ParamTest = (name: string) => boolean;
+
+const isTrackingParam: ParamTest = (name) => {
   const key = name.toLowerCase();
-  return key.startsWith("utm_") || TRACKING_PARAMS.has(key);
-}
+  return TRACKING_PARAMS.has(key) || TRACKING_PREFIXES.some((prefix) => key.startsWith(prefix));
+};
+
+/** The parameters that were dropped before the ones of the marketing tools were added. */
+const FORMER_TRACKING_PARAM = /^(?:utm_.*|fbclid|gclid|mc_cid|mc_eid|igshid)$/i;
 
 function parseHttp(raw: string): URL | null {
   let url: URL;
@@ -17,13 +41,13 @@ function parseHttp(raw: string): URL | null {
   return url.protocol === "http:" || url.protocol === "https:" ? url : null;
 }
 
-function canonicalize(raw: string, unwrapGoogle: boolean): string | null {
+function canonicalize(raw: string, unwrapGoogle: boolean, isTracking: ParamTest = isTrackingParam): string | null {
   const url = parseHttp(raw);
   if (!url) return null;
 
   if (unwrapGoogle && (url.hostname === "www.google.com" || url.hostname === "google.com") && url.pathname === "/url") {
     const target = url.searchParams.get("url") ?? url.searchParams.get("q");
-    if (target !== null) return canonicalize(target, false);
+    if (target !== null) return canonicalize(target, false, isTracking);
   }
 
   url.hash = "";
@@ -42,7 +66,7 @@ function canonicalize(raw: string, unwrapGoogle: boolean): string | null {
       } catch {
         // keep the raw name when it is not valid percent-encoding
       }
-      return !isTrackingParam(name);
+      return !isTracking(name);
     });
   url.search = kept.join("&");
 
@@ -57,9 +81,49 @@ export function canonicalUrl(raw: string): string | null {
   return canonicalize(raw, true);
 }
 
-/** SHA-256 of a canonical URL, as lowercase hexadecimal. */
+/** Lowercase hexadecimal SHA-256. */
+export function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+/** The host without its leading `www.`, unless nothing but a top-level domain would be left. */
+function withoutWww(hostname: string): string {
+  return /^www\.[^.]+\../.test(hostname) ? hostname.slice(4) : hostname;
+}
+
+/**
+ * What tells two links apart, as lowercase hexadecimal: the SHA-256 of the canonical URL with `http` read as
+ * `https` and without `www.`. The link itself keeps both. A link stored under older rules can be given as it is.
+ */
 export function urlHash(canonical: string): string {
-  return createHash("sha256").update(canonical).digest("hex");
+  const url = parseHttp(canonicalize(canonical, false) ?? canonical);
+  if (!url) return sha256(canonical);
+  url.protocol = "https:";
+  url.hostname = withoutWww(url.hostname);
+  return sha256(url.href);
+}
+
+/**
+ * The hashes under which a link of a feed may have been stored when the scheme, the `www.` and the parameters of
+ * the marketing tools still counted, without its current hash. Empty for what is not an http(s) link.
+ */
+export function formerUrlHashes(raw: string): string[] {
+  const hashes = new Set<string>();
+  for (const isTracking of [isTrackingParam, (name: string) => FORMER_TRACKING_PARAM.test(name)]) {
+    const canonical = canonicalize(raw, true, isTracking);
+    if (canonical === null) return [];
+    const url = new URL(canonical);
+    const host = withoutWww(url.hostname);
+    for (const protocol of ["https:", "http:"]) {
+      for (const hostname of [host, `www.${host}`]) {
+        url.protocol = protocol;
+        url.hostname = hostname;
+        hashes.add(sha256(url.href));
+      }
+    }
+    hashes.delete(urlHash(canonical));
+  }
+  return [...hashes];
 }
 
 const NAMED_ENTITIES: Record<string, string> = {
