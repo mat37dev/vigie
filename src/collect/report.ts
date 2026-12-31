@@ -8,7 +8,7 @@ const NUMERIC_COLUMNS = new Set([2, 3, 4, 5, 6, 7, 8]);
 function rowOf(source: CollectReport["sources"][number]): string[] {
   return [
     source.id,
-    source.status,
+    source.notModified ? "unchanged" : source.status,
     String(source.fetched),
     String(source.inserted),
     String(source.filtered),
@@ -25,10 +25,11 @@ function totalsLine(report: CollectReport): string {
   const sum = (pick: (source: CollectReport["sources"][number]) => number) =>
     sources.reduce((total, source) => total + pick(source), 0);
   const count = (status: CollectReport["sources"][number]["status"]) => sources.filter((source) => source.status === status).length;
-  const skipped = count("skipped");
+  const [skipped, postponed] = [count("skipped"), count("postponed")];
+  const unchanged = sources.filter((source) => source.notModified).length;
   return (
-    `${sources.length} ${sources.length === 1 ? "source" : "sources"}: ${count("ok")} ok, ${count("error")} failed` +
-    `${skipped > 0 ? `, ${skipped} skipped` : ""}; ` +
+    `${sources.length} ${sources.length === 1 ? "source" : "sources"}: ${count("ok")} ok${unchanged > 0 ? ` (${unchanged} unchanged)` : ""}, ${count("error")} failed` +
+    `${skipped > 0 ? `, ${skipped} skipped` : ""}${postponed > 0 ? `, ${postponed} postponed` : ""}; ` +
     `fetched ${sum((s) => s.fetched)}, new ${sum((s) => s.inserted)}, filtered ${sum((s) => s.filtered)}, ` +
     `duplicates ${sum((s) => s.duplicates)}, known ${sum((s) => s.known)}, too old ${sum((s) => s.tooOld)}, dropped ${sum((s) => s.dropped)}`
   );

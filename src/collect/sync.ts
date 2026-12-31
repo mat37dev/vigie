@@ -10,9 +10,9 @@ export type SyncResult = { archived: string[]; restored: string[] };
  * Mirror the pack files into the database. A pack absent from `packs` is archived: it keeps its data and its
  * sources are marked removed; it is restored if it comes back. Within a pack, a source missing from its file is
  * marked removed (it keeps its data) and comes back when it returns. A source that comes back, or whose address
- * changed, starts with no failure in a row, so the next run tries it. The source of the items added by hand is
- * never in a file, so it is left alone. An empty list archives nothing: it is a mistake (a wrong folder), not a
- * wish to retire every pack.
+ * changed, starts with no failure in a row and no time to wait for, so the next run tries it. The source of the
+ * items added by hand is never in a file, so it is left alone. An empty list archives nothing: it is a mistake (a
+ * wrong folder), not a wish to retire every pack.
  */
 export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<SyncResult> {
   return db.transaction(async (tx) => {
@@ -60,6 +60,10 @@ export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<SyncR
               consecutiveFailures: sql`case
                 when ${sourcesTable.removedAt} is null and ${sourcesTable.url} = excluded.url then ${sourcesTable.consecutiveFailures}
                 else 0
+              end`,
+              retryAt: sql`case
+                when ${sourcesTable.removedAt} is null and ${sourcesTable.url} = excluded.url then ${sourcesTable.retryAt}
+                else null
               end`,
             },
           });

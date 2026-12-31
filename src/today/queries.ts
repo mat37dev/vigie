@@ -111,7 +111,8 @@ export async function getToday(db: Db, member: { id: string; handle: string }, n
     listSourceRecords(db, packIds),
   ]);
   const watched = sourceRecords.filter((source) => source.removedAt === null && source.type !== "manual");
-  const failingSources = watched.filter((source) => source.lastStatus === "error").length;
+  // A source whose site asked to wait is not failing, unless it was not read for days.
+  const failingSources = watched.filter((source) => source.lastStatus === "error" || sourceState(source, now).kind === "down").length;
   const health = await getHealth(db, packIds, failingSources, now);
   const evidenceIssues = await listEvidenceIssues(db, configs);
 

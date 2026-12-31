@@ -259,6 +259,7 @@ describe("listSourceHealth", () => {
         lastRunAt: daysAgo(1),
         lastStatus: "error",
         lastError: "HTTP 503",
+        retryAt: null,
         state: { kind: "down", days: 3, never: false },
         failures: 5,
         lastNewDay: null,
@@ -274,6 +275,7 @@ describe("listSourceHealth", () => {
         lastRunAt: daysAgo(0),
         lastStatus: "ok",
         lastError: null,
+        retryAt: null,
         state: { kind: "ok" },
         failures: 0,
         lastNewDay: null,
@@ -289,6 +291,7 @@ describe("listSourceHealth", () => {
         lastRunAt: null,
         lastStatus: null,
         lastError: null,
+        retryAt: null,
         state: { kind: "unread" },
         failures: 0,
         lastNewDay: null,
@@ -304,6 +307,7 @@ describe("listSourceHealth", () => {
         lastRunAt: daysAgo(6),
         lastStatus: "ok",
         lastError: null,
+        retryAt: null,
         state: { kind: "ok" },
         failures: 0,
         lastNewDay: null,
@@ -315,11 +319,12 @@ describe("listSourceHealth", () => {
     ]);
   });
 
-  it("puts the sources to look at first: down, silent, then those whose last attempt failed", async () => {
+  it("puts the sources to look at first: down, silent, then those whose last attempt failed, then those asked to wait", async () => {
     const now = daysAgo(0);
     const read = { firstSeenAt: daysAgo(90), lastRunAt: now, lastSuccessAt: now, lastStatus: "ok" } as const;
     await addPack(db, "order", [
       { key: "a-ok", ...read },
+      { key: "g-postponed", ...read, lastSuccessAt: daysAgo(1), lastStatus: "postponed", consecutiveFailures: 1, retryAt: daysAgo(-0.05) },
       { key: "b-failing", ...read, lastSuccessAt: daysAgo(1), lastStatus: "error", consecutiveFailures: 2 },
       { key: "c-silent", ...read },
       { key: "d-down", ...read, lastSuccessAt: daysAgo(4), lastStatus: "error", consecutiveFailures: 8 },
@@ -329,7 +334,7 @@ describe("listSourceHealth", () => {
     const today = now.toISOString().slice(0, 10);
     await db
       .insert(sourceStats)
-      .values(["a-ok", "b-failing", "d-down", "f-ok"].map((key) => ({ sourceId: `order/${key}`, day: today, newCount: 1 })));
+      .values(["a-ok", "b-failing", "d-down", "f-ok", "g-postponed"].map((key) => ({ sourceId: `order/${key}`, day: today, newCount: 1 })));
 
     const health = await listSourceHealth(db, "order", now);
 
@@ -337,10 +342,12 @@ describe("listSourceHealth", () => {
       ["order/d-down", "down"],
       ["order/c-silent", "silent"],
       ["order/b-failing", "failing"],
+      ["order/g-postponed", "postponed"],
       ["order/a-ok", "ok"],
       ["order/f-ok", "ok"],
       ["order/e-gone", "failing"],
     ]);
+    expect(health[3].retryAt).toEqual(daysAgo(-0.05));
   });
 });
 

@@ -35,7 +35,8 @@ export type SheetLang = (typeof SHEET_LANGS)[number];
 export const IMPACTS = ["low", "medium", "high"] as const;
 export type Impact = (typeof IMPACTS)[number];
 
-export const SOURCE_STATUSES = ["ok", "error"] as const;
+/** `postponed`: the site asked to be tried again later (`Retry-After`), which is neither a reading nor a failure. */
+export const SOURCE_STATUSES = ["ok", "error", "postponed"] as const;
 export type SourceStatus = (typeof SOURCE_STATUSES)[number];
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
@@ -75,8 +76,18 @@ export const sources = pgTable("sources", {
   lastSuccessAt: timestamptz("last_success_at"),
   lastStatus: text("last_status", { enum: SOURCE_STATUSES }),
   lastError: text("last_error"),
-  /** Failed attempts since the last success. From a number of them on, the attempts are spaced (`isResting`). */
+  /**
+   * Attempts since the last success, none of which read the source: failed, or postponed by its site. From a number
+   * of them on, the attempts are spaced (`isResting`).
+   */
   consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+  /** After a `postponed` attempt, when the source may be tried again (`isPostponed`); null after any other. */
+  retryAt: timestamptz("retry_at"),
+  // The version of the last answer whose items were stored, as its site names it, to ask only for what changed.
+  etag: text("etag"),
+  lastModified: text("last_modified"),
+  /** What that answer was read with (`readingKey`): the version is only sent back while it is the same. */
+  readingKey: text("reading_key"),
 });
 
 export const items = pgTable(

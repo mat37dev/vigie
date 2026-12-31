@@ -111,8 +111,9 @@ function resolveLink(link: string, base: string): string {
 
 export const rssConnector: Connector = async (source, deps) => {
   const address = sourceAddress(source);
-  const body = await download(source.id, address, deps, {
+  const { body, validators } = await download(source.id, address, deps, {
     headers: { "User-Agent": USER_AGENT, Accept: ACCEPT },
+    validators: deps.validators,
   });
 
   let parsed: AnyFeed<string>;
@@ -153,5 +154,5 @@ export const rssConnector: Connector = async (source, deps) => {
       format: itemFormat(url, candidate.media),
     });
   }
-  return { entries, dropped };
+  return { entries, dropped, validators };
 };

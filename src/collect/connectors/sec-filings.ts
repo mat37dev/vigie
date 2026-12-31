@@ -182,8 +182,9 @@ function newestFirst(a: RawEntry, b: RawEntry): number {
 export const secFilingsConnector: Connector = async (source, deps) => {
   if (source.type !== "sec-filings") throw new ConnectorError(source.id, `not a sec-filings source: ${source.type}`);
   const contact = readContact(source, deps);
-  const body = await download(source.id, secSubmissionsUrl(source.cik), deps, {
+  const { body, validators } = await download(source.id, secSubmissionsUrl(source.cik), deps, {
     headers: { "User-Agent": secUserAgent(contact), Accept: "application/json" },
+    validators: deps.validators,
     maxBytes: SEC_MAX_BODY_BYTES,
     statusHint,
   });
@@ -197,5 +198,5 @@ export const secFilingsConnector: Connector = async (source, deps) => {
 
   const company = parsed.name?.trim() || source.name;
   const { entries, dropped } = toEntries(source, company, parsed.filings.recent);
-  return { entries: entries.sort(newestFirst).slice(0, MAX_ENTRIES), dropped };
+  return { entries: entries.sort(newestFirst).slice(0, MAX_ENTRIES), dropped, validators };
 };
