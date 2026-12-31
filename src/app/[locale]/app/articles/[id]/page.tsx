@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ArticlePage({ params }: Props) {
   const { locale, id } = await params;
   // Read the session before touching the database: the page is rendered at request time only.
-  await requireUser(locale);
+  const user = await requireUser(locale);
   const articleId = parseItemId(id);
   if (articleId === null) {
     notFound();
@@ -66,6 +66,9 @@ export default async function ArticlePage({ params }: Props) {
         </div>
 
         <ArticleForm
+          // Next.js keeps a page left in memory: another member who signs in must not find what was typed there.
+          key={user.id}
+          memberId={user.id}
           locale={locale}
           articleId={article.id}
           published={published}

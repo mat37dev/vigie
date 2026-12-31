@@ -3,12 +3,12 @@ import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
 import { NavCount } from "@/components/nav-count";
 import { NavLink } from "@/components/nav-link";
+import { SignOutForm } from "@/components/sign-out-form";
 import { SiteHeader } from "@/components/site-header";
 import { getDb } from "@/db/client";
 import { countToReview } from "@/reviews/queries";
 import { todayPath } from "@/today/paths";
 import { countToSort } from "@/today/queries";
-import { signOut } from "./actions";
 
 type Props = {
   children: React.ReactNode;
@@ -44,15 +44,7 @@ async function Shell({ locale, children }: { locale: string; children: React.Rea
         </nav>
         <div className="ml-auto flex items-center gap-x-6">
           <NavLink href={`/${locale}/app/account`}>{t("account")}</NavLink>
-          <form action={signOut} className="flex items-center">
-            <input type="hidden" name="locale" value={locale} />
-            <button
-              type="submit"
-              className="inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-[0.9375rem] text-muted underline underline-offset-[0.15em] hover:text-ink"
-            >
-              {t("signOut")}
-            </button>
-          </form>
+          <SignOutForm locale={locale} memberId={user.id} label={t("signOut")} />
         </div>
       </SiteHeader>
       {children}

@@ -195,10 +195,52 @@ test("the sources page lists the fixture source as ok, with the last collection"
   await expect(issues.getByText(fr.Sources.evidenceReasons.missing)).toBeVisible();
 });
 
+const localDrafts = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("vigie.draft:")));
+
+test("an article typed and not saved asks before leaving, and is offered back", async () => {
+  await page.goto("/fr/app/articles?pack=smoke");
+  await page.getByLabel(fr.Articles.newTitleLabel).fill("Smoke article");
+  await page.getByRole("button", { name: fr.Articles.create }).click();
+  await expect(page).toHaveURL(/\/fr\/app\/articles\/\d+$/);
+  const address = page.url();
+  const body = page.getByRole("textbox", { name: fr.ArticleForm.body, exact: true });
+  await body.fill("First words");
+
+  // Refused: the page and the text stay.
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: fr.App.digests, exact: true }).click();
+  await expect(page).toHaveURL(address);
+  await expect(body).toHaveValue("First words");
+
+  // The tab is closed on it, then the article opened again: the draft is offered, not applied.
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.reload();
+  await expect(page.getByRole("button", { name: fr.Drafts.restore })).toBeVisible();
+  await expect(body).toHaveValue("");
+  await page.getByRole("button", { name: fr.Drafts.restore }).click();
+  await expect(body).toHaveValue("First words");
+
+  await body.press("Control+s");
+  await expect(page.getByRole("status").filter({ hasText: fr.ArticleForm.saved })).toBeVisible();
+  await expect(body).toBeFocused();
+  // Saved, not published, and nothing is left to lose.
+  await expect(page.getByRole("button", { name: fr.ArticleForm.publish, exact: true })).toBeVisible();
+  expect(await localDrafts()).toEqual([]);
+
+  // Left unsaved for the sign-out below.
+  await body.fill("Second words");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("link", { name: fr.App.digests, exact: true }).click();
+  await expect(page).toHaveURL(/\/fr\/app\/digests$/);
+  expect(await localDrafts()).toHaveLength(1);
+});
+
 test("signing out returns to a public page, and the inbox needs a sign-in again", async () => {
   await page.getByRole("button", { name: fr.App.signOut }).click();
 
   await expect(page).toHaveURL(/\/fr\/login$/);
+  // The local drafts go with the session.
+  await expect.poll(localDrafts).toEqual([]);
   await page.goto("/fr/app/inbox");
   await expect(page).toHaveURL(/\/fr\/login$/);
 });

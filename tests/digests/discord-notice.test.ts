@@ -25,7 +25,7 @@ function render(answer: unknown): string {
     createElement(
       NextIntlClientProvider,
       { locale: "en", messages } as ComponentProps<typeof NextIntlClientProvider>,
-      createElement(DigestForm, { locale: "en", digestId: 7, published: true, initial: values, items: [] }),
+      createElement(DigestForm, { memberId: "ada", locale: "en", digestId: 7, published: true, initial: values, items: [] }),
     ),
   );
 }
