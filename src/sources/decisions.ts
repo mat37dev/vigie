@@ -16,6 +16,8 @@ export type SourceDecisionCounts = {
   new: number;
   /** Set aside by the pack's terms when collected; no member saw them. */
   filtered: number;
+  /** Left the inbox because nobody sorted them in time. */
+  expired: number;
 };
 
 /**
@@ -23,8 +25,8 @@ export type SourceDecisionCounts = {
  * absent: read it as zero everywhere. Shared by the public method page (all time) and the readjustment table of
  * a pack (over a window), so both read the decisions the same way.
  *
- * With `since`, the kept and discarded counts only take the decisions made at or after that moment (by
- * `decided_at`); the inbox and set-aside counts stay the current state, since those items carry no decision.
+ * With `since`, the kept, discarded and expired counts only take what happened at or after that moment (by
+ * `decided_at`); the inbox and set-aside counts stay the current state, since those items carry no such date.
  */
 export async function countDecisionsBySource(
   db: Db,
@@ -39,6 +41,7 @@ export async function countDecisionsBySource(
       discarded: sql<number>`count(*) filter (where ${items.state} = 'discarded' and ${decided})::int`,
       new: sql<number>`count(*) filter (where ${items.state} = 'new')::int`,
       filtered: sql<number>`count(*) filter (where ${items.state} = 'filtered')::int`,
+      expired: sql<number>`count(*) filter (where ${items.state} = 'expired' and ${decided})::int`,
     })
     .from(items)
     .where(eq(items.packId, packId))
@@ -48,7 +51,8 @@ export async function countDecisionsBySource(
 
 /**
  * The share of a source's sorted items that members kept: retained / (retained + discarded), between 0 and 1.
- * Items still in the inbox and those the terms set aside were never judged, so they stay out. Null when
+ * Items still in the inbox, those that expired there and those the terms set aside were never judged, so they stay
+ * out. Null when
  * nothing has been sorted yet.
  */
 export function retentionRate(counts: Pick<SourceDecisionCounts, "retained" | "discarded">): number | null {

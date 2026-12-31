@@ -14,6 +14,7 @@ export type ReadjustmentCsvTexts = {
   shared: string;
   discarded: string;
   retained: string;
+  expired: string;
   rate: string;
   lowYield: string;
   removed: string;
@@ -41,6 +42,7 @@ export function readjustmentCsv(rows: readonly ReadjustmentRow[], texts: Readjus
     texts.shared,
     texts.discarded,
     texts.retained,
+    texts.expired,
     texts.rate,
     texts.lowYield,
     texts.removed,
@@ -54,6 +56,7 @@ export function readjustmentCsv(rows: readonly ReadjustmentRow[], texts: Readjus
       row.shared,
       row.discarded,
       row.retained,
+      row.expired,
       formatRate(row.rate, locale),
       row.lowYield ? texts.yes : "",
       row.removedAt ? isoDay(row.removedAt) : "",

@@ -7,6 +7,7 @@ const NOW = new Date("2026-12-08T12:00:00Z");
 const report: CollectReport = {
   startedAt: NOW,
   finishedAt: NOW,
+  tidied: { filteredDeleted: 0, expired: 0 },
   sources: [
     { id: "sf/release-notes", status: "ok", fetched: 10, inserted: 4, filtered: 3, duplicates: 2, known: 6, tooOld: 1, dropped: 5 },
     { id: "sf/blog", status: "error", error: "HTTP 503 | try later", fetched: 0, inserted: 0, filtered: 0, duplicates: 0, known: 0, tooOld: 0, dropped: 0 },
@@ -33,8 +34,17 @@ describe("renderReport", () => {
   });
 
   it("prints only 0 sources for an empty report", () => {
-    const empty: CollectReport = { startedAt: NOW, finishedAt: NOW, sources: [] };
+    const empty: CollectReport = { startedAt: NOW, finishedAt: NOW, sources: [], tidied: report.tidied };
     expect(renderReport(empty, "text")).toBe("0 sources");
     expect(renderReport(empty, "markdown")).toBe("0 sources");
+  });
+
+  it("ends with the number of items that expired, when there are any", () => {
+    const expired = (count: number): CollectReport => ({ ...report, tidied: { filteredDeleted: 3, expired: count } });
+    expect(renderReport(expired(1), "text").split("\n").at(-1)).toBe("1 item expired, left unsorted for more than 60 days");
+    expect(renderReport(expired(12), "markdown").split("\n").slice(-2)).toEqual([
+      "",
+      "12 items expired, left unsorted for more than 60 days",
+    ]);
   });
 });

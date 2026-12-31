@@ -4,7 +4,7 @@ import { matchItem } from "@/collect/filter";
 import { itemFormat } from "@/collect/format";
 import { canonicalUrl, urlHash } from "@/collect/normalize";
 import type { Db } from "@/db/client";
-import { items, packs, sources, type ItemState } from "@/db/schema";
+import { itemReads, items, packs, sources, type ItemState, type NewItem } from "@/db/schema";
 import { MANUAL_SOURCE_KEY, type PackConfig } from "@/packs/schema";
 import type { ManualInput } from "./input";
 
@@ -18,6 +18,8 @@ export type AddManualResult =
   | { status: "added"; itemId: number }
   /** The address was stored as filtered: the item is now new, as when a feed gives it as passing. */
   | { status: "promoted"; itemId: number }
+  /** The address was stored as expired, left unsorted for too long: the item is new again, on top of the inbox. */
+  | { status: "revived"; itemId: number }
   /** The address is already stored in the pack, in this state; nothing was written. */
   | { status: "duplicate"; itemId: number; state: ItemState }
   /** The pack does not exist (any more). */
@@ -54,7 +56,8 @@ async function ensureManualSource(db: Db, packId: string, lang: ManualInput["lan
 /**
  * Adds an item by hand to a pack, as `new`, under the pack's manual source, recording the source name typed by
  * the member and who added it. The address goes through the collector's rules: its canonical form is compared
- * with the items of the pack, an address stored as filtered is brought into the inbox, any other one is refused.
+ * with the items of the pack, an address stored as filtered or expired is brought into the inbox, any other one is
+ * refused.
  * The axes are the one chosen, else those the pack keywords find in the title. The day's statistics of the
  * manual source count the item as new.
  */
@@ -76,31 +79,30 @@ export async function addManualItem(
       return { status: "unknown_pack" } as const;
     }
     const existing = await findItem(tx, input.pack, hash);
-    if (existing && existing.state !== "filtered") {
+    if (existing && existing.state !== "filtered" && existing.state !== "expired") {
       return { status: "duplicate", itemId: existing.id, state: existing.state } as const;
     }
 
     const sourceId = await ensureManualSource(tx, input.pack, input.lang, now);
-    const [written] = await storeItems(tx, [
-      {
-        packId: input.pack,
-        sourceId,
-        url,
-        urlHash: hash,
-        title: input.title,
-        excerpt: "",
-        lang: input.lang,
-        publishedAt: null,
-        collectedAt: now,
-        state: "new",
-        axes: input.axis === null ? keywordAxes(input.title, pack.config) : [input.axis],
-        sourceLabel: input.sourceLabel,
-        addedBy: userId,
-        format: itemFormat(url),
-      },
-    ]);
+    const row: NewItem = {
+      packId: input.pack,
+      sourceId,
+      url,
+      urlHash: hash,
+      title: input.title,
+      excerpt: "",
+      lang: input.lang,
+      publishedAt: null,
+      collectedAt: now,
+      state: "new",
+      axes: input.axis === null ? keywordAxes(input.title, pack.config) : [input.axis],
+      sourceLabel: input.sourceLabel,
+      addedBy: userId,
+      format: itemFormat(url),
+    };
+    const [written] = await storeItems(tx, [row], { revive: true });
     if (written === undefined || written.outcome === "sighted") {
-      // Stored by a collection that ran meanwhile, in a state that is not filtered.
+      // Stored by a collection that ran meanwhile, or brought back by another member.
       const current = await findItem(tx, input.pack, hash);
       if (!current) {
         throw new Error("the conflicting item was not found");
@@ -108,6 +110,11 @@ export async function addManualItem(
       return { status: "duplicate", itemId: current.id, state: current.state } as const;
     }
     await addSourceStats(tx, sourceId, now, { newCount: 1, filteredCount: 0, duplicateCount: 0 });
+    if (existing?.state === "expired") {
+      // Someone may have read it before it expired: it comes back as any new item, unread.
+      await tx.delete(itemReads).where(eq(itemReads.itemId, written.id));
+      return { status: "revived", itemId: written.id } as const;
+    }
     return { status: existing ? "promoted" : "added", itemId: written.id } as const;
   });
 }

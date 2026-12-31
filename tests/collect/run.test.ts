@@ -399,8 +399,9 @@ describe("runCollect", () => {
 
     await runCollect(db, packs, { connectors: { rss: fixed([]) }, fetch, now: () => NOW });
 
+    // The other item was never sorted: it expired, and its row stays.
     const rows = await db.select().from(items);
-    expect(rows.map((r) => r.state)).toEqual(["new"]);
+    expect(rows.map((r) => r.state)).toEqual(["expired"]);
     const [stat] = await db.select().from(sourceStats).where(eq(sourceStats.day, "2026-08-30"));
     expect(stat).toMatchObject({ newCount: 1, filteredCount: 1 });
   });
@@ -867,6 +868,7 @@ describe("exitCodeFor", () => {
   const report = (...statuses: ("ok" | "error")[]): CollectReport => ({
     startedAt: NOW,
     finishedAt: NOW,
+    tidied: { filteredDeleted: 0, expired: 0 },
     sources: statuses.map((status, i) => ({
       id: `sf/s${i}`,
       status,

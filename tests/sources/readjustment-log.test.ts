@@ -166,6 +166,7 @@ describe("the log of a pack in the database", () => {
     await decide("retained", "2026-12-20T09:00:01Z"); // after it
     await addItem(db, PACK, { sourceKey: "gone", state: "new" });
     await addItem(db, PACK, { sourceKey: "gone", state: "filtered" });
+    await addItem(db, PACK, { sourceKey: "gone", state: "expired", decidedAt: at("2026-12-01T09:00:00Z") }); // sorted by nobody
     await addItem(db, PACK, { sourceKey: "kept", state: "retained", decidedAt: at("2026-12-01T09:00:00Z") });
 
     const changes = await listSourceChanges(db, PACK);

@@ -13,7 +13,7 @@ export const READJUSTMENT_WINDOWS = [30, 90] as const;
 export type ReadjustmentWindow = (typeof READJUSTMENT_WINDOWS)[number];
 
 /** The columns the table can be sorted by. */
-export const READJUSTMENT_SORTS = ["source", "collected", "filtered", "shared", "discarded", "retained", "rate"] as const;
+export const READJUSTMENT_SORTS = ["source", "collected", "filtered", "shared", "discarded", "retained", "expired", "rate"] as const;
 export type ReadjustmentSort = (typeof READJUSTMENT_SORTS)[number];
 export type SortDirection = "asc" | "desc";
 
@@ -48,6 +48,8 @@ export type ReadjustmentRow = {
   discarded: number;
   /** Items kept by a member in the window. */
   retained: number;
+  /** Items that left the inbox in the window because nobody sorted them. No decision: they stay out of the rate. */
+  expired: number;
   /** retained / (retained + discarded); null when nothing was decided in the window. */
   rate: number | null;
   lowYield: boolean;
@@ -128,13 +130,14 @@ export async function listReadjustment(
   const statsById = new Map(stats.map((row) => [row.sourceId, row]));
   return rows.map(({ type, ...source }) => {
     const { collected = 0, filtered = 0 } = statsById.get(source.id) ?? {};
-    const { retained = 0, discarded = 0 } = decisions.get(source.id) ?? {};
+    const { retained = 0, discarded = 0, expired = 0 } = decisions.get(source.id) ?? {};
     const counts = {
       collected,
       filtered,
       shared: shared.get(source.id) ?? 0,
       discarded,
       retained,
+      expired,
       rate: retentionRate({ retained, discarded }),
     };
     return { ...source, manual: type === "manual", ...counts, lowYield: isLowYield(counts) };

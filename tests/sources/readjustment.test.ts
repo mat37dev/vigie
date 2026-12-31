@@ -32,6 +32,7 @@ const TEXTS: ReadjustmentCsvTexts = {
   shared: "Shared",
   discarded: "Discarded",
   retained: "Kept",
+  expired: "Expired",
   rate: "Retention rate",
   lowYield: "Low yield",
   removed: "Removed",
@@ -77,6 +78,7 @@ function row(overrides: Partial<ReadjustmentRow> & { id: string }): Readjustment
     shared: 0,
     discarded: 0,
     retained: 0,
+    expired: 0,
     rate: null,
     lowYield: false,
     ...overrides,
@@ -123,6 +125,23 @@ describe("listReadjustment", () => {
 
     const [wide] = (await listReadjustment(db, PACK, { days: 90, now: NOW })).filter((r) => r.id === `${PACK}/blog`);
     expect(wide).toMatchObject({ retained: 2, discarded: 8, rate: 0.2 });
+  });
+
+  it("counts apart the items that expired in the window: neither discarded, nor in the rate", async () => {
+    await addDecided("blog", "retained", "2026-12-01T00:00:00Z", 1);
+    await addDecided("blog", "discarded", "2026-12-01T00:00:00Z", 1);
+    await addDecided("blog", "expired", "2026-11-10T00:00:00Z", 8); // first instant of the window
+    await addDecided("blog", "expired", "2026-11-09T23:59:59Z", 2); // just before
+    await addDecided("forum", "expired", "2026-12-01T00:00:00Z", 12);
+    await addStats(`${PACK}/forum`, "2026-12-01", 12, 0, 0);
+
+    const rows = await listReadjustment(db, PACK, { days: 30, now: NOW });
+
+    expect(rows.find((r) => r.id === `${PACK}/blog`)).toMatchObject({ retained: 1, discarded: 1, expired: 8, rate: 0.5 });
+    // Nobody judged any item of this source: it has no rate, so it is not a low yield either.
+    expect(rows.find((r) => r.id === `${PACK}/forum`)).toMatchObject({ discarded: 0, expired: 12, rate: null, lowYield: false });
+    const wide = await listReadjustment(db, PACK, { days: 90, now: NOW });
+    expect(wide.find((r) => r.id === `${PACK}/blog`)).toMatchObject({ expired: 10, rate: 0.5 });
   });
 
   it("lists every source, removed ones with their history and the source of the items added by hand", async () => {
@@ -275,7 +294,7 @@ describe("CSV", () => {
   it("writes the shown table: names, counts, rate, flags", () => {
     const csv = readjustmentCsv(
       [
-        row({ id: "x/a", name: "=evil, \"feed\"", collected: 20, filtered: 3, shared: 5, discarded: 9, retained: 0, rate: 0, lowYield: true }),
+        row({ id: "x/a", name: "=evil, \"feed\"", collected: 20, filtered: 3, shared: 5, discarded: 9, retained: 0, expired: 7, rate: 0, lowYield: true }),
         row({ id: "x/m", name: "manual", manual: true, collected: 2, retained: 1, rate: 1 }),
         row({ id: "x/o", name: "Old", removedAt: new Date("2026-10-01T10:00:00Z") }),
       ],
@@ -283,10 +302,10 @@ describe("CSV", () => {
       "en",
     );
     expect(csv.split("\r\n")).toEqual([
-      "﻿Source,Collected,Set aside,Shared,Discarded,Kept,Retention rate,Low yield,Removed",
-      "\"'=evil, \"\"feed\"\"\",20,3,5,9,0,0%,Yes,",
-      "Added by hand,2,0,0,0,1,100%,,",
-      "Old,0,0,0,0,0,—,,2026-10-01",
+      "﻿Source,Collected,Set aside,Shared,Discarded,Kept,Expired,Retention rate,Low yield,Removed",
+      "\"'=evil, \"\"feed\"\"\",20,3,5,9,0,7,0%,Yes,",
+      "Added by hand,2,0,0,0,1,0,100%,,",
+      "Old,0,0,0,0,0,0,—,,2026-10-01",
       "",
     ]);
   });
@@ -327,6 +346,7 @@ describe("readjustmentCsvResponse", () => {
   it("sends the table of the view as a UTF-8 CSV attachment", async () => {
     await addStats(`${PACK}/blog`, "2026-12-01", 12, 0, 0);
     await addDecided("blog", "discarded", "2026-12-02T00:00:00Z", 4);
+    await addDecided("blog", "expired", "2026-12-02T00:00:00Z", 2);
 
     const response = await readjustmentCsvResponse(
       { db, getUser: async () => MEMBER },
@@ -344,6 +364,6 @@ describe("readjustmentCsvResponse", () => {
     const lines = new TextDecoder().decode(bytes).split("\r\n");
     // Sorted by name as asked: Added by hand, Blog, Forum, Old feed.
     expect(lines.slice(1, 5).map((line) => line.split(",")[0])).toEqual(["Added by hand", "Blog", "Forum", "Old feed"]);
-    expect(lines[2]).toBe("Blog,12,0,0,4,0,0%,Yes,");
+    expect(lines[2]).toBe("Blog,12,0,0,4,0,2,0%,Yes,");
   });
 });

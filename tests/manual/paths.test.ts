@@ -33,6 +33,7 @@ describe("parseAddedNotice", () => {
   it("knows two values", () => {
     expect(parseAddedNotice("added")).toBe("added");
     expect(parseAddedNotice("promoted")).toBe("promoted");
+    expect(parseAddedNotice("revived")).toBe("revived");
     expect(parseAddedNotice("1")).toBeNull();
     expect(parseAddedNotice(undefined)).toBeNull();
   });

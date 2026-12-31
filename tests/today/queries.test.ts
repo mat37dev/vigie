@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
 import { collectRuns, digests, itemSheets, type NewItemSheet, packs, sheetReviews, sources, sourceStats } from "@/db/schema";
+import { tidyItems } from "@/collect/tidy";
 import { countToSort, getToday, memberPackIds } from "@/today/queries";
 import type { TodayTask } from "@/today/tasks";
 import { closeTestDb, createTestDb } from "../helpers/db";
@@ -97,6 +98,34 @@ describe("countToSort", () => {
 });
 
 describe("getToday", () => {
+  it("counts per pack the new items that expire within seven days, by the rule of the expiry itself", async () => {
+    const collectedAt = (days: number) => new Date(TUESDAY.getTime() - days * DAY);
+    await addItem(db, "salesforce", { collectedAt: collectedAt(53) });
+    await addItem(db, "salesforce", { collectedAt: new Date(collectedAt(53).getTime() - 60_000) });
+    await addItem(db, "salesforce", { collectedAt: collectedAt(59) });
+    // Put back in the inbox yesterday: it has 60 days again.
+    await addItem(db, "salesforce", { collectedAt: collectedAt(59), inboxSince: collectedAt(1) });
+    await addItem(db, "salesforce", { collectedAt: collectedAt(59), state: "discarded" });
+    await addItem(db, "design-web", { collectedAt: collectedAt(1) });
+
+    const { tasks } = await getToday(db, { id: "bruno", handle: "bruno" }, TUESDAY);
+
+    expect(task(tasks, "sort", "salesforce")).toMatchObject({ count: 4, expiring: 2 });
+    expect(task(tasks, "sort", "design-web")).toMatchObject({ count: 1, expiring: 0 });
+    // What was announced is what goes, seven days later.
+    expect((await tidyItems(db, new Date(TUESDAY.getTime() + 7 * DAY))).expired).toBe(2);
+  });
+
+  it("no longer counts the expired items, nor takes them for something a member sorted", async () => {
+    await addItem(db, "salesforce", { state: "expired", excerpt: "", decidedAt: TUESDAY });
+
+    const today = await getToday(db, ALICE, TUESDAY);
+
+    expect(task(today.tasks, "sort", "salesforce")).toMatchObject({ count: 0, late: 0, expiring: 0, done: true });
+    expect(today.rhythm.every((day) => day.count === 0)).toBe(true);
+    expect(await countToSort(db, "alice")).toBe(0);
+  });
+
   it("counts the new items of the member's packs, and those waiting for more than four days", async () => {
     await addItem(db, "salesforce", { collectedAt: new Date(TUESDAY.getTime() - HOUR) });
     await addItem(db, "salesforce", { collectedAt: new Date(TUESDAY.getTime() - 5 * DAY) });

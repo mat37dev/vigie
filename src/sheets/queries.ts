@@ -107,13 +107,13 @@ export async function editSheet(db: Db, itemId: number, sheet: SheetInput): Prom
 }
 
 /**
- * Puts a retained item back in the inbox and clears who and when. Its sheet stays, so keeping the item again
- * starts from it. False when the item is not retained.
+ * Puts a retained item back in the inbox, clears who and when, and starts its wait there again, however old it is.
+ * Its sheet stays, so keeping the item again starts from it. False when the item is not retained.
  */
 export async function returnToInbox(db: Db, itemId: number): Promise<boolean> {
   const changed = await db
     .update(items)
-    .set({ state: "new", decidedBy: null, decidedAt: null })
+    .set({ state: "new", decidedBy: null, decidedAt: null, inboxSince: sql`now()` })
     .where(and(eq(items.id, itemId), eq(items.state, "retained")))
     .returning({ id: items.id });
   return changed.length > 0;

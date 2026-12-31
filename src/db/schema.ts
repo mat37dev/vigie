@@ -21,7 +21,11 @@ import type { PackConfig, SourceConfig, SourceType } from "@/packs/schema";
 import { REVIEW_NOTE_MAX_LENGTH } from "@/reviews/fields";
 import { user } from "./auth-schema";
 
-export const ITEM_STATES = ["new", "filtered", "discarded", "retained"] as const;
+/**
+ * `new`: in the inbox. `filtered`: set aside by the terms at collection. `discarded`, `retained`: sorted by a member.
+ * `expired`: left the inbox because nobody sorted it in time, which is no judgement on it.
+ */
+export const ITEM_STATES = ["new", "filtered", "discarded", "retained", "expired"] as const;
 export type ItemState = (typeof ITEM_STATES)[number];
 
 export const SHEET_LANGS = ["fr", "en"] as const;
@@ -87,7 +91,7 @@ export const items = pgTable(
     url: text("url").notNull(),
     urlHash: text("url_hash").notNull(),
     title: text("title").notNull(),
-    /** Short excerpt from the feed (max 500 characters). Private: never rendered publicly. */
+    /** Short excerpt from the feed (max 500 characters), blanked when the item expires. Private: never rendered publicly. */
     excerpt: text("excerpt").notNull(),
     lang: text("lang").$type<SourceConfig["lang"]>().notNull(),
     publishedAt: timestamptz("published_at"),
@@ -99,7 +103,15 @@ export const items = pgTable(
      * tells a duplicate (a link the pack already had from another source) from an entry already known.
      */
     alsoSeenIn: text("also_seen_in").array().notNull().default(sql`'{}'::text[]`),
+    /**
+     * When the item last came back to the inbox (put back by a member, or let in by new terms), which starts its wait
+     * again; null while it has been there since its collection. `collected_at` does not move: the statistics and
+     * the order of the lists go by it.
+     */
+    inboxSince: timestamptz("inbox_since"),
+    /** The member who kept or discarded the item; null for an expired one. */
     decidedBy: text("decided_by"),
+    /** When the item was kept, discarded, or expired. */
     decidedAt: timestamptz("decided_at"),
     /** Name of the source typed by the member who added the item by hand, shown instead of the source's. */
     sourceLabel: text("source_label"),
@@ -130,7 +142,7 @@ export const items = pgTable(
     index("items_decided_by_decided_at_idx").on(table.decidedBy, table.decidedAt),
     // The purge of the filtered items.
     index("items_filtered_collected_at_idx").on(table.collectedAt).where(sql`${table.state} = 'filtered'`),
-    check("items_state_check", sql`${table.state} in ('new', 'filtered', 'discarded', 'retained')`),
+    check("items_state_check", sql`${table.state} in ('new', 'filtered', 'discarded', 'retained', 'expired')`),
     check(
       "items_format_check",
       sql`${table.format} in ('article', 'video', 'podcast', 'release', 'filing', 'market')`,

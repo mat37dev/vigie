@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/auth/session";
+import { UNSORTED_RETENTION_DAYS } from "@/collect/tidy";
 import { ReviewPanel } from "@/components/review-panel";
 import { SheetForm } from "@/components/sheet-form";
 import { pageFrame, pageTitle } from "@/components/ui";
@@ -13,6 +14,9 @@ import { getSheetReviews, type Review } from "@/reviews/queries";
 import { emptySheetForm, sheetFormFromSheet } from "@/sheets/form";
 import { safeReturnTo } from "@/sheets/paths";
 import { getSheet, getSheetItem } from "@/sheets/queries";
+
+/** What the page says of an item it cannot keep. */
+const CLOSED_TEXTS = { discarded: "stateDiscarded", filtered: "stateFiltered", expired: "stateExpired" } as const;
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
@@ -27,8 +31,8 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 
 /**
  * The qualification sheet of an item. A new item opens the form to keep it, a retained one opens the same
- * form with its sheet, to edit it or put the item back in the inbox, followed by its reviews. A discarded or
- * filtered item only shows its state. This is the private area, so the item's excerpt is shown.
+ * form with its sheet, to edit it or put the item back in the inbox, followed by its reviews. A discarded, filtered
+ * or expired item only shows its state. This is the private area, so the item's excerpt is shown.
  */
 export default async function SheetPage({ params, searchParams }: Props) {
   const { locale, id } = await params;
@@ -48,9 +52,9 @@ export default async function SheetPage({ params, searchParams }: Props) {
   const returnTo = safeReturnTo(firstValue(query.returnTo), locale);
   const axisNames = new Map(item.packConfig.axes.map((axis) => [axis.id, localized(axis.name, locale)]));
   const href = safeHttpUrl(item.url);
-  const open = item.state === "new" || item.state === "retained";
+  const closed = item.state === "new" || item.state === "retained" ? null : item.state;
   // A new item may have a sheet left by an earlier keep: the form starts from it.
-  const sheet = open ? await getSheet(db, item.id) : null;
+  const sheet = closed === null ? await getSheet(db, item.id) : null;
   const reviews = item.state === "retained" ? await getSheetReviews(db, item.id) : null;
 
   return (
@@ -99,7 +103,7 @@ export default async function SheetPage({ params, searchParams }: Props) {
           ) : null}
         </section>
 
-        {open ? (
+        {closed === null ? (
           <>
             <p className="mt-0 mb-6">{t(item.state === "retained" ? "introEdit" : "introKeep")}</p>
             <SheetForm
@@ -116,7 +120,7 @@ export default async function SheetPage({ params, searchParams }: Props) {
           </>
         ) : (
           <p className="m-0 border-l-4 border-line-strong bg-surface px-3.5 py-2.5">
-            {t(item.state === "discarded" ? "stateDiscarded" : "stateFiltered")}
+            {t(CLOSED_TEXTS[closed], { days: UNSORTED_RETENTION_DAYS })}
           </p>
         )}
       </div>

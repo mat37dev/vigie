@@ -300,7 +300,9 @@ describe("applyRefilter", () => {
     expect(expected.size).toBe(3);
     for (const [index, row] of after.entries()) {
       // Every column but the state and the axes is as it was, among them collected_at, source_id and also_seen_in.
-      expect(row).toEqual({ ...before[index], ...expected.get(row.id) });
+      // Only the item let into the inbox says when it entered it.
+      const entered = plan.becomeNew.some((change) => change.id === row.id);
+      expect(row).toEqual({ ...before[index], ...expected.get(row.id), inboxSince: entered ? expect.any(Date) : null });
     }
     expect(after.find((row) => row.id === plan.becomeNew[0].id)).toMatchObject({
       state: "new",

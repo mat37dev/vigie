@@ -19,7 +19,7 @@ import { retainedPath } from "@/retained/params";
 import { DOWN_AFTER_DAYS } from "@/sources/health";
 import { readjustmentPath } from "@/sources/readjustment";
 import { getToday } from "@/today/queries";
-import { SORT_LATE_AFTER_DAYS, type TodayTask as Task } from "@/today/tasks";
+import { EXPIRY_NOTICE_DAYS, SORT_LATE_AFTER_DAYS, type TodayTask as Task } from "@/today/tasks";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -131,6 +131,9 @@ export default async function TodayPage({ params, searchParams }: Props) {
                       number={numbers.get(task) ?? 0}
                       title={t(`tasks.${task.kind}.title`, { count: task.count, pack: packName(task.packId) })}
                       text={textOf(task)}
+                      notice={
+                        task.expiring ? t("tasks.sort.expiring", { count: task.expiring, days: EXPIRY_NOTICE_DAYS }) : undefined
+                      }
                       doneLabel={t("done")}
                       done={task.done}
                       primary={task === firstOpen}

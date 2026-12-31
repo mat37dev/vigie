@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lt, ne, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import {
   collectRuns,
@@ -14,9 +14,9 @@ import type { Connector, RawEntry } from "./connectors";
 import { matchItem } from "./filter";
 import { itemFormat } from "./format";
 import { canonicalUrl, urlHash } from "./normalize";
+import { type TidiedItems, tidyItems } from "./tidy";
 
 export const MAX_AGE_DAYS = 14;
-export const FILTERED_RETENTION_DAYS = 90;
 export const SOURCE_CONCURRENCY = 4;
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,7 +52,7 @@ export type SourceReport = {
   dropped: number;
 };
 
-export type CollectReport = { startedAt: Date; finishedAt: Date; sources: SourceReport[] };
+export type CollectReport = { startedAt: Date; finishedAt: Date; sources: SourceReport[]; tidied: TidiedItems };
 
 export type CollectDeps = {
   connectors: Record<string, Connector>;
@@ -162,7 +162,8 @@ export type StoredItem = {
   id: number;
   state: NewItem["state"];
   /**
-   * `inserted`: a new item. `promoted`: an item stored as filtered, now new and attached to this source.
+   * `inserted`: a new item. `promoted`: an item stored as filtered (or expired, with `revive`), now new and attached
+   * to this source.
    * `sighted`: an item of another source, which now lists this source in `also_seen_in`: a duplicate.
    */
   outcome: "inserted" | "promoted" | "sighted";
@@ -175,9 +176,13 @@ export type StoredItem = {
  * the item's `also_seen_in`, once: that is what tells a duplicate from an entry already known. Any other
  * existing row is left alone and not returned. A promotion by another source attaches the item to that source
  * and keeps the previous one in `also_seen_in`.
+ *
+ * An expired item is one of those left alone: a feed that still lists an old link must not bring it back. With
+ * `revive`, for a member who adds the link by hand, it becomes new like a filtered one.
  */
-export async function storeItems(db: Db, rows: NewItem[]): Promise<StoredItem[]> {
-  const promotes = sql`(${items.state} = 'filtered' and excluded.state = 'new')`;
+export async function storeItems(db: Db, rows: NewItem[], opts: { revive?: boolean } = {}): Promise<StoredItem[]> {
+  const promotable = opts.revive ? sql`${items.state} in ('filtered', 'expired')` : sql`${items.state} = 'filtered'`;
+  const promotes = sql`(${promotable} and excluded.state = 'new')`;
   const sighted = sql`(${items.sourceId} <> excluded.source_id and not excluded.source_id = any(${items.alsoSeenIn}))`;
   // In DO UPDATE every expression reads the row as it was before the update.
   const whenPromoted = (promoted: SQL, kept: SQL) => sql`case when ${promotes} then ${promoted} else ${kept} end`;
@@ -198,6 +203,8 @@ export async function storeItems(db: Db, rows: NewItem[]): Promise<StoredItem[]>
         sourceLabel: whenPromoted(sql`excluded.source_label`, sql`${items.sourceLabel}`),
         addedBy: whenPromoted(sql`excluded.added_by`, sql`${items.addedBy}`),
         format: whenPromoted(sql`excluded.format`, sql`${items.format}`),
+        // The date an expired item left the inbox.
+        decidedAt: whenPromoted(sql`null`, sql`${items.decidedAt}`),
         // A promotion by another source moves the item to that source: the previous one becomes the other source.
         alsoSeenIn: sql`case
           when ${promotes} and ${items.sourceId} <> excluded.source_id
@@ -349,8 +356,7 @@ export async function runCollect(db: Db, packs: Pack[], deps: CollectDeps): Prom
   );
 
   const finishedAt = deps.now();
-  const cutoff = new Date(finishedAt.getTime() - FILTERED_RETENTION_DAYS * DAY_MS);
-  await db.delete(items).where(and(eq(items.state, "filtered"), lt(items.collectedAt, cutoff)));
+  const tidied = await tidyItems(db, finishedAt);
 
   await db.insert(collectRuns).values({
     startedAt,
@@ -361,7 +367,7 @@ export async function runCollect(db: Db, packs: Pack[], deps: CollectDeps): Prom
     itemsFiltered: sources.reduce((total, source) => total + source.filtered, 0),
   });
 
-  return { startedAt, finishedAt, sources };
+  return { startedAt, finishedAt, sources, tidied };
 }
 
 /** 1 when no source could be read (and there was at least one), else 0. A skipped source was not read. */
