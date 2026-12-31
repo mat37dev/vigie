@@ -2,7 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { addSourceStats, storeItems } from "@/collect/run";
 import { matchItem } from "@/collect/filter";
 import { itemFormat } from "@/collect/format";
-import { canonicalUrl, urlHash } from "@/collect/normalize";
+import { canonicalUrl, formerUrlHashes, urlHash } from "@/collect/normalize";
+import { adoptStoredLinks } from "@/collect/rehash";
 import type { Db } from "@/db/client";
 import { itemReads, items, packs, sources, type ItemState, type NewItem } from "@/db/schema";
 import { MANUAL_SOURCE_KEY, type PackConfig } from "@/packs/schema";
@@ -20,7 +21,7 @@ export type AddManualResult =
   | { status: "promoted"; itemId: number }
   /** The address was stored as expired, left unsorted for too long: the item is new again, on top of the inbox. */
   | { status: "revived"; itemId: number }
-  /** The address is already stored in the pack, in this state; nothing was written. */
+  /** The address is already stored in the pack, in this state; the item was not changed. */
   | { status: "duplicate"; itemId: number; state: ItemState }
   /** The pack does not exist (any more). */
   | { status: "unknown_pack" };
@@ -73,6 +74,7 @@ export async function addManualItem(
   const hash = urlHash(url);
   const { userId, now } = context;
 
+  await adoptStoredLinks(db, input.pack, new Map([[hash, formerUrlHashes(input.url)]]));
   return db.transaction(async (tx) => {
     const [pack] = await tx.select({ config: packs.config }).from(packs).where(eq(packs.id, input.pack));
     if (!pack) {

@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { canonicalUrl, cleanExcerpt, urlHash } from "@/collect/normalize";
+import { canonicalUrl, cleanExcerpt, formerUrlHashes, urlHash } from "@/collect/normalize";
 
 describe("canonicalUrl", () => {
   it("drops tracking parameters, fragment and trailing slash, and lower-cases the host", () => {
@@ -53,6 +54,21 @@ describe("canonicalUrl", () => {
     );
   });
 
+  it("removes the parameters of the marketing tools, whatever their case", () => {
+    expect(
+      canonicalUrl("https://example.com/p?_hsenc=1&_hsmi=2&mkt_tok=3&trk=4&cmp=5&sc_channel=6&SC_Campaign=7&TRK=8&keep=9"),
+    ).toBe("https://example.com/p?keep=9");
+  });
+
+  it("keeps the parameters whose name only looks like a tracking one", () => {
+    const url = "https://example.com/p?track=1&trkid=2&cmpid=3&scope=4&sc=5&hsmi=6";
+    expect(canonicalUrl(url)).toBe(url);
+  });
+
+  it("keeps the scheme and the www of the link", () => {
+    expect(canonicalUrl("http://www.example.com/a?trk=1")).toBe("http://www.example.com/a");
+  });
+
   it("returns null when a Google redirect wraps a non-http(s) URL", () => {
     expect(canonicalUrl("https://www.google.com/url?url=javascript:alert(1)")).toBeNull();
   });
@@ -66,6 +82,55 @@ describe("urlHash", () => {
   it("is stable and differs for different inputs", () => {
     expect(urlHash("https://example.com/a")).toBe(urlHash("https://example.com/a"));
     expect(urlHash("https://example.com/a")).not.toBe(urlHash("https://example.com/b"));
+  });
+
+  it("ignores the scheme and the www", () => {
+    const hash = urlHash("https://example.com/a?id=3");
+    expect(urlHash("http://example.com/a?id=3")).toBe(hash);
+    expect(urlHash("https://www.example.com/a?id=3")).toBe(hash);
+    expect(urlHash("http://www.example.com/a?id=3")).toBe(hash);
+  });
+
+  it("ignores only a leading www that is a subdomain", () => {
+    expect(urlHash("https://www2.example.com/a")).not.toBe(urlHash("https://example.com/a"));
+    expect(urlHash("https://blog.www.example.com/a")).not.toBe(urlHash("https://blog.example.com/a"));
+    expect(urlHash("https://www.com/a")).not.toBe(urlHash("https://com/a"));
+  });
+
+  it("tells ports, paths and parameters apart", () => {
+    const hash = urlHash("https://example.com/a");
+    for (const other of ["http://example.com:8080/a", "https://example.com/A", "https://example.com/a?id=1"]) {
+      expect(urlHash(other)).not.toBe(hash);
+    }
+  });
+
+  it("gives a link stored with a tracking parameter the hash of the link without it", () => {
+    expect(urlHash("https://example.com/a?trk=1&id=3")).toBe(urlHash("https://example.com/a?id=3"));
+  });
+});
+
+describe("formerUrlHashes", () => {
+  const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+
+  it("finds the link as it was stored when the scheme, the www and fewer parameters counted", () => {
+    const former = formerUrlHashes("http://www.example.com/a/?trk=1&utm_source=x&id=3");
+    expect(former).toContain(sha256("http://www.example.com/a?trk=1&id=3"));
+    expect(former).toContain(sha256("https://www.example.com/a?id=3"));
+    expect(former).toContain(sha256("http://example.com/a?id=3"));
+  });
+
+  it("leaves out the current hash", () => {
+    expect(formerUrlHashes("https://example.com/a")).not.toContain(urlHash("https://example.com/a"));
+  });
+
+  it("unwraps a Google redirect, as the canonical form does", () => {
+    expect(formerUrlHashes("https://www.google.com/url?url=https://www.example.com/a")).toContain(
+      sha256("https://www.example.com/a"),
+    );
+  });
+
+  it("finds nothing for what is not an http(s) link", () => {
+    expect(formerUrlHashes("mailto:a@example.com")).toEqual([]);
   });
 });
 
