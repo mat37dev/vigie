@@ -220,8 +220,8 @@ export const readBatches = pgTable(
 
 /**
  * The items drawn each week among those the filter set aside, for the members to look at. One row per item drawn,
- * written once and kept for good: the row of a rescued item is a miss of the filter, and all the rows of a week say
- * how many items were looked at. It outlives the item, which is deleted after a while when nobody rescued it.
+ * written once and kept for good: the row of a rescued item is a miss of the filter, and the reviewed rows say how
+ * many items were looked at. It outlives the item, which is deleted after a while when nobody rescued it.
  */
 export const filterSamples = pgTable(
   "filter_samples",
@@ -243,6 +243,13 @@ export const filterSamples = pgTable(
     rescuedBy: text("rescued_by").references(() => user.id, { onDelete: "set null" }),
     /** When the item was rescued: what makes the row a miss. */
     rescuedAt: timestamptz("rescued_at"),
+    /** The member who marked the sample of the week reviewed; null when nobody did, or once the account is deleted. */
+    reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
+    /**
+     * When the sample was marked reviewed: the row then counts in the share of misses, for good. Also null in a
+     * reviewed sample for an item that something else than a rescue had let in before: nobody could judge it.
+     */
+    reviewedAt: timestamptz("reviewed_at"),
   },
   (table) => [
     unique("filter_samples_item_id_unique").on(table.itemId),

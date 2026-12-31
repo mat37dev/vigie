@@ -634,7 +634,19 @@
     "rescuedBy": "Repêchée par {name} le {date}",
     "rescuedUnknown": "Repêchée le {date}, par un compte supprimé",
     "letIn": "Entrée dans la boîte à trier depuis le tirage, sans repêchage",
-    "newTab": "(s'ouvre dans un nouvel onglet)"
+    "newTab": "(s'ouvre dans un nouvel onglet)",
+    "reviewHint": "Une fois toutes les infos regardées, marquez l'échantillon comme relu : il compte alors dans la part d'oublis, pour tous les membres. Une info peut encore être repêchée ensuite.",
+    "review": "Marquer l'échantillon comme relu",
+    "reviewedBy": "Échantillon relu par {name} le {date}",
+    "reviewedUnknown": "Échantillon relu le {date}, par un compte supprimé",
+    "shareTitle": "Part d'oublis",
+    "shareWaiting": "{count, plural, =0 {Aucun échantillon relu pour l'instant.} one {# semaine relue pour l'instant.} other {# semaines relues pour l'instant.}} La part d'oublis s'affiche à partir de {min} semaines relues : avec moins, elle ne voudrait pas dire grand-chose.",
+    "shareFound": "{share} des infos relues auraient dû arriver dans la boîte à trier : {rescued} sur {count}.",
+    "shareMargin": "Marge à 95 % : de {low} à {high}.",
+    "shareWhat": "C'est une part des infos que les termes ont mises de côté, pas des bonnes infos perdues.",
+    "shareWhyMargin": "Les échantillons sont petits : la vraie part peut être n'importe où dans la marge, même quand aucun oubli n'a été trouvé.",
+    "shareWeeks": "{count} semaines relues, de la semaine du {from} à celle du {to}. C'est une moyenne de ces semaines, selon le nombre d'infos relues ({size} au plus pour chacune) : une semaine où les termes ont beaucoup mis de côté ne compte pas plus qu'une semaine calme.",
+    "shareLetIn": "Une info entrée dans la boîte à trier sans repêchage avant la relecture n'est pas comptée : plus personne ne pouvait la juger."
   },
   "Report": {
     "title": "Export pour le rapport",
