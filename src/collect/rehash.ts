@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
+import { lockItems } from "@/db/item-lock";
 import { articleItems, digestItems, filterSamples, items, itemSheets, sheetReviews, type ItemState } from "@/db/schema";
 import { MANUAL_SOURCE_KEY } from "@/packs/schema";
 import { sha256, urlHash } from "./normalize";
@@ -113,7 +114,9 @@ export async function adoptStoredLinks(
   await db.transaction(async (tx) => {
     // Two sources that give the same links adopt them one after the other: the second then finds them settled.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('vigie:adopt-links'))`);
-    await setHashes(tx, await findFormer(tx, packId, former));
+    const changes = await findFormer(tx, packId, former);
+    await lockItems(tx, changes.map((change) => change.id), "update");
+    await setHashes(tx, changes);
   });
 }
 

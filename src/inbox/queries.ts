@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, exists, gte, inArray, isNull, ne, not, sql, type SQL } from "drizzle-orm";
 import type { ItemFormat } from "@/collect/format";
 import type { Db } from "@/db/client";
+import { itemLockOrder } from "@/db/item-lock";
 import { itemReads, items, packs, readBatches, sources, type SourceStatus } from "@/db/schema";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
 import { listSourceRecords, type SourceState, sourceState } from "@/sources/health";
@@ -249,7 +250,8 @@ export async function discardItems(db: Db, itemIds: readonly number[], scope: Di
   if (itemIds.length === 0) {
     return 0;
   }
-  // The rows are locked in the order of their ids, so two members sorting the same items cannot deadlock.
+  // Locked in the same order as every other write, so that a collection or another member sorting the same items
+  // cannot deadlock with this. The lock is the one the update takes: marking an item read does not wait for it.
   const discardable = db
     .select({ id: items.id })
     .from(items)
@@ -261,8 +263,8 @@ export async function discardItems(db: Db, itemIds: readonly number[], scope: Di
         scope.sourceId === undefined ? undefined : eq(items.sourceId, scope.sourceId),
       ),
     )
-    .orderBy(asc(items.id))
-    .for("update");
+    .orderBy(itemLockOrder)
+    .for("no key update");
   const changed = await db
     .update(items)
     .set({ state: "discarded", decidedBy: scope.userId, decidedAt: sql`now()` })
@@ -311,7 +313,7 @@ export async function undoDiscard(db: Db, discardId: number, userId: string): Pr
   return changed.length;
 }
 
-/** The items the member discarded at that moment and that still are, locked in the order of their ids. */
+/** The items the member discarded at that moment and that still are, locked as in `discardItems`. */
 function itemsOfDiscard(db: Db, discardId: number, userId: string) {
   return db
     .select({ id: items.id })
@@ -323,8 +325,8 @@ function itemsOfDiscard(db: Db, discardId: number, userId: string) {
         eq(items.state, "discarded"),
       ),
     )
-    .orderBy(asc(items.id))
-    .for("update");
+    .orderBy(itemLockOrder)
+    .for("no key update");
 }
 
 /**

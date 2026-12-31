@@ -41,6 +41,15 @@ npm run test:e2e
 docker rm -f vigie-e2e-pg
 ```
 
+The same job runs the tests in `tests/postgres/` (`npm run test:postgres`), about writes that happen at the same time: they need several connections, and the in-memory database of `npm test` has only one. They create a database of their own on the server and drop it at the end. A write that touches several items must lock them in the order given in `src/db/item-lock.ts`.
+
+```
+docker run -d --name vigie-test-pg -e POSTGRES_PASSWORD=vigie-test -p 127.0.0.1:54330:5432 postgres:18
+export TEST_DATABASE_URL=postgres://postgres:vigie-test@127.0.0.1:54330/postgres
+npm run test:postgres
+docker rm -f vigie-test-pg
+```
+
 When the database schema changes, generate the migration with `npm run db:generate -- --name <short-name>` and commit the files it creates in `drizzle/`. Migrations are additive: never edit one that has been merged.
 
 ## Changing a pack

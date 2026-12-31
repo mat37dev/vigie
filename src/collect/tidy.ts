@@ -35,10 +35,20 @@ function daysBefore(now: Date, days: number): Date {
   return new Date(now.getTime() - days * DAY_MS);
 }
 
+/**
+ * Delete the items set aside long ago. Those that someone else is writing, such as another collection that is given
+ * the link again, are left for the next run, as in `expireUnsorted`.
+ */
 async function deleteOldFiltered(db: Db, now: Date): Promise<number> {
+  const due = db
+    .select({ id: items.id })
+    .from(items)
+    .where(and(eq(items.state, "filtered"), lt(items.collectedAt, daysBefore(now, FILTERED_RETENTION_DAYS))))
+    .orderBy(asc(items.id))
+    .for("update", { skipLocked: true });
   const deleted = await db
     .delete(items)
-    .where(and(eq(items.state, "filtered"), lt(items.collectedAt, daysBefore(now, FILTERED_RETENTION_DAYS))))
+    .where(and(inArray(items.id, due), eq(items.state, "filtered")))
     .returning({ id: items.id });
   return deleted.length;
 }
