@@ -229,7 +229,7 @@ A new public read goes in `src/public/cached.ts` and is called from `src/public/
 
 The site runs on any host that can run a Next.js application next to a Postgres database. On Vercel:
 
-1. Import the repository. `vercel.json` sets the build command to `npm run build:vercel`, which applies pending migrations before building, and runs the functions in Frankfurt (`fra1`); change the region there to stay close to your database.
+1. Import the repository. `vercel.json` sets the build command to `npm run build:vercel`, which applies pending migrations before building, and runs the functions in Frankfurt (`fra1`); change the region there to stay close to your database. Each instance opens up to 10 connections and closes them after 5 seconds without a query (`src/db/client.ts`): with Neon, give the site the pooled address, which takes many more of them than the direct one.
 2. Set the environment variables: `DATABASE_URL`, `BETTER_AUTH_SECRET` (a random string of at least 32 characters, different from any other environment) and `BETTER_AUTH_URL` (the origin the site is served from, for instance `https://example.org`). `SITE_URL` is optional: set it when shared links should use another origin. `DISCORD_WEBHOOK_URL_<PACK>` is optional too (see [The inbox](#the-inbox)). `CRON_SECRET` is needed by the morning check of the collection and by the refresh of the public pages after it (see [On a schedule](#on-a-schedule)).
 3. Give preview deployments their own database, so that a pull request never migrates or reads the production data.
 4. Create the first users with `npm run user:create` (see [Sign in](#sign-in)), with `DATABASE_URL` pointing at the production database.
