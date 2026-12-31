@@ -13,6 +13,7 @@ import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
 import { publicPackPath } from "@/public/params";
 import { markdownToText, shorten } from "@/public/plain-text";
+import { publicationPreview } from "@/public/preview";
 import { requestArticle } from "@/public/request";
 
 type Props = {
@@ -29,6 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     notFound();
   }
   const t = await getTranslations({ locale, namespace: "PublicArticles" });
+  const kind = await getTranslations({ locale, namespace: "PublicFeed" });
   const text = markdownToText(article.body);
   return publicMetadata({
     locale,
@@ -37,6 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // The start of the text, so a shared link says what the article is about.
     description: text ? shorten(text, DESCRIPTION_MAX_LENGTH) : t("articleDescription", { name: localized(article.pack.config.name, locale) }),
     type: "article",
+    preview: { path: publicArticlePath(locale, article.pack.id, article.slug), texts: publicationPreview(article, kind("article"), locale) },
   });
 }
 

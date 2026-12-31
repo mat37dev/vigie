@@ -58,6 +58,34 @@ describe("publicMetadata", () => {
   });
 });
 
+describe("publicMetadata with a preview image", () => {
+  const metadata = publicMetadata({
+    locale: "fr",
+    pathFor: (locale) => `/${locale}/packs/crm?axis=ai`,
+    title: "CRM · Vigie",
+    description: "D",
+    type: "website",
+    preview: { path: "/fr/packs/crm", texts: { title: "CRM", text: "Où investir ?" } },
+    origin: "https://vigie.example.org",
+  });
+  const url = "https://vigie.example.org/fr/packs/crm/preview.png";
+
+  it("announces the image with its absolute address, its size and its alternative text", () => {
+    expect(metadata.openGraph?.images).toEqual([
+      { url, type: "image/png", width: 1200, height: 630, alt: "Vigie · CRM · Où investir ?" },
+    ]);
+  });
+
+  it("asks for the large card, with the same image", () => {
+    expect(metadata.twitter).toEqual({
+      card: "summary_large_image",
+      title: "CRM · Vigie",
+      description: "D",
+      images: [{ url, alt: "Vigie · CRM · Où investir ?" }],
+    });
+  });
+});
+
 describe("publicItemMetadata", () => {
   it("uses the item's title and its summary on one line, as an article at the item's address", () => {
     const metadata = publicItemMetadata(

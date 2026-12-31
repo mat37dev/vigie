@@ -13,6 +13,7 @@ import { formatWeek } from "@/digests/week";
 import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
 import { publicPackPath } from "@/public/params";
+import { publicationPreview } from "@/public/preview";
 import { requestDigest } from "@/public/request";
 
 type Props = {
@@ -26,6 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     notFound();
   }
   const t = await getTranslations({ locale, namespace: "PublicDigests" });
+  const kind = await getTranslations({ locale, namespace: "PublicFeed" });
   return publicMetadata({
     locale,
     pathFor: (target) => publicDigestPath(target, digest.pack.id, digest.week, digest.lang),
@@ -35,6 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       date: formatWeek(digest.week, locale),
     }),
     type: "article",
+    preview: { path: publicDigestPath(locale, digest.pack.id, digest.week, digest.lang), texts: publicationPreview(digest, kind("digest"), locale) },
   });
 }
 

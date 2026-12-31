@@ -27,6 +27,7 @@ import {
   publicTrendsPath,
   type PublicNewsView,
 } from "@/public/params";
+import { packPreview } from "@/public/preview";
 import { requestNews, requestPack, requestShowcase, requestToday } from "@/public/request";
 import { SHOWCASE_PAGE_SIZE } from "@/public/showcase";
 import { youtubeThumbnail, youtubeVideoId } from "@/public/youtube";
@@ -74,6 +75,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     description: packQuestion(pack.config, locale),
     type: "website",
     feed: { path: publicFeedPath(locale, pack.id), title: feed("feedName", { name }) },
+    preview: { path: publicPackPath(locale, pack.id), texts: packPreview(pack.config, locale) },
   });
 }
 

@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 
 const src = fileURLToPath(new URL("../../src", import.meta.url));
 const CACHED = ["public/cached-packs.ts", "public/cached.ts"];
+/** The preview images, made from the texts they are asked with and nothing else. */
+const DRAWN = "public/cached-preview.ts";
 const read = (file: string) => readFileSync(path.join(src, file), "utf8");
 const files = readdirSync(src, { recursive: true, encoding: "utf8" })
   .map((file) => file.replaceAll("\\", "/"))
@@ -28,7 +30,23 @@ describe("the cached functions", () => {
   });
 
   it("are the only ones: a cache of one instance would keep an item that another instance removed", () => {
-    expect(files.filter((file) => /^\s*"use cache/m.test(read(file)))).toEqual(CACHED);
+    expect(files.filter((file) => /^\s*"use cache/m.test(read(file)))).toEqual([...CACHED, DRAWN].sort());
+  });
+
+  it("draw a preview image for its address alone: no page loads the drawing and its fonts", () => {
+    const importers = (module: string) => files.filter((file) => new RegExp(`from "(@/public|\\.)/${module}"`).test(read(file)));
+
+    expect(importers("preview-image")).toEqual([DRAWN]);
+    expect(importers("cached-preview")).toEqual(["public/preview-response.ts"]);
+    expect(importers("preview-response").every((file) => file.endsWith("/preview.png/route.ts"))).toBe(true);
+  });
+
+  it("draw a preview image without reading anything, so it has no tag to be expired by", () => {
+    const source = read(DRAWN);
+
+    expect(source.match(/^export /gm)).toHaveLength(1);
+    expect(source).toMatch(/^export async function .*\{\n {2}"use cache: remote";\n {2}cacheLife\(/m);
+    expect(source).not.toMatch(/getDb|queries|cached-packs/);
   });
 
   it("are read through src/public/request.ts alone, which waits for a request and bounds what is asked", () => {

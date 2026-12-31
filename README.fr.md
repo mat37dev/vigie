@@ -201,6 +201,8 @@ Chaque pack a un flux RSS 2.0, `/<locale>/packs/<pack>/feed.xml`, avec un lien d
 
 Chaque page a un titre, une description et des balises Open Graph, pour qu'un lien partagé affiche un aperçu. Leurs adresses complètes utilisent `SITE_URL`, ou `BETTER_AUTH_URL` s'il n'est pas défini.
 
+L'accueil, l'onglet Actus d'un pack, chaque article et chaque synthèse ont aussi une image d'aperçu, montrée en grande carte : `/preview.png` après l'adresse de la page, avec le titre, le nom du pack et les couleurs du site, jamais le texte d'un article ni un extrait. Un brouillon n'en a pas. Une image est dessinée une fois et gardée un mois ; un titre corrigé en donne une nouvelle, et un article ou une synthèse dépublié perd la sienne aussitôt. Une messagerie ou un réseau social garde sa propre copie aussi longtemps qu'il le veut. Les caractères absents des polices (emoji, autres écritures) ne sont pas dessinés ; le texte alternatif les garde.
+
 `/sitemap.xml` liste les pages publiques dans les deux langues, chacune avec son adresse dans l'autre : l'accueil, la page de méthode, toutes les pages des packs encore présents dans les fichiers (la page de décision seulement une fois la décision écrite), leurs éléments gardés, et leurs articles et synthèses publiés. Un pack archivé n'y figure pas, ni rien de ce qu'il contient, comme sur la page d'accueil. `/robots.txt` y renvoie et tient les robots à l'écart de l'espace membre, de la page de connexion et de l'API. Les deux sont écrits à chaque requête, avec la même origine que les liens partagés.
 
 ### Le cache des pages publiques
