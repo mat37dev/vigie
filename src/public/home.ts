@@ -15,9 +15,9 @@ export async function getHomeCards(db: Db, known?: PublicPackSummary[]): Promise
     packs.map(async (pack) => {
       const [[featured], feed] = await Promise.all([
         listLatestPublicItems(db, 1, pack.id),
-        listShowcase(db, { packId: pack.id, page: 1 }),
+        listShowcase(db, { packId: pack.id, page: 1, limit: HOME_FEED_ITEMS, withTotal: false }),
       ]);
-      return { pack, featured: featured ?? null, feed: feed.items.slice(0, HOME_FEED_ITEMS) };
+      return { pack, featured: featured ?? null, feed: feed.items };
     }),
   );
 }

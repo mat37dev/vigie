@@ -237,6 +237,19 @@ describe("listPublicItems", () => {
       expect(pages[1].packTotal).toBe(45);
     });
 
+    it("takes a shorter page, and still counts every item", async () => {
+      const short = await listPublicItems(db, { packId: PACK, page: 1, limit: 2 });
+
+      expect(ids(short)).toEqual(kept.slice(0, 2));
+      expect(short).toMatchObject({ total: 45, packTotal: 45 });
+      expect(ids(await listPublicItems(db, { packId: PACK, page: 2, limit: 2 }))).toEqual(kept.slice(2, 4));
+
+      const since = new Date(NOW.getTime() - 9 * 60_000);
+      const recent = await listPublicItems(db, { packId: PACK, page: 1, limit: 2, since });
+      expect(ids(recent)).toEqual(kept.slice(0, 2));
+      expect(recent).toMatchObject({ total: 10, packTotal: 45 });
+    });
+
     it("a page beyond the end is empty, and a page below 1 or not an integer is page 1", async () => {
       expect((await listPublicItems(db, { packId: PACK, page: 4 })).items).toEqual([]);
       for (const page of [0, -2, 1.5, Number.NaN]) {

@@ -60,6 +60,8 @@ export type PublicItemsQuery = {
   lang?: SourceLang;
   /** Keeps the items kept at or after this date. */
   since?: Date;
+  /** Items per page, `PUBLIC_PAGE_SIZE` unless given. */
+  limit?: number;
 };
 
 function normalizePage(page: number): number {
@@ -81,13 +83,16 @@ export async function getPublicPack(db: Db, packId: string): Promise<PublicPack 
  * decision date.
  *
  * `total` counts the items that match the filters, before pagination; `packTotal` counts every retained item
- * of the pack, so the page can tell an empty pack from filters that match nothing.
+ * of the pack, so the page can tell an empty pack from filters that match nothing. Without a filter they are the
+ * same number, counted once.
  */
 export async function listPublicItems(
   db: Db,
   opts: PublicItemsQuery,
 ): Promise<{ items: PublicItem[]; total: number; packTotal: number }> {
   const page = normalizePage(opts.page);
+  const limit = opts.limit ?? PUBLIC_PAGE_SIZE;
+  const filtered = [opts.axis, opts.tag, opts.lang, opts.since].some((filter) => filter !== undefined);
   const retained = and(eq(items.packId, opts.packId), eq(items.state, "retained"));
   const matching = and(
     retained,
@@ -106,7 +111,7 @@ export async function listPublicItems(
       .where(where)
       .then(([row]) => row?.total ?? 0);
 
-  const [rows, total, packTotal] = await Promise.all([
+  const [rows, packTotal, matched] = await Promise.all([
     db
       .select({
         id: items.id,
@@ -137,10 +142,10 @@ export async function listPublicItems(
       .leftJoin(user, eq(user.id, items.decidedBy))
       .where(matching)
       .orderBy(sql`${items.decidedAt} desc nulls last`, desc(items.id))
-      .limit(PUBLIC_PAGE_SIZE)
-      .offset((page - 1) * PUBLIC_PAGE_SIZE),
-    count(matching),
+      .limit(limit)
+      .offset((page - 1) * limit),
     count(retained),
+    filtered ? count(matching) : null,
   ]);
 
   const listed = rows.map(
@@ -150,7 +155,7 @@ export async function listPublicItems(
       keptBy: keptByOf(keeper),
     }),
   );
-  return { items: listed, total, packTotal };
+  return { items: listed, total: matched ?? packTotal, packTotal };
 }
 
 /** A retained item as its public page shows it: the item, its pack and its whole sheet but the author. */

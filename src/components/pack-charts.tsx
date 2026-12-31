@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { formatDate, localized } from "@/inbox/format";
 import type { PackConfig } from "@/packs/schema";
 import { shortDay } from "@/public/chart-labels";
-import { MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
+import { MIN_DAYS_OF_DATA, type PackStats, type PackStatsPart } from "@/stats/queries";
 import { RISING_MIN_DAYS } from "@/stats/rising";
 import { BarChart } from "./charts/bar-chart";
 import { FunnelChart } from "./charts/funnel-chart";
@@ -15,7 +15,13 @@ import { RisingList } from "./charts/rising-list";
  * "not enough data yet" notice while the pack has fewer than `MIN_DAYS_OF_DATA` days of items.
  */
 
-type ChartProps = { locale: string; stats: PackStats; days: number; heading?: "h2" | "h3" };
+/** What a chart draws from: its own figures, and whether the pack has enough data. */
+type ChartProps<Part extends PackStatsPart> = {
+  locale: string;
+  stats: Pick<PackStats, Part | "daysOfData" | "risingReady">;
+  days: number;
+  heading?: "h2" | "h3";
+};
 
 const headingClass = "mt-0 mb-2 font-sans text-base font-bold tracking-normal";
 
@@ -24,9 +30,9 @@ function Heading({ level = "h3", children }: { level?: "h2" | "h3"; children: Re
   return <Tag className={headingClass}>{children}</Tag>;
 }
 
-const enough = (stats: PackStats) => stats.daysOfData >= MIN_DAYS_OF_DATA;
+const enough = (stats: Pick<PackStats, "daysOfData">) => stats.daysOfData >= MIN_DAYS_OF_DATA;
 
-export async function RisingBlock({ locale, stats, heading }: Omit<ChartProps, "days">) {
+export async function RisingBlock({ locale, stats, heading }: Omit<ChartProps<"rising">, "days">) {
   const t = await getTranslations({ locale, namespace: "Charts" });
   return (
     <section data-chart="rising">
@@ -45,7 +51,7 @@ export async function RisingBlock({ locale, stats, heading }: Omit<ChartProps, "
   );
 }
 
-export async function DailyBlock({ locale, stats, days, heading }: ChartProps) {
+export async function DailyBlock({ locale, stats, days, heading }: ChartProps<"daily">) {
   const t = await getTranslations({ locale, namespace: "Charts" });
   const first = stats.daily[0]?.day;
   const last = stats.daily.at(-1)?.day;
@@ -72,7 +78,7 @@ export async function DailyBlock({ locale, stats, days, heading }: ChartProps) {
   );
 }
 
-export async function AxesBlock({ locale, stats, days, config, heading }: ChartProps & { config: PackConfig }) {
+export async function AxesBlock({ locale, stats, days, config, heading }: ChartProps<"byAxis"> & { config: PackConfig }) {
   const t = await getTranslations({ locale, namespace: "Charts" });
   const names = new Map(config.axes.map((axis) => [axis.id, localized(axis.name, locale)]));
   return (
@@ -91,7 +97,7 @@ export async function AxesBlock({ locale, stats, days, config, heading }: ChartP
   );
 }
 
-export async function FunnelBlock({ locale, stats, days, heading }: ChartProps) {
+export async function FunnelBlock({ locale, stats, days, heading }: ChartProps<"funnel">) {
   const t = await getTranslations({ locale, namespace: "Charts" });
   return (
     <section data-chart="funnel">
@@ -110,7 +116,7 @@ export async function FunnelBlock({ locale, stats, days, heading }: ChartProps) 
   );
 }
 
-export async function LangsBlock({ locale, stats, days, heading }: ChartProps) {
+export async function LangsBlock({ locale, stats, days, heading }: ChartProps<"langs">) {
   const t = await getTranslations({ locale, namespace: "Charts" });
   return (
     <section data-chart="langs">

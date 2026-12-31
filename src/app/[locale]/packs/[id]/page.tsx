@@ -35,7 +35,7 @@ import { listShowcase, SHOWCASE_PAGE_SIZE } from "@/public/showcase";
 import { youtubeThumbnail, youtubeVideoId } from "@/public/youtube";
 import { parseAxis } from "@/retained/params";
 import { CRITERIA } from "@/sheets/fields";
-import { getPackStats } from "@/stats/queries";
+import { getPackStats, listFirstCollected } from "@/stats/queries";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
@@ -127,11 +127,17 @@ async function PackNews({ params, searchParams }: Props) {
   const axisNames = new Map(axes.map((axis) => [axis.id, axis.name]));
   const view = viewOf(query, axes.map((axis) => axis.id));
   const page = view.page ?? 1;
-  const [kept, feed, week, month] = await Promise.all([
-    listPublicItems(db, { packId: pack.id, page: 1 }),
+  const loadStats = async () => {
+    const firstCollectedAt = (await listFirstCollected(db, [pack.id])).get(pack.id) ?? null;
+    return Promise.all([
+      getPackStats(db, { pack, firstCollectedAt, now, days: 7, parts: ["rising", "daily"] }),
+      getPackStats(db, { pack, firstCollectedAt, now, days: 30, parts: ["byAxis", "funnel"] }),
+    ]);
+  };
+  const [kept, feed, [week, month]] = await Promise.all([
+    listPublicItems(db, { packId: pack.id, page: 1, limit: KEPT_CARDS }),
     listShowcase(db, { packId: pack.id, page, axis: view.axis, format: view.format }),
-    getPackStats(db, pack.id, now, 7),
-    getPackStats(db, pack.id, now, 30, { rising: false }),
+    loadStats(),
   ]);
   const lastPage = Math.max(1, Math.ceil(feed.total / SHOWCASE_PAGE_SIZE));
   const name = localized(pack.config.name, locale);
@@ -158,7 +164,7 @@ async function PackNews({ params, searchParams }: Props) {
             ) : (
               <>
                 <ul className="m-0 list-none p-0">
-                  {kept.items.slice(0, KEPT_CARDS).map((entry) => (
+                  {kept.items.map((entry) => (
                     <LatestItemRow
                       key={entry.id}
                       title={entry.title}

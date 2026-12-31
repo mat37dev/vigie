@@ -10,7 +10,7 @@ import { listFeedItems } from "@/public/feed";
 import { getPublicPack, listLatestPublicItems, listPublicItems } from "@/public/queries";
 import { listShowcase } from "@/public/showcase";
 import { listRetained } from "@/retained/queries";
-import { getPackStats } from "@/stats/queries";
+import { getPackStats, listFirstCollected } from "@/stats/queries";
 import { getToday } from "@/today/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addPack, addUser } from "../helpers/inbox";
@@ -97,7 +97,12 @@ const now = new Date();
 
 describe("indexes on the items", () => {
   it("the statistics of a pack read their window and its first item by collection date", async () => {
-    const plans = await plansOf(() => getPackStats(db, "web", now, 7), /"collected_at"/);
+    const pack = await getPublicPack(db, "web");
+    const plans = await plansOf(async () => {
+      const firstCollectedAt = (await listFirstCollected(db, ["web"])).get("web") ?? null;
+      const parts = ["daily", "byAxis", "funnel", "langs", "rising"] as const;
+      await getPackStats(db, { pack: pack!, firstCollectedAt, now, days: 7, parts });
+    }, /"collected_at"/);
 
     expect(plans).toHaveLength(5);
     for (const plan of plans) {

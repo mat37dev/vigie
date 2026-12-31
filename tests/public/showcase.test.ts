@@ -103,6 +103,22 @@ describe("listShowcase", () => {
     expect(ids(await listShowcase(db, { packId: PACK, page: 1, axis: "components", format: "video" }))).toEqual([video]);
   });
 
+  it("takes a shorter page, and counts nothing when told not to", async () => {
+    const added = [];
+    for (let index = 0; index < 5; index += 1) {
+      added.push(await add({ publishedAt: daysAgo(index) }));
+    }
+
+    const short = await listShowcase(db, { packId: PACK, page: 1, limit: 2 });
+    expect(ids(short)).toEqual(added.slice(0, 2));
+    expect(short.total).toBe(5);
+    expect(ids(await listShowcase(db, { packId: PACK, page: 2, limit: 2 }))).toEqual(added.slice(2, 4));
+
+    const uncounted = await listShowcase(db, { packId: PACK, page: 1, limit: 2, withTotal: false });
+    expect(ids(uncounted)).toEqual(added.slice(0, 2));
+    expect(uncounted).not.toHaveProperty("total");
+  });
+
   it("pages by 20, and a page below 1 is page 1", async () => {
     for (let index = 0; index < SHOWCASE_PAGE_SIZE + 3; index += 1) {
       await add({ publishedAt: daysAgo(index) });

@@ -1,9 +1,13 @@
+import type { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/pglite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
+import * as schema from "@/db/schema";
 import { collectRuns, packs, sources } from "@/db/schema";
+import { getPublicPack } from "@/public/queries";
 import { RISING_MIN_DAYS } from "@/stats/rising";
-import { getPackStats, getSiteTotals, MIN_DAYS_OF_DATA } from "@/stats/queries";
+import { getPackStats, getSiteTotals, listFirstCollected, MIN_DAYS_OF_DATA, type StatsWindow } from "@/stats/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack } from "../helpers/inbox";
 
@@ -15,9 +19,12 @@ const NOW = new Date(Date.UTC(2026, 11, 15, 12, 0, 0));
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
 
 let db: Db;
+/** The statements sent since a test last set it to 0. */
+let sent = 0;
 
 beforeEach(async () => {
-  db = await createTestDb();
+  const client = (await createTestDb() as unknown as { $client: PGlite }).$client;
+  db = drizzle(client, { schema, logger: { logQuery: () => void (sent += 1) } });
   await addPack(db, PACK, [
     { key: "en-feed", lang: "en" },
     { key: "fr-feed", lang: "fr" },
@@ -33,13 +40,26 @@ function add(overrides: Parameters<typeof addItem>[2] = {}, pack = PACK) {
   return addItem(db, pack, { sourceKey: pack === PACK ? "en-feed" : "feed", collectedAt: daysAgo(1), ...overrides });
 }
 
+/** A pack and the date of its first item, as a page reads them before the statistics. */
+async function packOf(id: string) {
+  const pack = await getPublicPack(db, id);
+  if (!pack) throw new Error(`no pack ${id}`);
+  return { pack, firstCollectedAt: (await listFirstCollected(db, [id])).get(id) ?? null };
+}
+
+/** Every chart of the pack over `days` days. */
+async function statsOver(days: StatsWindow) {
+  const parts = ["daily", "byAxis", "funnel", "langs", "rising"] as const;
+  return getPackStats(db, { ...(await packOf(PACK)), now: NOW, days, parts });
+}
+
 describe("getPackStats", () => {
   it("needs 7 days of data for a chart", () => {
     expect(MIN_DAYS_OF_DATA).toBe(7);
   });
 
   it("gives zeros for a pack without items", async () => {
-    const stats = await getPackStats(db, PACK, NOW, 7);
+    const stats = await statsOver(7);
 
     expect(stats.daily).toHaveLength(7);
     expect(stats.daily.every((day) => day.count === 0)).toBe(true);
@@ -61,7 +81,7 @@ describe("getPackStats", () => {
     await add({ collectedAt: daysAgo(8) });
     await add({ collectedAt: daysAgo(0) }, "other");
 
-    const { daily } = await getPackStats(db, PACK, NOW, 7);
+    const { daily } = await statsOver(7);
 
     expect(daily.map((day) => day.day)).toEqual([
       "2026-12-09",
@@ -82,7 +102,7 @@ describe("getPackStats", () => {
     await add({ axes: ["components"], state: "filtered" });
     await add({ axes: ["components"], collectedAt: daysAgo(40) });
 
-    expect((await getPackStats(db, PACK, NOW, 30)).byAxis).toEqual([{ axis: "components", count: 2 }]);
+    expect((await statsOver(30)).byAxis).toEqual([{ axis: "components", count: 2 }]);
   });
 
   it("follows the items from the collection to the selection, within the window", async () => {
@@ -93,8 +113,8 @@ describe("getPackStats", () => {
     await add({ state: "retained", decidedAt: daysAgo(0) });
     await add({ state: "retained", collectedAt: daysAgo(31) });
 
-    expect((await getPackStats(db, PACK, NOW, 30)).funnel).toEqual({ collected: 5, passed: 3, sorted: 2, kept: 1 });
-    expect((await getPackStats(db, PACK, NOW, 90)).funnel).toEqual({ collected: 6, passed: 4, sorted: 3, kept: 2 });
+    expect((await statsOver(30)).funnel).toEqual({ collected: 5, passed: 3, sorted: 2, kept: 1 });
+    expect((await statsOver(90)).funnel).toEqual({ collected: 6, passed: 4, sorted: 3, kept: 2 });
   });
 
   it("splits the collected and the kept items by the language of their source", async () => {
@@ -103,16 +123,16 @@ describe("getPackStats", () => {
     await add({ sourceKey: "en-feed" });
     await add({ sourceKey: "en-feed", state: "filtered" });
 
-    expect((await getPackStats(db, PACK, NOW, 30)).langs).toEqual({ collected: { fr: 2, en: 2 }, kept: { fr: 1, en: 0 } });
+    expect((await statsOver(30)).langs).toEqual({ collected: { fr: 2, en: 2 }, kept: { fr: 1, en: 0 } });
   });
 
   it("counts the days since the first item, up to the window", async () => {
     await add({ collectedAt: daysAgo(3) });
-    expect((await getPackStats(db, PACK, NOW, 7)).daysOfData).toBe(4);
+    expect((await statsOver(7)).daysOfData).toBe(4);
 
     await add({ collectedAt: daysAgo(50) });
-    expect((await getPackStats(db, PACK, NOW, 7)).daysOfData).toBe(7);
-    expect((await getPackStats(db, PACK, NOW, 30)).daysOfData).toBe(30);
+    expect((await statsOver(7)).daysOfData).toBe(7);
+    expect((await statsOver(30)).daysOfData).toBe(30);
   });
 
   it("finds what is rising among the pack's words, in the titles past the filter", async () => {
@@ -123,7 +143,7 @@ describe("getPackStats", () => {
       await add({ title: "LWC component again", collectedAt: daysAgo(1), state: "filtered" });
     }
 
-    const { rising } = await getPackStats(db, PACK, NOW, 7);
+    const { rising } = await statsOver(7);
 
     // Same rise and count: by name.
     expect(rising.map((entry) => entry.term)).toEqual(["component", "lwc"]);
@@ -131,17 +151,53 @@ describe("getPackStats", () => {
   });
 });
 
-describe("rising terms left out", () => {
-  it("are not computed when the caller does not show them", async () => {
+describe("the parts of the statistics", () => {
+  it("are read and given only when asked for", async () => {
     await add({ title: "An old post", collectedAt: daysAgo(20) });
-    for (let index = 0; index < 3; index += 1) {
-      await add({ title: "A new LWC component", collectedAt: daysAgo(1) });
-    }
+    const { pack, firstCollectedAt } = await packOf(PACK);
 
-    const stats = await getPackStats(db, PACK, NOW, 30, { rising: false });
+    sent = 0;
+    const funnel = await getPackStats(db, { pack, firstCollectedAt, now: NOW, days: 30, parts: ["funnel"] });
+    expect(sent).toBe(1);
+    expect(funnel).toEqual({
+      funnel: { collected: 1, passed: 1, sorted: 0, kept: 0 },
+      daysOfData: 21,
+      risingReady: true,
+    });
 
-    expect(stats.rising).toEqual([]);
-    expect(stats.funnel.collected).toBe(4);
+    sent = 0;
+    const none = await getPackStats(db, { pack, firstCollectedAt, now: NOW, days: 30, parts: [] });
+    expect(sent).toBe(0);
+    expect(none).toEqual({ daysOfData: 21, risingReady: true });
+  });
+
+  it("do not read the titles of a pack too young to compare two weeks", async () => {
+    await add({ collectedAt: daysAgo(3) });
+    const { pack, firstCollectedAt } = await packOf(PACK);
+
+    sent = 0;
+    const young = await getPackStats(db, { pack, firstCollectedAt, now: NOW, days: 7, parts: ["rising"] });
+
+    expect(sent).toBe(0);
+    expect(young).toEqual({ rising: [], daysOfData: 4, risingReady: false });
+  });
+});
+
+describe("listFirstCollected", () => {
+  it("gives the date of the first item of each pack asked for, whatever its state, and leaves out an empty pack", async () => {
+    await addPack(db, "empty");
+    await add({ collectedAt: daysAgo(2) });
+    await add({ collectedAt: daysAgo(9), state: "filtered" });
+    await add({ collectedAt: daysAgo(5) }, "other");
+
+    expect(await listFirstCollected(db, [PACK, "other", "empty"])).toEqual(
+      new Map([
+        [PACK, daysAgo(9)],
+        ["other", daysAgo(5)],
+      ]),
+    );
+    expect(await listFirstCollected(db, ["other"])).toEqual(new Map([["other", daysAgo(5)]]));
+    expect(await listFirstCollected(db, [])).toEqual(new Map());
   });
 });
 
@@ -153,12 +209,12 @@ describe("rising terms on a young pack", () => {
     }
     await add({ title: "First post", collectedAt: daysAgo(12) });
 
-    const young = await getPackStats(db, PACK, NOW, 7);
+    const young = await statsOver(7);
     expect(young.risingReady).toBe(false);
     expect(young.rising).toEqual([]);
 
     await add({ title: "Older post", collectedAt: daysAgo(13) });
-    const ready = await getPackStats(db, PACK, NOW, 7);
+    const ready = await statsOver(7);
     expect(ready.risingReady).toBe(true);
     expect(ready.rising.map((entry) => entry.term)).toEqual(["component", "lwc"]);
   });

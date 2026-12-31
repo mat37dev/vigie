@@ -12,7 +12,7 @@ import { localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
 import { parsePackId, publicTrendsPath } from "@/public/params";
 import { getPublicPack } from "@/public/queries";
-import { getPackStats } from "@/stats/queries";
+import { getPackStats, listFirstCollected } from "@/stats/queries";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
@@ -68,7 +68,11 @@ async function Trends({ params }: Props) {
   const t = await getTranslations({ locale, namespace: "PublicTrends" });
   const db = getDb();
   const now = new Date();
-  const [month, quarter] = await Promise.all([getPackStats(db, pack.id, now, 30), getPackStats(db, pack.id, now, 90, { rising: false })]);
+  const firstCollectedAt = (await listFirstCollected(db, [pack.id])).get(pack.id) ?? null;
+  const [month, quarter] = await Promise.all([
+    getPackStats(db, { pack, firstCollectedAt, now, days: 30, parts: ["rising", "daily", "byAxis"] }),
+    getPackStats(db, { pack, firstCollectedAt, now, days: 90, parts: ["funnel", "langs"] }),
+  ]);
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>

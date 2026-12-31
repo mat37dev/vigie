@@ -24,7 +24,7 @@ import {
   publicSiteMethodPath,
   REPOSITORY,
 } from "@/public/params";
-import { getPackStats, getSiteTotals, MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
+import { getPackStats, getSiteTotals, listFirstCollected, MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
 import { RISING_MIN_DAYS } from "@/stats/rising";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -78,10 +78,24 @@ async function Front({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "Home" });
   const db = getDb();
   const now = new Date();
-  const [cards, totals] = await Promise.all([getHomeCards(db, await requestPublicPacks()), getSiteTotals(db)]);
+  const followed = await requestPublicPacks();
+  const [cards, totals, firstCollected] = await Promise.all([
+    getHomeCards(db, followed),
+    getSiteTotals(db),
+    listFirstCollected(db, followed.map((pack) => pack.id)),
+  ]);
   // One window per pack: the funnel covers 30 days, and the rising terms read the last two weeks whatever the window.
   const stats = await Promise.all(
-    cards.map(async (card) => ({ card, month: await getPackStats(db, card.pack.id, now, 30) })),
+    cards.map(async (card) => ({
+      card,
+      month: await getPackStats(db, {
+        pack: card.pack,
+        firstCollectedAt: firstCollected.get(card.pack.id) ?? null,
+        now,
+        days: 30,
+        parts: ["rising", "funnel"],
+      }),
+    })),
   );
   const names = cards.map((card) => localized(card.pack.config.name, locale));
   const packs = new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
@@ -242,7 +256,15 @@ async function PackCard({ locale, card }: { locale: string; card: HomeCard }) {
   );
 }
 
-async function PackRising({ locale, card, stats }: { locale: string; card: HomeCard; stats: PackStats }) {
+async function PackRising({
+  locale,
+  card,
+  stats,
+}: {
+  locale: string;
+  card: HomeCard;
+  stats: Pick<PackStats, "rising" | "risingReady">;
+}) {
   const t = await getTranslations({ locale, namespace: "Charts" });
   return (
     <div data-chart="rising">
@@ -262,7 +284,15 @@ async function PackRising({ locale, card, stats }: { locale: string; card: HomeC
   );
 }
 
-async function PackFunnel({ locale, card, stats }: { locale: string; card: HomeCard; stats: PackStats }) {
+async function PackFunnel({
+  locale,
+  card,
+  stats,
+}: {
+  locale: string;
+  card: HomeCard;
+  stats: Pick<PackStats, "funnel" | "daysOfData">;
+}) {
   const t = await getTranslations({ locale, namespace: "Charts" });
   return (
     <div data-chart="funnel">

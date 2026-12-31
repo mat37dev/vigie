@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, min, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { collectRuns, items, packs, sources } from "@/db/schema";
 import { addDays, startOfDay } from "@/digests/week";
@@ -50,76 +50,118 @@ const collectedDay = sql<string>`to_char(${items.collectedAt} at time zone ${sql
 
 const count = (where: ReturnType<typeof sql>) => sql<number>`count(*) filter (where ${where})::int`;
 
+/** The charts a page can ask for, by their key in `PackStats`. */
+export type PackStatsPart = "daily" | "byAxis" | "funnel" | "langs" | "rising";
+
+/** What is known of a pack whatever the charts asked for: whether it has enough data to show them. */
+type PackStatsSpan = Pick<PackStats, "daysOfData" | "risingReady">;
+
+export type PackStatsQuery<Part extends PackStatsPart> = {
+  /** The pack as the caller already read it. */
+  pack: { id: string; config: PackConfig };
+  /** When the first item of the pack was collected (`listFirstCollected`); null without items. */
+  firstCollectedAt: Date | null;
+  now: Date;
+  days: StatsWindow;
+  parts: readonly Part[];
+};
+
 /**
- * The charts of one pack over the last `days` days. Rising terms always read the last 14 days, whatever the
- * window; a caller that does not show them passes `rising: false` and the titles are not loaded.
+ * When the first item of each pack was collected, in one statement; a pack without items is left out. A page asks
+ * once, then hands the date to each `getPackStats`.
  */
-export async function getPackStats(
+export async function listFirstCollected(db: Db, packIds: string[]): Promise<Map<string, Date>> {
+  // One lookup per pack at the start of its index, rather than a read of all its items.
+  const first = db
+    .select({ at: items.collectedAt })
+    .from(items)
+    .where(eq(items.packId, packs.id))
+    .orderBy(asc(items.collectedAt))
+    .limit(1)
+    .as("first");
+  const rows = await db
+    .select({ packId: packs.id, at: first.at })
+    .from(packs)
+    .innerJoinLateral(first, sql`true`)
+    .where(inArray(packs.id, packIds));
+  return new Map(rows.map((row) => [row.packId, row.at]));
+}
+
+/**
+ * The charts of one pack over the last `days` days, those in `parts` only: the others are neither read nor in the
+ * result, so a page that forgets one does not compile. Rising terms always read the last 14 days, whatever the
+ * window, and only once the pack is old enough to compare two weeks.
+ */
+export async function getPackStats<Part extends PackStatsPart>(
   db: Db,
-  packId: string,
-  now: Date,
-  days: StatsWindow,
-  opts: { rising?: boolean } = {},
-): Promise<PackStats> {
-  const withRising = opts.rising ?? true;
+  { pack, firstCollectedAt, now, days, parts }: PackStatsQuery<Part>,
+): Promise<PackStatsSpan & Pick<PackStats, Part>> {
+  const asked = new Set<PackStatsPart>(parts);
   const today = todayIn(now);
   const firstDay = addDays(today, -(days - 1));
   const since = startOfDay(firstDay);
-  const inWindow = and(eq(items.packId, packId), gte(items.collectedAt, since));
-  const passed = sql`${items.state} <> 'filtered'`;
-
-  const [[pack], perDay, [totals], [first], recent] = await Promise.all([
-    db.select({ config: packs.config }).from(packs).where(eq(packs.id, packId)),
-    db
-      .select({ day: collectedDay, count: sql<number>`count(*)::int` })
-      .from(items)
-      .where(and(inWindow, passed))
-      .groupBy(collectedDay),
-    db
-      .select({
-        collected: sql<number>`count(*)::int`,
-        passed: count(passed),
-        sorted: count(sql`${items.state} in ('retained', 'discarded')`),
-        kept: count(sql`${items.state} = 'retained'`),
-        collectedFr: count(sql`${sourceLang()} = 'fr'`),
-        collectedEn: count(sql`${sourceLang()} = 'en'`),
-        keptFr: count(sql`${items.state} = 'retained' and ${sourceLang()} = 'fr'`),
-        keptEn: count(sql`${items.state} = 'retained' and ${sourceLang()} = 'en'`),
-      })
-      .from(items)
-      .innerJoin(sources, eq(items.sourceId, sources.id))
-      .where(inWindow),
-    db.select({ at: min(items.collectedAt) }).from(items).where(eq(items.packId, packId)),
-    withRising
-      ? db
-          .select({ title: items.title, collectedAt: items.collectedAt, axes: items.axes })
-          .from(items)
-          .where(and(eq(items.packId, packId), passed, gte(items.collectedAt, new Date(now.getTime() - 14 * DAY_MS))))
-          .orderBy(asc(items.id))
-      : Promise.resolve([]),
-  ]);
-
-  const counts = new Map(perDay.map((row) => [row.day, row.count]));
-  const daily = Array.from({ length: days }, (_, index) => {
-    const day = addDays(firstDay, index);
-    return { day, count: counts.get(day) ?? 0 };
-  });
-
-  const config: PackConfig | undefined = pack?.config;
-  const axisRows = await countAxes(db, packId, since);
-  const byAxis = (config?.axes ?? []).map((axis) => ({ axis: axis.id, count: axisRows.get(axis.id) ?? 0 }));
 
   let span = 0;
-  if (first?.at) {
-    const firstSeen = todayIn(first.at);
-    span = Math.max(Math.round((Date.parse(today) - Date.parse(firstSeen)) / DAY_MS) + 1, 0);
+  if (firstCollectedAt) {
+    span = Math.max(Math.round((Date.parse(today) - Date.parse(todayIn(firstCollectedAt))) / DAY_MS) + 1, 0);
   }
-  const daysOfData = Math.min(span, days);
   const risingReady = span >= RISING_MIN_DAYS;
 
+  const [daily, axes, totals, rising] = await Promise.all([
+    asked.has("daily") ? countDays(db, pack.id, since) : null,
+    asked.has("byAxis") ? countAxes(db, pack.id, since) : null,
+    asked.has("funnel") || asked.has("langs") ? countTotals(db, pack.id, since) : null,
+    asked.has("rising") && risingReady ? listRising(db, pack, now) : [],
+  ]);
+
+  const computed: Partial<PackStats> = {
+    ...(daily && {
+      daily: Array.from({ length: days }, (_, index) => {
+        const day = addDays(firstDay, index);
+        return { day, count: daily.get(day) ?? 0 };
+      }),
+    }),
+    ...(axes && { byAxis: pack.config.axes.map((axis) => ({ axis: axis.id, count: axes.get(axis.id) ?? 0 })) }),
+    ...(asked.has("funnel") && totals && { funnel: totals.funnel }),
+    ...(asked.has("langs") && totals && { langs: totals.langs }),
+    ...(asked.has("rising") && { rising }),
+  };
+  // Each part asked for was set above; the compiler cannot follow it from `parts`.
+  return { daysOfData: Math.min(span, days), risingReady, ...computed } as PackStatsSpan & Pick<PackStats, Part>;
+}
+
+/** The items of a pack collected since `since`. */
+const collectedSince = (packId: string, since: Date) => and(eq(items.packId, packId), gte(items.collectedAt, since));
+
+const passed = sql`${items.state} <> 'filtered'`;
+
+/** How many items past the filter were collected each day in Paris; a day without any is left out. */
+async function countDays(db: Db, packId: string, since: Date): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ day: collectedDay, count: sql<number>`count(*)::int` })
+    .from(items)
+    .where(and(collectedSince(packId, since), passed))
+    .groupBy(collectedDay);
+  return new Map(rows.map((row) => [row.day, row.count]));
+}
+
+/** The funnel and the language split, which one read of the items gives together. */
+async function countTotals(db: Db, packId: string, since: Date): Promise<Pick<PackStats, "funnel" | "langs">> {
+  const [totals] = await db
+    .select({
+      collected: sql<number>`count(*)::int`,
+      passed: count(passed),
+      sorted: count(sql`${items.state} in ('retained', 'discarded')`),
+      kept: count(sql`${items.state} = 'retained'`),
+      collectedFr: count(sql`${sourceLang()} = 'fr'`),
+      collectedEn: count(sql`${sourceLang()} = 'en'`),
+      keptFr: count(sql`${items.state} = 'retained' and ${sourceLang()} = 'fr'`),
+      keptEn: count(sql`${items.state} = 'retained' and ${sourceLang()} = 'en'`),
+    })
+    .from(items)
+    .innerJoin(sources, eq(items.sourceId, sources.id))
+    .where(collectedSince(packId, since));
   return {
-    daily,
-    byAxis,
     funnel: {
       collected: totals?.collected ?? 0,
       passed: totals?.passed ?? 0,
@@ -130,10 +172,17 @@ export async function getPackStats(
       collected: { fr: totals?.collectedFr ?? 0, en: totals?.collectedEn ?? 0 },
       kept: { fr: totals?.keptFr ?? 0, en: totals?.keptEn ?? 0 },
     },
-    daysOfData,
-    rising: config && risingReady && withRising ? risingTerms(recent, packVocabulary(config), now) : [],
-    risingReady,
   };
+}
+
+/** The rising terms of a pack, from the titles past the filter of the last two weeks. */
+async function listRising(db: Db, pack: { id: string; config: PackConfig }, now: Date): Promise<RisingTerm[]> {
+  const titles = await db
+    .select({ title: items.title, collectedAt: items.collectedAt })
+    .from(items)
+    .where(and(collectedSince(pack.id, new Date(now.getTime() - RISING_MIN_DAYS * DAY_MS)), passed))
+    .orderBy(asc(items.id));
+  return risingTerms(titles, packVocabulary(pack.config), now);
 }
 
 /** How many items past the filter, collected since `since`, touch each axis. */
@@ -142,7 +191,7 @@ async function countAxes(db: Db, packId: string, since: Date): Promise<Map<strin
   const rows = await db
     .select({ axis, count: sql<number>`count(*)::int` })
     .from(items)
-    .where(and(eq(items.packId, packId), gte(items.collectedAt, since), sql`${items.state} <> 'filtered'`))
+    .where(and(collectedSince(packId, since), passed))
     .groupBy(axis);
   return new Map(rows.map((row) => [row.axis, row.count]));
 }
