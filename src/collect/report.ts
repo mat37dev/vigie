@@ -1,4 +1,5 @@
 import type { CollectReport } from "./run";
+import { UNSORTED_RETENTION_DAYS } from "./tidy";
 
 const HEADERS = ["source", "status", "fetched", "new", "filtered", "duplicates", "known", "too old", "dropped", "error"];
 const MARKDOWN_HEADERS = ["Source", "Status", "Fetched", "New", "Filtered", "Duplicates", "Known", "Too old", "Dropped", "Error"];
@@ -54,10 +55,21 @@ function renderMarkdown(rows: string[][]): string[] {
   return [line(MARKDOWN_HEADERS), line(separator), ...rows.map((row) => line(row.map(escape)))];
 }
 
-/** One row per source and a totals line, as plain aligned text or as a Markdown table. */
+/** What left the inbox at this run, if anything: their excerpt is gone for good, so the log keeps a trace. */
+function expiredLines({ tidied: { expired } }: CollectReport, format: "text" | "markdown"): string[] {
+  if (expired === 0) return [];
+  const line = `${expired} ${expired === 1 ? "item" : "items"} expired, left unsorted for more than ${UNSORTED_RETENTION_DAYS} days`;
+  return format === "markdown" ? ["", line] : [line];
+}
+
+/**
+ * One row per source and a totals line, as plain aligned text or as a Markdown table; then a line for the items
+ * that expired, when there are any.
+ */
 export function renderReport(report: CollectReport, format: "text" | "markdown"): string {
-  if (report.sources.length === 0) return "0 sources";
+  const expired = expiredLines(report, format);
+  if (report.sources.length === 0) return ["0 sources", ...expired].join("\n");
   const rows = report.sources.map(rowOf);
   const table = format === "text" ? renderText(rows) : renderMarkdown(rows);
-  return [...table, ...(format === "markdown" ? [""] : []), totalsLine(report)].join("\n");
+  return [...table, ...(format === "markdown" ? [""] : []), totalsLine(report), ...expired].join("\n");
 }

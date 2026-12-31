@@ -6,6 +6,9 @@
 /** A new item waiting for longer than this many days is counted as late. */
 export const SORT_LATE_AFTER_DAYS = 4;
 
+/** The page warns of the unsorted items that expire within this many days (see `UNSORTED_RETENTION_DAYS`). */
+export const EXPIRY_NOTICE_DAYS = 7;
+
 /** The digest of the week joins the tasks of the day from this weekday on (Monday is 1, so Thursday). */
 export const DIGEST_DUE_FROM_WEEKDAY = 4;
 
@@ -15,6 +18,8 @@ export type TodayTask = {
   count: number;
   /** For sorting: how many of the new items wait for longer than `SORT_LATE_AFTER_DAYS` days. */
   late?: number;
+  /** For sorting: how many of the new items expire within `EXPIRY_NOTICE_DAYS` days. */
+  expiring?: number;
   /** For the sources to look at: how many are down, and how many of the official feed are silent. */
   down?: number;
   silent?: number;

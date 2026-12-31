@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items, sources as sourcesTable, type ItemState } from "@/db/schema";
 import type { Pack } from "@/packs/schema";
@@ -40,7 +40,7 @@ function sameSet(a: string[], b: string[]): boolean {
 
 /**
  * Re-evaluate the stored `new` and `filtered` items of a pack against the terms, exclusions and axes of `pack`,
- * and list what would change. Nothing is written. An item a member decided on (any other state) or added by hand
+ * and list what would change. Nothing is written. An item a member decided on, one that expired, or one added by hand
  * (it has an author, or belongs to the manual source) is left out. The filter mode is the one of the item's
  * source in the pack files, else the one stored with the source; the exclusions of a source are only in the
  * files, so those of a source removed from them no longer apply. The item's own title and excerpt are matched,
@@ -96,8 +96,9 @@ export async function planRefilter(db: Db, pack: Pack): Promise<RefilterPlan> {
 }
 
 /**
- * Write a plan, all of it or none. Only the state and the axes are set: the date of collection, the source, the
- * other sources and the statistics stay as the collection left them. An item whose state is no longer the one
+ * Write a plan, all of it or none. Only the state and the axes are set, and for an item that becomes new the date it
+ * entered the inbox, so that an old one leaves its members the full time to sort it: the date of collection, the
+ * source, the other sources and the statistics stay as the collection left them. An item whose state is no longer the one
  * the plan saw (a member decided on it meanwhile) is left alone.
  */
 export async function applyRefilter(db: Db, plan: RefilterPlan): Promise<void> {
@@ -107,7 +108,11 @@ export async function applyRefilter(db: Db, plan: RefilterPlan): Promise<void> {
     for (const change of changes) {
       await tx
         .update(items)
-        .set({ state: change.to, axes: change.axesAfter })
+        .set({
+          state: change.to,
+          axes: change.axesAfter,
+          ...(change.from === "filtered" && change.to === "new" ? { inboxSince: sql`now()` } : {}),
+        })
         .where(and(eq(items.id, change.id), eq(items.state, change.from)));
     }
   });

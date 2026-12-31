@@ -295,7 +295,7 @@ export async function listSourceUnsorted(
 
 /**
  * Undoes a discard of the member, of one item or of many: puts back in the inbox the items they discarded at that
- * moment, and clears who and when. An item put back or decided again since carries another moment or another
+ * moment, clears who and when, and starts their wait in the inbox again. An item put back or decided again since carries another moment or another
  * member, so it is left alone. Returns how many items came back.
  */
 export async function undoDiscard(db: Db, discardId: number, userId: string): Promise<number> {
@@ -313,7 +313,7 @@ export async function undoDiscard(db: Db, discardId: number, userId: string): Pr
     .for("update");
   const changed = await db
     .update(items)
-    .set({ state: "new", decidedBy: null, decidedAt: null })
+    .set({ state: "new", decidedBy: null, decidedAt: null, inboxSince: sql`now()` })
     .where(and(inArray(items.id, undoable), eq(items.state, "discarded")))
     .returning({ id: items.id });
   return changed.length;

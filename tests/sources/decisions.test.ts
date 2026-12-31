@@ -30,14 +30,15 @@ describe("countDecisionsBySource", () => {
     await addItems("salesforce", "blog", "discarded", 9);
     await addItems("salesforce", "blog", "new", 4);
     await addItems("salesforce", "blog", "filtered", 7);
+    await addItems("salesforce", "blog", "expired", 5);
     await addItems("salesforce", "forum", "discarded", 2);
     // Another pack's items never count, even for a source with the same key.
     await addItems("other", "blog", "retained", 5);
 
     const counts = await countDecisionsBySource(db, "salesforce");
 
-    expect(counts.get("salesforce/blog")).toEqual({ sourceId: "salesforce/blog", retained: 3, discarded: 9, new: 4, filtered: 7 });
-    expect(counts.get("salesforce/forum")).toEqual({ sourceId: "salesforce/forum", retained: 0, discarded: 2, new: 0, filtered: 0 });
+    expect(counts.get("salesforce/blog")).toEqual({ sourceId: "salesforce/blog", retained: 3, discarded: 9, new: 4, filtered: 7, expired: 5 });
+    expect(counts.get("salesforce/forum")).toEqual({ sourceId: "salesforce/forum", retained: 0, discarded: 2, new: 0, filtered: 0, expired: 0 });
     // A source without items is absent.
     expect(counts.has("salesforce/quiet")).toBe(false);
     expect(counts.has("other/blog")).toBe(false);
@@ -60,6 +61,8 @@ describe("countDecisionsBySource", () => {
     await addItem(db, "salesforce", { sourceKey: "blog", state: "discarded" });
     await addItems("salesforce", "blog", "new", 2);
     await addItems("salesforce", "blog", "filtered", 1);
+    await addItem(db, "salesforce", { sourceKey: "blog", state: "expired", decidedAt: since });
+    await addItem(db, "salesforce", { sourceKey: "blog", state: "expired", decidedAt: new Date("2026-11-09T23:59:59Z") });
 
     expect((await countDecisionsBySource(db, "salesforce", { since })).get("salesforce/blog")).toEqual({
       sourceId: "salesforce/blog",
@@ -67,6 +70,7 @@ describe("countDecisionsBySource", () => {
       discarded: 1,
       new: 2,
       filtered: 1,
+      expired: 1,
     });
     // Without a start every decision counts, as on the public method page.
     expect((await countDecisionsBySource(db, "salesforce")).get("salesforce/blog")).toMatchObject({ retained: 2, discarded: 2 });

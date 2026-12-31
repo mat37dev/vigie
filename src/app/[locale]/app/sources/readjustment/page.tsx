@@ -5,6 +5,7 @@ import { requireUser } from "@/auth/session";
 import { button, pageFrame, pageTitle, tab, toggleDivider, toggleGroup, toggleLink } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { localized } from "@/inbox/format";
+import { UNSORTED_RETENTION_DAYS } from "@/collect/tidy";
 import { firstValue, pickPack } from "@/inbox/params";
 import { listOwnedPackIds, listPacks } from "@/inbox/queries";
 import { formatRate } from "@/public/method";
@@ -43,7 +44,7 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 
 /**
  * The readjustment table of a pack: per source, over the last 30 or 90 days, what was collected, set aside,
- * discarded and kept, and the retention rate. The lowest rates come first, so the sources to replace are on top.
+ * discarded, kept and expired, and the retention rate. The lowest rates come first, so the sources to replace are on top.
  */
 export default async function ReadjustmentPage({ params, searchParams }: Props) {
   const { locale } = await params;
@@ -82,6 +83,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
     { key: "shared", name: t("shared"), numeric: true },
     { key: "discarded", name: t("discarded"), numeric: true },
     { key: "retained", name: t("retained"), numeric: true },
+    { key: "expired", name: t("expired"), numeric: true },
     { key: "rate", name: t("rate"), numeric: true },
   ];
 
@@ -178,6 +180,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
                   <td className={numCell}>{row.shared}</td>
                   <td className={numCell}>{row.discarded}</td>
                   <td className={numCell}>{row.retained}</td>
+                  <td className={numCell}>{row.expired}</td>
                   <td className={`${numCell} ${row.lowYield ? "font-bold text-error" : ""}`}>{formatRate(row.rate, locale)}</td>
                 </tr>
               ))}
@@ -194,6 +197,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
           <li>{t("defFiltered")}</li>
           <li>{t("defShared")}</li>
           <li>{t("defDecisions")}</li>
+          <li>{t("defExpired", { days: UNSORTED_RETENTION_DAYS })}</li>
           <li>{t("defRate")}</li>
           <li>{t("defLowYield", { min: LOW_YIELD_MIN_COLLECTED, rate: formatRate(LOW_YIELD_MAX_RATE, locale) })}</li>
           <li>{t("defRemoved")}</li>

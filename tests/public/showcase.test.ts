@@ -50,6 +50,15 @@ describe("listShowcase", () => {
     expect(result.items.find((item) => item.id === newer)?.kept).toBe(false);
   });
 
+  it("keeps an item that expired in the inbox, unmarked: nobody judged it", async () => {
+    const id = await add({ state: "expired", excerpt: "", publishedAt: daysAgo(70), decidedAt: daysAgo(1) });
+
+    const { items, total } = await listShowcase(db, { packId: PACK, page: 1 });
+
+    expect(items).toMatchObject([{ id, kept: false }]);
+    expect(total).toBe(1);
+  });
+
   it("leaves out filtered and discarded items, other sources, removed sources and other packs", async () => {
     const shown = await add({ publishedAt: daysAgo(1) });
     await add({ state: "filtered" });

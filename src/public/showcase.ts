@@ -6,7 +6,8 @@ import { sourceName } from "@/inbox/queries";
 
 /*
  * The official feed of a pack: what its showcase sources publish, shown as it arrives, before any member sorted
- * it. Items a member discarded and items the filter set aside never appear; a kept item stays, marked. Like the
+ * it. Items a member discarded and items the filter set aside never appear; a kept item stays, marked. One that
+ * expired in the inbox stays too: nobody judged it, and the inbox is no concern of the visitors. Like the
  * other public queries, it selects its columns one by one: the feed excerpt never leaves the database.
  */
 
@@ -51,7 +52,7 @@ export async function listShowcase(
   const limit = opts.limit ?? SHOWCASE_PAGE_SIZE;
   const where = and(
     eq(items.packId, opts.packId),
-    inArray(items.state, ["new", "retained"]),
+    inArray(items.state, ["new", "retained", "expired"]),
     eq(sources.showcase, true),
     isNull(sources.removedAt),
     opts.axis === undefined ? undefined : arrayContains(items.axes, [opts.axis]),

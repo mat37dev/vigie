@@ -1,8 +1,8 @@
 import { inboxPath } from "@/inbox/params";
 import { safeReturnTo } from "@/sheets/paths";
 
-/** The value of the inbox's `added` query parameter: a confirmation, and whether a filtered item was brought in. */
-export type AddedNotice = "added" | "promoted";
+/** The value of the inbox's `added` query parameter: a confirmation, and whether a filtered or expired item was brought in. */
+export type AddedNotice = "added" | "promoted" | "revived";
 
 /** The page that adds an item by hand, for a pack, coming back to `returnTo`. */
 export function addPath(locale: string, pack: string, returnTo: string): string {
@@ -27,5 +27,5 @@ export function afterAddPath(returnTo: unknown, locale: string, pack: string, no
 
 /** The `added` parameter of the inbox, or null. */
 export function parseAddedNotice(value: unknown): AddedNotice | null {
-  return value === "added" || value === "promoted" ? value : null;
+  return value === "added" || value === "promoted" || value === "revived" ? value : null;
 }

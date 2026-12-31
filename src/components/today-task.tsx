@@ -7,6 +7,8 @@ export type TodayTaskProps = {
   number: number;
   title: string;
   text: string;
+  /** A warning on a line of its own under the text. */
+  notice?: string;
   /** Shown beside a done task for screen readers, such as "Done". */
   doneLabel: string;
   done: boolean;
@@ -17,7 +19,7 @@ export type TodayTaskProps = {
 };
 
 /** One task of the "Today" page: its number, what to do and why, and the button that leads to it. Done, it is ticked and greyed. */
-export function TodayTask({ kind, number, title, text, doneLabel, done, primary, action }: TodayTaskProps) {
+export function TodayTask({ kind, number, title, text, notice, doneLabel, done, primary, action }: TodayTaskProps) {
   return (
     <li
       data-task={kind}
@@ -40,6 +42,11 @@ export function TodayTask({ kind, number, title, text, doneLabel, done, primary,
           {done ? <span className="sr-only"> ({doneLabel})</span> : null}
         </h3>
         <p className="m-0 text-[0.9375rem] leading-[1.45]">{text}</p>
+        {notice ? (
+          <p data-notice className="mt-1 mb-0 text-[0.9375rem] leading-[1.45] font-bold">
+            {notice}
+          </p>
+        ) : null}
       </div>
       {action && !done ? (
         <Link href={action.href} className={`${primary ? buttonPrimary : button} max-sm:col-start-2 max-sm:justify-self-start`}>

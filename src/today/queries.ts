@@ -1,4 +1,5 @@
 import { and, asc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { expiresWithin } from "@/collect/tidy";
 import type { Db } from "@/db/client";
 import { digests, items, itemSheets, packs, sources } from "@/db/schema";
 import { listEvidenceIssues } from "@/decision/queries";
@@ -9,7 +10,7 @@ import { countToReview } from "@/reviews/queries";
 import { listSourceRecords, sourceState } from "@/sources/health";
 import { getLastCollectionAt, isCollectionLate } from "@/sources/last-collection";
 import type { DayCount } from "@/stats/queries";
-import { DIGEST_DUE_FROM_WEEKDAY, nextReadjustment, SORT_LATE_AFTER_DAYS, type TodayTask, weekdayOf } from "./tasks";
+import { DIGEST_DUE_FROM_WEEKDAY, EXPIRY_NOTICE_DAYS, nextReadjustment, SORT_LATE_AFTER_DAYS, type TodayTask, weekdayOf } from "./tasks";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -78,6 +79,7 @@ export async function getToday(db: Db, member: { id: string; handle: string }, n
         packId: items.packId,
         count: sql<number>`count(*)::int`,
         late: sql<number>`count(*) filter (where ${items.collectedAt} < ${lateBefore})::int`,
+        expiring: sql<number>`count(*) filter (where ${expiresWithin(now, EXPIRY_NOTICE_DAYS)})::int`,
       })
       .from(items)
       .where(and(eq(items.state, "new"), inPacks))
@@ -123,7 +125,8 @@ export async function getToday(db: Db, member: { id: string; handle: string }, n
   for (const packId of packIds) {
     const sort = sorting.get(packId);
     const count = sort?.count ?? 0;
-    tasks.push({ kind: "sort", packId, count, late: sort?.late ?? 0, when: "today", done: count === 0 });
+    const { late = 0, expiring = 0 } = sort ?? {};
+    tasks.push({ kind: "sort", packId, count, late, expiring, when: "today", done: count === 0 });
   }
   for (const packId of packIds) {
     const count = crossChecks.get(packId) ?? 0;

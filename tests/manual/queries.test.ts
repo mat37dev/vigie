@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { canonicalUrl, urlHash } from "@/collect/normalize";
 import { user } from "@/db/auth-schema";
 import type { Db } from "@/db/client";
-import { items, itemSheets, packs, sourceStats, sources, type ItemState } from "@/db/schema";
+import { itemReads, items, itemSheets, packs, sourceStats, sources, type ItemState } from "@/db/schema";
 import { listInbox, listSourceHealth } from "@/inbox/queries";
 import type { ManualInput } from "@/manual/input";
 import { addManualItem, manualSourceId } from "@/manual/queries";
@@ -197,6 +197,33 @@ describe("addManualItem", () => {
       addedBy: "bruno",
     });
     expect((await stats("sf/manual")).map((row) => row.newCount)).toEqual([1]);
+  });
+
+  it("brings an expired address back on top of the inbox, unread", async () => {
+    const existing = await stored("expired");
+    await db.update(items).set({ excerpt: "", publishedAt: new Date("2026-09-01T00:00:00Z"), decidedAt: NOW }).where(eq(items.id, existing));
+    await db.insert(itemReads).values([{ itemId: existing, userId: "alice" }, { itemId: existing, userId: "bruno" }]);
+    const newer = await addItem(db, "sf", { collectedAt: NOW });
+    await db.insert(itemReads).values({ itemId: newer, userId: "alice" });
+
+    const result = await add({}, "alice", LATER);
+
+    expect(result).toEqual({ status: "revived", itemId: existing });
+    expect(await itemRow(existing)).toMatchObject({
+      state: "new",
+      sourceId: "sf/manual",
+      alsoSeenIn: ["sf/feed"],
+      collectedAt: LATER,
+      publishedAt: null,
+      addedBy: "alice",
+      decidedBy: null,
+      decidedAt: null,
+    });
+    const inbox = await listInbox(db, { packId: "sf", page: 1, readerId: "alice" });
+    expect(inbox.items.map((item) => [item.id, item.read])).toEqual([[existing, false], [newer, true]]);
+    expect((await stats("sf/manual")).map((row) => row.newCount)).toEqual([1]);
+    // Once back, it is an unsorted item like any other: adding it again is refused.
+    expect(await add({}, "bruno", LATER)).toEqual({ status: "duplicate", itemId: existing, state: "new" });
   });
 
   it("adds the same address to another pack", async () => {

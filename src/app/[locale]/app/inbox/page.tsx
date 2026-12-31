@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { requireUser } from "@/auth/session";
+import { UNSORTED_RETENTION_DAYS } from "@/collect/tidy";
 import { SignOutFailed } from "@/components/sign-out-failed";
 import { DiscardSource } from "@/components/discard-source";
 import { InboxFocus } from "@/components/inbox-focus";
@@ -47,9 +48,12 @@ import {
   undoWindowStart,
 } from "@/inbox/queries";
 import { parseClosedKeys, UNDO_DISMISSED_COOKIE, type Undoable, undoKey } from "@/inbox/undo";
-import { addPath, parseAddedNotice } from "@/manual/paths";
+import { addPath, type AddedNotice, parseAddedNotice } from "@/manual/paths";
 import { sheetPath } from "@/sheets/paths";
 import { discard, markRead, markShownRead, markUnread } from "./actions";
+
+/** What the inbox says once a link is added by hand. */
+const ADDED_TEXTS = { added: "added", promoted: "addedPromoted", revived: "addedRevived" } as const satisfies Record<AddedNotice, string>;
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -160,7 +164,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
       {signOutFailed ? <SignOutFailed message={t("signOutFailed")} /> : null}
       {added ? (
         <p role="status" className="mt-0 mb-4 border-l-4 border-ok bg-surface px-3.5 py-2.5">
-          {t(added === "promoted" ? "addedPromoted" : "added")}
+          {t(ADDED_TEXTS[added], { days: UNSORTED_RETENTION_DAYS })}
         </p>
       ) : null}
 

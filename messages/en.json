@@ -233,6 +233,7 @@
     "addLink": "Add a link",
     "added": "The link was added to the inbox.",
     "addedPromoted": "The link was added to the inbox. It had been set aside at collection by the pack's terms.",
+    "addedRevived": "The link was added to the inbox. It had left it, unsorted for {days} days.",
     "search": "Search titles and excerpts",
     "searchSubmit": "Search",
     "results": "{count, plural, =0 {No result} one {# result} other {# results}} for “{q}”",
@@ -350,6 +351,7 @@
     "introEdit": "This item is kept. You can update its sheet, or put it back in the inbox.",
     "stateDiscarded": "This item was discarded, so it has no sheet.",
     "stateFiltered": "This item was set aside at collection by the pack's terms, so it has no sheet.",
+    "stateExpired": "This item was left unsorted for {days} days, so it left the inbox and its excerpt was deleted. To sort it after all, add its link by hand: it comes back to the inbox.",
     "optional": "(optional)",
     "summary": "Summary",
     "summaryHint": "{lines} lines at most, {max} characters at most.",
@@ -546,6 +548,7 @@
     "shared": "Shared",
     "discarded": "Discarded",
     "retained": "Kept",
+    "expired": "Expired",
     "rate": "Retention rate",
     "lowYield": "Low yield",
     "removed": "Removed",
@@ -558,6 +561,7 @@
     "defFiltered": "Set aside: the entries the pack's terms set aside at collection.",
     "defShared": "Shared: the links of the window that the source brought and another source of the pack brought too, by the date of collection. Close to the collected count, the source adds little of its own.",
     "defDecisions": "Discarded and Kept: the items a member discarded or kept during the window, by the date of the decision. An item put back in the inbox no longer counts.",
+    "defExpired": "Expired: the items that left the inbox during the window because nobody sorted them within {days} days, by the date they left. Nobody judged them, so they count neither as discarded nor in the retention rate.",
     "defRate": "Retention rate: kept divided by kept and discarded; “—” when nothing was decided.",
     "defLowYield": "Low yield: at least {min} entries collected and a rate below {rate}.",
     "defRemoved": "A removed source is no longer read; its history stays in the table."
@@ -598,7 +602,8 @@
       "new": "This link is already in the inbox of this pack.",
       "retained": "This link is already among the retained items of this pack.",
       "discarded": "This link is already in this pack: it was discarded.",
-      "filtered": "This link is already in this pack: it was set aside at collection."
+      "filtered": "This link is already in this pack: it was set aside at collection.",
+      "expired": "This link is already in this pack: it left the inbox because nobody sorted it."
     },
     "openItem": "Open the item",
     "errors": {
@@ -1031,6 +1036,7 @@
         "title": "{count, plural, =0 {Nothing to sort in {pack}} one {Sort # {pack} item} other {Sort # {pack} items}}",
         "text": "Keep, set aside, or leave for later.",
         "late": "{late, plural, one {# has waited for more than {days} days: start with it.} other {# have waited for more than {days} days: start with them.}}",
+        "expiring": "{count, plural, one {# item expires} other {# items expire}} within {days} days.",
         "doneText": "The inbox is empty.",
         "action": "Start sorting"
       },

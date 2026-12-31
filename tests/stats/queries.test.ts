@@ -117,6 +117,18 @@ describe("getPackStats", () => {
     expect((await statsOver(90)).funnel).toEqual({ collected: 6, passed: 4, sorted: 3, kept: 2 });
   });
 
+  it("counts an expired item as collected and past the filter, not as sorted", async () => {
+    await add({ state: "expired", axes: ["components"], collectedAt: daysAgo(61), decidedAt: daysAgo(1) });
+    await add({ state: "discarded", collectedAt: daysAgo(61), decidedAt: daysAgo(1) });
+
+    const stats = await statsOver(90);
+
+    expect(stats.funnel).toEqual({ collected: 2, passed: 2, sorted: 1, kept: 0 });
+    expect(stats.byAxis).toEqual([{ axis: "components", count: 1 }]);
+    expect(stats.daily.reduce((sum, day) => sum + day.count, 0)).toBe(2);
+    expect(await getSiteTotals(db)).toMatchObject({ passed: 2, kept: 0 });
+  });
+
   it("splits the collected and the kept items by the language of their source", async () => {
     await add({ sourceKey: "fr-feed" });
     await add({ sourceKey: "fr-feed", state: "retained" });
