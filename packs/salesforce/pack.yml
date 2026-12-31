@@ -8,8 +8,13 @@ description:
 question:
   fr: Où investir son temps de formation et de développement Salesforce ?
   en: Where should Salesforce learning and development time go?
-readjusted: 2026-12-15
+readjusted: 2026-12-31
 readjustments:
+  - date: 2026-12-31
+    pr: 209
+    summary:
+      fr: "Deuxième réajustement, sur trois semaines de données. Retrait de deux blogs presque à l'arrêt et d'un podcast déjà repris par le blog Admins. Les alertes Google (608 infos, aucune gardée) écartent les pages boursières et la Formule 1. Ajout de Hacker News, à partir de 10 points."
+      en: "Second readjustment, on three weeks of data. Two blogs that have nearly stopped are removed, and a podcast the Admins blog already carries. The Google alerts (608 items, none kept) set aside share price pages and Formula 1. Hacker News is added, from 10 points."
   - date: 2026-12-15
     pr: 127
     summary:
