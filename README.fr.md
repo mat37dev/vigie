@@ -82,7 +82,7 @@ Une source peut enfin suivre une recherche Hacker News (`type: hn-search`, voir 
 
 ### Collecte planifiée
 
-`.github/workflows/collect.yml` lance la collecte quatre fois par jour (à 01:17, 07:17, 13:17 et 19:17 UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. La tâche tourne dans un environnement GitHub nommé `collect`, qui garde l'adresse de connexion. Pour l'utiliser dans votre copie du dépôt, créez cet environnement, ouvrez-le à la seule branche `main`, pour qu'un workflow lancé depuis une autre branche ne puisse jamais lire la base de production, et ajoutez-y le secret :
+`.github/workflows/collect.yml` lance la collecte quatre fois par jour (à 08:17, 12:17, 16:17 et 20:17 UTC) ; on peut aussi la déclencher à la main depuis l'onglet Actions ou avec `gh workflow run Collect`. Elle applique d'abord les migrations en attente, et son résumé d'exécution liste chaque source. La tâche tourne dans un environnement GitHub nommé `collect`, qui garde l'adresse de connexion. Pour l'utiliser dans votre copie du dépôt, créez cet environnement, ouvrez-le à la seule branche `main`, pour qu'un workflow lancé depuis une autre branche ne puisse jamais lire la base de production, et ajoutez-y le secret :
 
 ```
 gh api -X PUT repos/<owner>/<repo>/environments/collect -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"
@@ -92,7 +92,9 @@ gh secret set DATABASE_URL --env collect
 
 (ou Settings → Environments → New environment, avec « Selected branches » réglé sur `main`). Si un pack a une source `sec-filings`, ajoutez le contact de la même façon (`gh secret set SEC_CONTACT --env collect`) : en secret, il reste hors des journaux publics des exécutions.
 
-GitHub traite les exécutions planifiées au mieux : il peut en retarder ou en sauter beaucoup, et il désactive les workflows planifiés après 60 jours sans activité dans le dépôt. Une exécution demandée à la main n'est pas sautée, alors le site garde lui-même un minimum : sur Vercel, une tâche planifiée (`vercel.json`) appelle `/api/cron/collect` chaque matin à 05:00 UTC, et la route lance le workflow quand la dernière collecte réussie (terminée, avec au moins une source lue) a plus de 12 heures. Il lui faut deux variables d'environnement chez l'hébergeur :
+Aucun passage n'est prévu entre 03:00 et 08:00 UTC : les flux des chaînes YouTube sont souvent en panne à ce moment-là (du 17 au 31 décembre 2026, chaque passage entre 06:00 et 08:00 UTC a reçu HTTP 503). Si la panne se déplace, un autre passage de la journée collecte les vidéos.
+
+GitHub traite les exécutions planifiées au mieux : il peut en retarder ou en sauter beaucoup, et il désactive les workflows planifiés après 60 jours sans activité dans le dépôt. Une exécution demandée à la main n'est pas sautée, alors le site garde lui-même un minimum : sur Vercel, une tâche planifiée (`vercel.json`) appelle `/api/cron/collect` chaque matin entre 09:00 et 10:00 UTC, et la route lance le workflow quand la dernière collecte réussie (terminée, avec au moins une source lue) a plus de 12 heures. Avec ces horaires, elle remplace surtout un passage du matin que GitHub a sauté. Il lui faut deux variables d'environnement chez l'hébergeur :
 
 - `CRON_SECRET` : une chaîne aléatoire d'au moins 16 caractères. Vercel l'envoie à chaque appel planifié ; tout autre appel est refusé.
 - `GITHUB_DISPATCH_TOKEN` : un jeton d'accès personnel « fine-grained » (GitHub → Settings → Developer settings → Fine-grained tokens) limité à ce dépôt, avec la seule permission *Actions: Read and write*, qui lui permet de lancer des workflows et rien d'autre. Donnez-lui une date d'expiration et notez-la, pour le renouveler à temps.
@@ -101,7 +103,7 @@ Sans elles, la route répond par une erreur et rien d'autre ne change : le plann
 
 N'importe quelle base Postgres joignable depuis GitHub convient ; l'offre gratuite d'un Postgres hébergé suffit. Gardez une base ou une branche à part pour le développement local, afin que les essais de nouvelles sources n'atteignent jamais les données du site en ligne.
 
-Sur votre propre serveur, `npm run collect:schedule` fait de même sans GitHub : il collecte une fois au démarrage, puis aux heures de `COLLECT_TIMES` (UTC, 05 h 17, 11 h 17 et 17 h 17 par défaut ; ce planificateur est à l'heure, trois passages par jour suffisent), et reste lancé. Le service `scheduler` de [Docker Compose](#héberger-soi-même-avec-docker-compose) l'utilise.
+Sur votre propre serveur, `npm run collect:schedule` fait de même sans GitHub : il collecte une fois au démarrage, puis aux heures de `COLLECT_TIMES` (UTC, 08 h 17, 14 h 17 et 20 h 17 par défaut ; ce planificateur est à l'heure, trois passages par jour suffisent), et reste lancé. Le service `scheduler` de [Docker Compose](#héberger-soi-même-avec-docker-compose) l'utilise.
 
 ## Se connecter
 
@@ -206,7 +208,7 @@ Sur Vercel, il n'y a rien à définir. Sur votre propre serveur :
 
 - `db` : Postgres 17. Ses données sont dans le volume `db-data`, et il n'est pas publié sur la machine.
 - `app` : applique les migrations en attente, puis sert le site sur le port 3000 du conteneur.
-- `scheduler` : lance la collecte une fois au démarrage, puis à 05:17, 11:17 et 17:17 UTC (`COLLECT_TIMES`). Il lit les packs de `packs/` dans votre clone : un pack modifié est pris en compte à la collecte suivante, sans reconstruire l'image.
+- `scheduler` : lance la collecte une fois au démarrage, puis à 08:17, 14:17 et 20:17 UTC (`COLLECT_TIMES`). Il lit les packs de `packs/` dans votre clone : un pack modifié est pris en compte à la collecte suivante, sans reconstruire l'image.
 
 Les trois tournent avec un utilisateur sans privilèges et écrivent leurs journaux sur la sortie standard (`docker compose logs`).
 

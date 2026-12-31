@@ -2,8 +2,9 @@
  * The default times of the self-hosted scheduler, in UTC. The scheduler is punctual, so three runs a day are
  * enough. The workflow on GitHub Actions (`.github/workflows/collect.yml`) may be delayed or skipped by GitHub, so
  * on Vercel a morning cron job starts it when the last collection is too old (`src/collect/dispatch.ts`).
+ * All of them avoid the early hours: YouTube's feeds are often down until about 08:00 UTC.
  */
-export const DEFAULT_COLLECT_TIMES = "05:17,11:17,17:17";
+export const DEFAULT_COLLECT_TIMES = "08:17,14:17,20:17";
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const MINUTE_MS = 60_000;
@@ -25,7 +26,7 @@ export function parseTimes(value: string): number[] {
   const minutes = entries.map((entry) => {
     const match = TIME.exec(entry);
     if (!match) {
-      throw new Error(`COLLECT_TIMES: "${entry}" is not a time such as 05:17`);
+      throw new Error(`COLLECT_TIMES: "${entry}" is not a time such as 08:17`);
     }
     return Number(match[1]) * 60 + Number(match[2]);
   });

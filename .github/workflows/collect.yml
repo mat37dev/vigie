@@ -6,7 +6,10 @@ on:
     # are best effort: many are late or skipped. The minimum is kept by the host instead: each morning a cron job
     # of the site dispatches this workflow when the last collection is more than 12 hours old
     # (`src/app/api/cron/collect/route.ts`). A run that finds nothing new costs little: stored links are skipped.
-    - cron: "17 1,7,13,19 * * *"
+    # The hours stay clear of a recurring outage of YouTube's feeds: from Dec 17 to 31, 2026, every run between
+    # 06:00 and 08:00 UTC got HTTP 503 from them, and no other run did. No run is planned earlier in the night
+    # either, because GitHub starts some of them hours late.
+    - cron: "17 8,12,16,20 * * *"
   workflow_dispatch:
 
 permissions:

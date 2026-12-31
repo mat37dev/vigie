@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dispatchCollect, isAuthorizedCron, RETRIGGER_AFTER_HOURS, shouldTriggerCollect } from "@/collect/dispatch";
 
 const HOUR = 60 * 60 * 1000;
-const NOW = new Date(Date.UTC(2026, 11, 15, 5, 0, 0));
+const NOW = new Date(Date.UTC(2026, 11, 15, 9, 0, 0));
 const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * HOUR);
 
 describe("shouldTriggerCollect", () => {
@@ -21,6 +21,16 @@ describe("shouldTriggerCollect", () => {
   it("triggers once the last collection is more than 12 hours old", () => {
     expect(shouldTriggerCollect(new Date(NOW.getTime() - 12 * HOUR - 60_000), NOW)).toBe(true);
     expect(shouldTriggerCollect(hoursAgo(30), NOW)).toBe(true);
+  });
+
+  it("fits the schedule: asks for a run when the morning one is missing, not when it took place", () => {
+    const lastEvening = new Date(Date.UTC(2026, 11, 14, 20, 18, 0));
+    const thisMorning = new Date(Date.UTC(2026, 11, 15, 8, 18, 0));
+    // The host calls at any minute of the hour.
+    for (const now of [NOW, new Date(NOW.getTime() + 59 * 60_000)]) {
+      expect(shouldTriggerCollect(lastEvening, now)).toBe(true);
+      expect(shouldTriggerCollect(thisMorning, now)).toBe(false);
+    }
   });
 
   it("does not trigger for a collection dated in the future (clock skew)", () => {

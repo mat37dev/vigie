@@ -6,7 +6,12 @@ import { timingSafeEqual } from "node:crypto";
  * route that asks for such a run when the last collection is too old.
  */
 
-/** Age of the last collection, in hours, past which the morning check asks for a new run. */
+/**
+ * Age of the last collection, in hours, past which the morning check asks for a new run. The check comes between
+ * 09:00 and 10:00 UTC: a run of the evening before, planned at 20:17, is then more than 12 hours old, and the
+ * morning run, planned at 08:17, is not. So it asks for a run when the morning one is
+ * missing, unless GitHub started the evening one so late that it is still recent.
+ */
 export const RETRIGGER_AFTER_HOURS = 12;
 
 const HOUR_MS = 60 * 60 * 1000;
