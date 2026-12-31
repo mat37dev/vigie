@@ -64,6 +64,39 @@ describe("pack question and last readjustment", () => {
   });
 });
 
+describe("log of the readjustments", () => {
+  const entry = (fields: string) => `readjustments:\n  - ${fields}\n`;
+  const SUMMARY = "summary: { fr: Un flux de moins, en: One feed less }";
+
+  it("accepts a day, a pull request number and a summary in both languages", async () => {
+    const pack = await load(entry(`{ date: 2026-12-15, pr: 113, ${SUMMARY} }`));
+    expect(pack.config.readjustments).toEqual([
+      { date: "2026-12-15", pr: 113, summary: { fr: "Un flux de moins", en: "One feed less" } },
+    ]);
+  });
+
+  it("is optional, and may be empty", async () => {
+    expect((await load("")).config.readjustments).toBeUndefined();
+    expect((await load("readjustments: []\n")).config.readjustments).toEqual([]);
+  });
+
+  it.each([
+    ["a day that does not exist", `{ date: 2026-02-30, pr: 1, ${SUMMARY} }`, "readjustments[0].date: is not a real date"],
+    ["no pull request", `{ date: 2026-12-15, ${SUMMARY} }`, "readjustments[0].pr: must be a pull request number, such as 113"],
+    ["a number written #113", `{ date: 2026-12-15, pr: "#113", ${SUMMARY} }`, "readjustments[0].pr: must be a pull request number, such as 113"],
+    ["pull request 0", `{ date: 2026-12-15, pr: 0, ${SUMMARY} }`, "readjustments[0].pr: must be a pull request number, such as 113"],
+    ["a missing English summary", "{ date: 2026-12-15, pr: 1, summary: { fr: Un flux de moins } }", "readjustments[0].summary.en: "],
+    ["an unknown field", `{ date: 2026-12-15, pr: 1, ${SUMMARY}, reason: noise }`, "readjustments[0].reason: unknown field"],
+    [
+      "the same pull request twice",
+      `{ date: 2026-12-15, pr: 1, ${SUMMARY} }\n  - { date: 2026-12-16, pr: 1, ${SUMMARY} }`,
+      "readjustments[1].pr: duplicate pull request 1",
+    ],
+  ])("rejects %s", async (_case, fields, expected) => {
+    await expect(load(entry(fields))).rejects.toThrow(expected);
+  });
+});
+
 describe("excluded terms", () => {
   it("accepts a list in the pack and in a source, whatever the filter of the source", async () => {
     const pack = await load("exclude: [shares, stock*]\n", "    filter: all\n    exclude: [nightly]\n");

@@ -6,13 +6,15 @@ import { cache, Suspense } from "react";
 import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { PublicSourceList, type PublicSourceEntry } from "@/components/public-source-list";
+import { ReadjustmentList } from "@/components/readjustment-list";
 import { pageFrame, pageTitle, sectionLabel } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
-import { axisKeywords, formatRate, groupPublicSources } from "@/public/method";
+import { axisKeywords, formatDay, formatRate, groupPublicSources, readjustmentEntries } from "@/public/method";
 import { parsePackId, publicCalendarPath, publicMethodPath, publicSelectionPath } from "@/public/params";
 import { getPublicPack, listPublicSources, type PublicSource } from "@/public/queries";
+import { getReadjustmentLog } from "@/sources/readjustment-log";
 
 type Props = {
   params: Promise<{ locale: string; id: string }>;
@@ -43,8 +45,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * How a pack is built, readable without an account: its question, its axes and its sources, with the share of
- * each source's items that members kept. Like the other public pages, the header is static and the pack is
- * read at request time, so a new decision moves the rates at once.
+ * each source's items that members kept, then the log of what changed in the sources and why. Like the other
+ * public pages, the header is static and the pack is read at request time, so a new decision moves the rates at once.
  */
 export default async function PublicMethodPage({ params }: Props) {
   const locale = await getLocale();
@@ -68,7 +70,8 @@ async function MethodContent({ params }: Props) {
   const t = await getTranslations({ locale, namespace: "PublicMethod" });
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
   const name = localized(pack.config.name, locale);
-  const { categories, removed } = groupPublicSources(await listPublicSources(getDb(), pack.id));
+  const [sources, log] = await Promise.all([listPublicSources(getDb(), pack.id), getReadjustmentLog(getDb(), pack)]);
+  const { categories, removed } = groupPublicSources(sources);
   const sourceCount = categories.reduce((total, group) => total + group.sources.length, 0);
 
   // What a source shows: the facts that say what it is, then what was kept of it. Never its owner or errors.
@@ -140,6 +143,11 @@ async function MethodContent({ params }: Props) {
         <p className="mt-0 mb-1.5 text-[0.9375rem] text-muted tabular-nums">
           {t("sourceCount", { sources: sourceCount, categories: categories.length })}
         </p>
+        {pack.config.readjusted ? (
+          <p data-readjusted className="mt-0 mb-1.5 text-[0.9375rem]">
+            {t("readjusted", { date: formatDay(pack.config.readjusted, locale) })}
+          </p>
+        ) : null}
         <p className="mt-0 mb-1.5 text-[0.9375rem]">{t("rateHelp")}</p>
         <p className="mt-0 mb-8 text-[0.9375rem]">{t("methodHelp")}</p>
 
@@ -155,6 +163,20 @@ async function MethodContent({ params }: Props) {
             <PublicSourceList sources={sources.map((source) => entryOf(source))} />
           </section>
         ))}
+      </section>
+
+      <section aria-labelledby="method-readjustments" data-readjustments className="mb-12 max-w-measure">
+        <h2 id="method-readjustments" className="mt-0 mb-2 text-[2rem]">
+          {t("readjustments")}
+        </h2>
+        {log.length === 0 ? (
+          <p className="m-0 text-[0.9375rem] text-muted">{t("noReadjustments")}</p>
+        ) : (
+          <>
+            <p className="mt-0 mb-4 text-[0.9375rem]">{t("readjustmentsIntro")}</p>
+            <ReadjustmentList entries={readjustmentEntries(log, locale, t)} />
+          </>
+        )}
       </section>
 
       {removed.length > 0 ? (

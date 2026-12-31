@@ -1,4 +1,10 @@
+import type { ReadjustmentEntry } from "@/components/readjustment-list";
+import { localized } from "@/inbox/format";
 import { CATEGORIES, type SourceConfig } from "@/packs/schema";
+import { retentionRate } from "@/sources/decisions";
+import { REMOVED_WINDOW_DAYS, type ReadjustmentLogEntry, type RemovedSource } from "@/sources/readjustment-log";
+import { formatKeyDate } from "./calendar";
+import { pullRequestUrl } from "./params";
 import type { PublicSource } from "./queries";
 
 type Category = SourceConfig["category"];
@@ -60,4 +66,58 @@ export function axisKeywords(
   // A final `*` matches any ending in the pack files; readers see it as an ellipsis, "agent…".
   const examples = unique.slice(0, max).map((keyword) => keyword.replace(/\*$/, "…"));
   return { count: unique.length, examples, more: unique.length - examples.length };
+}
+
+/** The messages of the method page that the log uses. */
+type Translate = (
+  key: "counts" | "pullRequest" | "removedRate" | "removedSilent" | "removedUnsorted" | "sourcesAdded" | "sourcesRemoved",
+  values: Record<string, string | number>,
+) => string;
+
+/** A `YYYY-MM-DD` day for the locale, such as "Dec 15, 2026". */
+export function formatDay(day: string, locale: string): string {
+  return formatKeyDate({ start: day, end: day }, locale);
+}
+
+/**
+ * What a removed source gave in its last days, in words. There is a rate only when members sorted something: a
+ * source that gave nothing, or whose items nobody sorted, must not read as "0 %".
+ */
+function removedDetail(source: RemovedSource, locale: string, t: Translate): string {
+  const days = REMOVED_WINDOW_DAYS;
+  const { retained, sorted } = source;
+  const rate = retentionRate({ retained, discarded: sorted - retained });
+  if (rate === null) {
+    return t(source.collected ? "removedUnsorted" : "removedSilent", { days });
+  }
+  return t("removedRate", { days, rate: formatRate(rate, locale), counts: t("counts", { retained, sorted }) });
+}
+
+/** The log of the readjustments in the words of the method page. */
+export function readjustmentEntries(
+  log: readonly ReadjustmentLogEntry[],
+  locale: string,
+  t: Translate,
+): ReadjustmentEntry[] {
+  return log.map(({ day, notes, added, removed }) => {
+    const changes: ReadjustmentEntry["changes"] = [
+      { kind: "added", label: t("sourcesAdded", { count: added.length }), sources: added.map(({ id, name }) => ({ id, name })) },
+      {
+        kind: "removed",
+        label: t("sourcesRemoved", { count: removed.length }),
+        sources: removed.map((source) => ({ id: source.id, name: source.name, detail: removedDetail(source, locale, t) })),
+      },
+    ];
+    return {
+      day,
+      dateLabel: formatDay(day, locale),
+      notes: notes.map(({ pr, summary }) => ({
+        pr,
+        summary: localized(summary, locale),
+        href: pullRequestUrl(pr),
+        linkText: t("pullRequest", { number: String(pr) }),
+      })),
+      changes: changes.filter((change) => change.sources.length > 0),
+    };
+  });
 }

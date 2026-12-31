@@ -96,6 +96,15 @@ const keyDate = z
     }
   });
 
+const PULL_REQUEST_NUMBER = "must be a pull request number, such as 113";
+
+/** One readjustment of the pack: the day its pull request was merged, its number and what it changed. */
+const readjustment = z.strictObject({
+  date: isoDay,
+  pr: z.number(PULL_REQUEST_NUMBER).int(PULL_REQUEST_NUMBER).positive(PULL_REQUEST_NUMBER),
+  summary: localized,
+});
+
 export const packConfigSchema = z
   .strictObject({
     id: slug,
@@ -105,6 +114,19 @@ export const packConfigSchema = z
     question: localized.optional(),
     /** The day the sources were last readjusted, updated by the readjustment pull request. */
     readjusted: isoDay.optional(),
+    /** Why the sources changed, for the log of the method page; optional for the same reason as `dates`. */
+    readjustments: z
+      .array(readjustment)
+      .superRefine((entries, ctx) => {
+        const seen = new Set<number>();
+        entries.forEach((entry, index) => {
+          if (seen.has(entry.pr)) {
+            ctx.addIssue({ code: "custom", path: [index, "pr"], message: `duplicate pull request ${entry.pr}` });
+          }
+          seen.add(entry.pr);
+        });
+      })
+      .optional(),
     terms: z.array(term).min(1, "must contain at least one term"),
     /** Terms that reject an entry of any source, even one that matches; optional for the same reason as `dates`. */
     exclude: z.array(term).optional(),
@@ -236,6 +258,7 @@ export const sourcesFileSchema = z.strictObject({
 export type AxisConfig = z.output<typeof axis>;
 export type PackConfig = z.output<typeof packConfigSchema>;
 export type KeyDate = z.output<typeof keyDate>;
+export type Readjustment = z.output<typeof readjustment>;
 export type SourceConfig = z.output<typeof source>;
 export type RssSourceConfig = Extract<SourceConfig, { type: "rss" }>;
 export type SecFilingsSourceConfig = Extract<SourceConfig, { type: "sec-filings" }>;

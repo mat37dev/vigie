@@ -37,7 +37,8 @@ An item has one of four states: `new` (in the inbox), `filtered` (kept for 90 da
 | `name` | `{ fr, en }` | yes | display | Name of the pack, shown on the inbox tabs and the sources page. |
 | `description` | `{ fr, en }` | yes | descriptive | One or two sentences on what the pack watches. |
 | `question` | `{ fr, en }` | no | display | The question the watch answers, shown at the top of the pack's pages and of its card on the home page. Without it, they show the description. |
-| `readjusted` | `YYYY-MM-DD` | no | display | The day the sources were last readjusted. Update it in the pull request of each readjustment: the private area reminds the next one a month later. |
+| `readjusted` | `YYYY-MM-DD` | no | display | The day the sources were last readjusted. Update it in the pull request of each readjustment: the private area reminds the next one a month later, and the method page shows it. |
+| `readjustments` | list | no | display | What each readjustment changed and why, shown in the log of the pack's method page. See [Readjustments](#readjustments). |
 | `terms` | list of strings | yes, at least one | behaviour | The gate: for a source with `filter: terms`, an entry must contain one of them. See [How terms match](#how-terms-match). |
 | `exclude` | list of strings | no | behaviour | Terms that reject an entry of any source of the pack, even one that matches `terms` or comes from a source with `filter: all`. Same rules as `terms`. See [Excluding terms](#excluding-terms). |
 | `axes` | list | yes (may be empty) | behaviour | Themes the pack is split into. Axis ids are unique within the pack. |
@@ -90,6 +91,37 @@ dates:
 This extends the `home-gardening` pack of [the example below](#a-small-example): `sowing` is one of its axes.
 
 `packs:validate` reports a date written another way (`dates[0].date: must be a date written YYYY-MM-DD`), a day that does not exist (`is not a real date`), a date with both forms or neither, a `start` without an `end`, an `end` before the `start`, a duplicate id, and an axis the pack does not have (`dates[0].axis: unknown axis "design", must be one of the pack axes`).
+
+### Readjustments
+
+The public method page of a pack lists what changed in its sources, the newest first. The sources added and removed, and their dates, come from the database: they show without writing anything here. `readjustments` adds the reason. Each entry is one pull request:
+
+| Field | Type | Required | Effect | Description |
+|---|---|---|---|---|
+| `date` | day | yes | display | The day the pull request is merged, `YYYY-MM-DD`, without quotes. |
+| `pr` | number | yes | display | The number of the pull request, without `#`; the log links to it. A number appears once in the list. |
+| `summary` | `{ fr, en }` | yes | display | What changed and why, in a sentence or two. It is public. |
+
+```yaml
+readjusted: 2027-04-02
+readjustments:
+  - date: 2027-04-02
+    pr: 42
+    summary:
+      fr: Retrait du forum, dont rien n'a été gardé en un mois.
+      en: The forum is removed, nothing was kept from it in a month.
+```
+
+The number is only known once the pull request is open: add the entry in a second commit.
+
+How the log is built:
+
+- Days are days in Paris. The sources added on the first day of the pack are its creation, not a readjustment.
+- The database dates a change at the collection that follows the merge. A change is put under the latest entry of its day or of the two days before; without one, it is listed on its own day, with no reason. Several entries of one day are shown together, with the sources of that day.
+- An entry with no source added or removed is shown with its summary: use it for a change of terms or keywords.
+- A source put back with the same `id` loses its removal date, so the removal leaves the log: the entry stays, and a new one can say that the source is back.
+- A removed source shows its keep rate over its last 30 days, the day of the removal included: the items kept, divided by those kept and discarded, by the date of the decision. When nothing was sorted, or nothing received, the log says so instead of giving a rate.
+- The sources removed because the whole pack was archived are not listed.
 
 ## `sources.yml`
 
@@ -358,7 +390,7 @@ The collector copies the pack files into the database before every run, so the f
 |---|---|
 | Edit the `name`, `url`, `cik`, `forms`, `symbol`, `threshold`, `query`, `points`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with. |
 | Rename a source `id` | The new id is a new source with no history; the old one is marked removed. Items stay attached to the old source. As both feeds return the same addresses, nothing is stored twice. |
-| Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page. Its items stay in the inbox. |
+| Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page and in the [log of the readjustments](#readjustments). Its items stay in the inbox. |
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |
 | Add, change or remove a key date | Shown on the calendar page and in the feed after the next run. Subscribed calendar apps update the event with the same `id` at their next refresh. |
 | Change `terms`, `exclude`, keywords or axes | Applies to the entries collected from then on. Stored items are not re-evaluated by the collector: a `new` item stays in the inbox with its axes, an axis that no longer exists is shown on old items under its id. A `filtered` item is promoted only if a feed returns it again and it now passes. To apply the change to the stored items too, run `npm run packs:refilter`, see below. |

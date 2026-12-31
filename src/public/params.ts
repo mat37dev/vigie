@@ -6,6 +6,14 @@ import { firstValue } from "@/inbox/params";
 import type { PackConfig } from "@/packs/schema";
 import { parseAxis, parseLang, parsePeriod, parseTag, type RetainedFilters } from "@/retained/params";
 
+/** The project's repository, where the packs are changed by pull request. */
+export const REPOSITORY = "https://github.com/mat37dev/vigie";
+
+/** The address of a pull request of the project. */
+export function pullRequestUrl(number: number): string {
+  return `${REPOSITORY}/pull/${number}`;
+}
+
 /**
  * The filters of a public pack page: those of the Retained page that say something about the items. The
  * author and review filters stay private, so a public address never carries them.
