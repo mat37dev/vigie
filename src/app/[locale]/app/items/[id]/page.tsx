@@ -107,6 +107,9 @@ export default async function SheetPage({ params, searchParams }: Props) {
           <>
             <p className="mt-0 mb-6">{t(item.state === "retained" ? "introEdit" : "introKeep")}</p>
             <SheetForm
+              // Next.js keeps a page left in memory: another member who signs in must not find what was typed there.
+              key={user.id}
+              memberId={user.id}
               mode={item.state === "retained" ? "edit" : "keep"}
               locale={locale}
               itemId={item.id}

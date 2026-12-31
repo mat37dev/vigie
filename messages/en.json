@@ -420,6 +420,7 @@
     "submitKeep": "Keep",
     "submitEdit": "Save",
     "saving": "Saving…",
+    "saveHint": "Ctrl+S (Cmd+S on a Mac) works like the “{button}” button. What is not saved is kept in this browser until you sign out.",
     "returnToInbox": "Put back in the inbox",
     "cancel": "Cancel",
     "errorPrefix": "Error:",

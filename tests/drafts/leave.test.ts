@@ -1,5 +1,6 @@
+import { redirect } from "next/navigation";
 import { describe, expect, it } from "vitest";
-import { isSaveShortcut, leavesPage } from "@/drafts/leave";
+import { isSaveShortcut, leavesPage, redirectsTo } from "@/drafts/leave";
 
 const here = "https://vigie.example/fr/app/articles/4";
 const link = (href: string, extra: { target?: string; download?: boolean } = {}) => ({ href, target: "", download: false, ...extra });
@@ -44,5 +45,28 @@ describe("isSaveShortcut", () => {
     // AltGr+S writes a letter on some keyboards, and reports Ctrl+Alt.
     expect(press("s", { ctrlKey: true, altKey: true })).toBe(false);
     expect(press("d", { ctrlKey: true })).toBe(false);
+  });
+});
+
+describe("redirectsTo", () => {
+  // Thrown by Next.js itself: a new version that writes its redirects another way must fail here.
+  const redirection = (path: string) => {
+    try {
+      redirect(path);
+    } catch (error) {
+      return error;
+    }
+  };
+
+  it("knows the page a save leads to, whatever its search", () => {
+    expect(redirectsTo(redirection("/fr/app/inbox"), "/fr/app/inbox")).toBe(true);
+    expect(redirectsTo(redirection("/fr/app/inbox?pack=a;b&q=%C3%A9"), "/fr/app/inbox?pack=a;b&q=é")).toBe(true);
+  });
+
+  it("is false for the login page, and for what is not a redirect", () => {
+    expect(redirectsTo(redirection("/fr/login"), "/fr/app/inbox")).toBe(false);
+    expect(redirectsTo(new Error("network"), "/fr/app/inbox")).toBe(false);
+    expect(redirectsTo(Object.assign(new Error("x"), { digest: "123" }), "/fr/app/inbox")).toBe(false);
+    expect(redirectsTo(undefined, "/fr/app/inbox")).toBe(false);
   });
 });

@@ -1,13 +1,15 @@
 /*
- * The local drafts of the article and digest forms: what a member typed and has not saved, kept in the storage of
- * the browser so that a closed tab, a crash or an expired session loses nothing. A draft is only ever offered back,
+ * The local drafts of the article, digest and sheet forms: what a member typed and has not saved, kept in the storage
+ * of the browser so that a closed tab, a crash or an expired session loses nothing. A draft is only ever offered back,
  * never applied by itself. The storage may be full, forbidden or hold anything: no function here throws for it.
  */
 
-/** The fields of a form, as text; a field the form does not send is null. */
-export type DraftValues = Record<string, string | string[] | null>;
+type DraftValue = string | string[] | boolean | null;
 
-export type DraftKind = "article" | "digest" | "new-article";
+/** The fields of a form, as text, a box as a flag; a field the form does not send is null. */
+export type DraftValues = Record<string, DraftValue>;
+
+export type DraftKind = "article" | "digest" | "new-article" | "sheet";
 
 type Draft<V> = {
   /** The version of the document the text starts from, see `versionOf`. */
@@ -42,7 +44,7 @@ export function draftKey(memberId: string, kind: DraftKind, id: number | string)
 }
 
 /** The value as the server keeps it: `\n` line ends, no outer spaces. Two texts that differ only there are the same. */
-function plain(value: string | string[] | null): string | string[] | null {
+function plain(value: DraftValue): DraftValue {
   return typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim() : value;
 }
 
@@ -82,8 +84,8 @@ function readValues<V extends DraftValues>(stored: unknown, like: V): V | null {
         return null;
       }
       values[name] = value;
-    } else if (typeof value === "string") {
-      values[name] = value;
+    } else if (typeof value === typeof expected) {
+      values[name] = value as string | boolean;
     } else {
       return null;
     }
@@ -219,6 +221,18 @@ export class DraftKeeper<V extends DraftValues> {
     this.#awaitsVersion = changed;
     this.#putBackOffer();
     this.keep(values);
+  }
+
+  /**
+   * The server accepted a save of `saved`, and leads to another page: the draft is erased. What was typed since is
+   * stored by the `keep` of the page that closes. The version just saved is not awaited as in `answered`: this form
+   * may show again much later, or never, and then starts again from what the server holds.
+   */
+  savedAndLeft(saved: V, published: boolean): void {
+    this.#saved = saved;
+    this.#version = this.#base = versionOf(saved, published);
+    this.#offer = null;
+    this.#putBackOffer();
   }
 
   /**

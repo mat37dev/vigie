@@ -241,6 +241,54 @@ describe("DraftKeeper", () => {
     expect(next.offer?.outdated).toBe(true);
   });
 
+  it("erases the draft of a save that leads to another page, and shows what the server holds at the next visit", () => {
+    const keeper = open();
+    keeper.open(saved);
+    keeper.keep(typed);
+    keeper.savedAndLeft(typed, false);
+    // The page closes: what it still shows is saved.
+    keeper.keep(typed);
+    expect(storage.length).toBe(0);
+
+    // Shown again later: another member saved it meanwhile, even back to the version this form first had.
+    expect(keeper.refreshed(typed, false, typed)).toBe(false);
+    expect(keeper.refreshed(later, false, typed)).toBe(true);
+    keeper.savedAndLeft(typed, false);
+    expect(keeper.refreshed(later, false, typed)).toBe(true);
+  });
+
+  it("keeps what was typed while a save that leads to another page was on its way", () => {
+    const keeper = open();
+    keeper.open(saved);
+    const more = { ...typed, body: "One, two and three" };
+    keeper.savedAndLeft(typed, false);
+    // The page closes.
+    keeper.keep(more);
+
+    const next = open(typed);
+    next.open(typed);
+    expect(next.offer?.outdated).toBe(false);
+    expect(next.restore()).toEqual(more);
+  });
+
+  it("keeps the boxes of a form, ticked or not", () => {
+    const sheet = { summary: "", evidence: false, freshness: true };
+    const openSheet = () => new DraftKeeper<typeof sheet>(() => storage, KEY, sheet, false, () => clock);
+    const keeper = openSheet();
+    keeper.open(sheet);
+    expect(keeper.isDirty({ ...sheet, evidence: true })).toBe(true);
+    keeper.keep({ ...sheet, evidence: true, freshness: false });
+
+    const next = openSheet();
+    next.open(sheet);
+    expect(next.restore()).toEqual({ summary: "", evidence: true, freshness: false });
+
+    storage.setItem(KEY, JSON.stringify({ base: "a", savedAt: 1, values: { ...sheet, evidence: "yes" } }));
+    const unreadable = openSheet();
+    unreadable.open(sheet);
+    expect(unreadable.offer).toBeNull();
+  });
+
   it("never fails when the storage is full, and says the draft is not kept", () => {
     storage.full = true;
     const keeper = open();

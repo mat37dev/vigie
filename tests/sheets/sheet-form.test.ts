@@ -18,6 +18,7 @@ const messages = JSON.parse(readFileSync(join(process.cwd(), "messages", "en.jso
 
 function render(overrides: Partial<SheetFormProps> = {}): string {
   const props: SheetFormProps = {
+    memberId: "ada",
     mode: "keep",
     locale: "en",
     itemId: 12,
@@ -112,5 +113,26 @@ describe("SheetForm", () => {
 
     expect(markup).not.toContain('role="alert"');
     expect(markup).not.toContain("aria-invalid");
+  });
+
+  it("saves with the keyboard through its main button, and says so", () => {
+    for (const [mode, name] of [["keep", "Keep"], ["edit", "Save"]] as const) {
+      const markup = render({ mode });
+
+      expect(markup).toMatch(new RegExp(`<button(?=[^>]*name="intent")(?=[^>]*value="save")[^>]*>${name}<`));
+      expect(markup).toContain(`works like the “${name}” button`);
+    }
+  });
+
+  it("puts the item back with a form of its own, which sends no field of the sheet and asks before leaving", () => {
+    const markup = render({ mode: "edit" });
+    const form = /<form[^>]*id="sheet-return"[^>]*>.*?<\/form>/.exec(markup)?.[0] ?? "";
+
+    expect(form).toContain("data-leaves");
+    expect(form).toContain('name="item" value="12"');
+    expect(form).toContain('name="returnTo"');
+    expect(form).not.toContain("summary");
+    expect(markup).toMatch(/<button[^>]*form="sheet-return"[^>]*>Put back in the inbox</);
+    expect(render()).not.toContain("sheet-return");
   });
 });

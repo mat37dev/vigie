@@ -57,7 +57,7 @@ export function sheetFormFromSheet(sheet: StoredSheet): SheetFormValues {
   };
 }
 
-/** The values a form submitted, sent back with a refused sheet so that nothing typed is lost. */
+/** The values a form holds, or submitted. */
 export function sheetFormFromData(formData: FormData): SheetFormValues {
   const text = (name: string) => {
     const value = formData.get(name);

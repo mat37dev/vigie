@@ -13,7 +13,7 @@ import {
   useState,
 } from "react";
 import { DraftKeeper, type DraftOffer, type DraftValues } from "@/drafts/keeper";
-import { isSaveShortcut, leavesPage, samePage } from "@/drafts/leave";
+import { isSaveShortcut, leavesPage, redirectsTo, samePage } from "@/drafts/leave";
 import { useReady } from "./use-ready";
 
 /** How often what is typed is stored, in milliseconds. */
@@ -33,6 +33,8 @@ type Options<V extends DraftValues, S extends { status: string; values: V }> = {
   /** The document as the server holds it, with the fields the form sends. The same object until the page brings another. */
   saved: V;
   published?: boolean;
+  /** The page the server leads to once it has saved, for a form that does not stay on its own. */
+  savedLeadsTo?: string;
   /** Reads the fields of the form. */
   read: (formData: FormData) => V;
 };
@@ -66,7 +68,8 @@ export type FormDraft<V, S> = {
  * what is typed while a save is on its way stays.
  *
  * Leaving is noticed at the document, not with the `onNavigate` of each link, so that no link can be forgotten:
- * - a link of the site, and the sign-out button: a question, asked before the router or the form gets the event;
+ * - a link of the site, the sign-out button, and a form marked `data-leaves`: a question, asked before the router or
+ *   the form gets the event;
  * - back and forward: the same question where the browser has the Navigation API and lets the move be cancelled;
  * - closing, reloading, or another site: the browser's own question.
  * A second Back in a row, and a browser without that API, cannot be stopped: the draft makes up for it.
@@ -76,13 +79,19 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
   storageKey,
   saved,
   published = false,
+  savedLeadsTo,
   read,
 }: Options<V, S>): FormDraft<V, S> {
   const t = useTranslations("Drafts");
+  const [keeper] = useState(() => new DraftKeeper<V>(() => window.localStorage, storageKey, saved, published));
   const [state, send, pending] = useActionState<S | Failed | null, FormData>(async (_previous, formData) => {
     try {
       return await action(null, formData);
     } catch (error) {
+      if (savedLeadsTo !== undefined && redirectsTo(error, savedLeadsTo)) {
+        // Saved: said before the router closes this page, which stores what the form still has unsaved.
+        keeper.savedAndLeft(read(formData), published);
+      }
       // A redirect (the session expired) goes on; anything else would replace the page, and the text, by an error.
       unstable_rethrow(error);
       return { status: "failed" };
@@ -91,7 +100,6 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
 
   const ready = useReady();
   const formRef = useRef<HTMLFormElement>(null);
-  const [keeper] = useState(() => new DraftKeeper<V>(() => window.localStorage, storageKey, saved, published));
   const [start, setStart] = useState({ round: 0, values: saved });
   const [offer, setOffer] = useState<DraftOffer | null>(null);
   const [outcome, setOutcome] = useState<"restored" | "discarded" | null>(null);
@@ -184,6 +192,11 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
         if (!save || !isSaveShortcut(event)) {
           return;
         }
+        // Typing in another form of the page, such as a review note: this save is not the one asked for.
+        const typedIn = event.target instanceof Element ? event.target.closest("form") : null;
+        if (typedIn && typedIn !== form) {
+          return;
+        }
         event.preventDefault();
         if (!sending.current && !event.repeat) {
           shortcut.current = true;
@@ -207,7 +220,11 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
     document.addEventListener(
       "submit",
       (event) => {
-        if (event.target instanceof HTMLFormElement && event.target.hasAttribute("data-sign-out") && !mayLeave(form, true)) {
+        if (!(event.target instanceof HTMLFormElement)) {
+          return;
+        }
+        const signingOut = event.target.hasAttribute("data-sign-out");
+        if ((signingOut || event.target.hasAttribute("data-leaves")) && !mayLeave(form, signingOut)) {
           stop(event);
         }
       },

@@ -28,12 +28,8 @@ import {
   type SheetCommandInput,
   type SheetCommandResult,
 } from "@/sheets/commands";
-import { type SheetFormValues, sheetFormFromData } from "@/sheets/form";
 import { readSheetForm } from "@/sheets/input";
 import { safeReturnTo } from "@/sheets/paths";
-
-/** What a sheet action gives back to its form: the result, and on failure the values the member typed. */
-export type SheetActionState = SheetCommandResult & { values?: SheetFormValues };
 
 function deps(): CommandDeps {
   return { db: getDb(), getUser: async () => getSessionUser(await headers()) };
@@ -77,20 +73,19 @@ function goBack(result: { status: string }, formData: FormData, locale: string):
 
 /**
  * Runs a sheet command. A saved sheet goes back to the form's `returnTo`, when it sends one; otherwise the
- * result is returned, with the submitted values when the sheet was not saved, so the form can show the
- * error codes next to the fields without losing what was typed. Shaped for `useActionState`: the previous
- * state is not needed.
+ * result is returned, so the form can show the error codes next to the fields, which keep what was typed.
+ * Shaped for `useActionState`: the previous state is not needed.
  */
 async function finishSheet(
   command: (deps: CommandDeps, input: SheetCommandInput) => Promise<SheetCommandResult>,
   formData: FormData,
-): Promise<SheetActionState> {
+): Promise<SheetCommandResult> {
   const locale = parseLocale(formData.get("locale"));
   const input = { item: formData.get("item"), sheet: readSheetForm(formData) };
   const result = await changePublicPages(() => command(deps(), input));
   settle(result, locale);
   goBack(result, formData, locale);
-  return result.status === "done" ? result : { ...result, values: sheetFormFromData(formData) };
+  return result;
 }
 
 /** Discards an item of the inbox: it leaves the official feed, if it was there. */
@@ -155,12 +150,12 @@ export async function undo(_previous: UndoResult | null, formData: FormData): Pr
 }
 
 /** Keeps a new item with its qualification sheet. */
-export async function keep(_previous: SheetActionState | null, formData: FormData): Promise<SheetActionState> {
+export async function keep(_previous: SheetCommandResult | null, formData: FormData): Promise<SheetCommandResult> {
   return finishSheet(keepCommand, formData);
 }
 
 /** Rewrites the qualification sheet of a retained item. */
-export async function updateSheet(_previous: SheetActionState | null, formData: FormData): Promise<SheetActionState> {
+export async function updateSheet(_previous: SheetCommandResult | null, formData: FormData): Promise<SheetCommandResult> {
   return finishSheet(editSheetCommand, formData);
 }
 

@@ -2,8 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { type ReactNode, useActionState, useEffect, useRef, useState } from "react";
-import { keep, returnToInbox, type SheetActionState, updateSheet } from "@/app/[locale]/app/inbox/actions";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { keep, returnToInbox, updateSheet } from "@/app/[locale]/app/inbox/actions";
+import { draftKey } from "@/drafts/keeper";
 import {
   CRITERIA,
   IMPACT_CHOICES,
@@ -18,10 +19,16 @@ import {
   TEXT_FIELDS,
   type TextField,
 } from "@/sheets/fields";
-import { type SheetFormValues, sheetErrorMessage } from "@/sheets/form";
+import { type SheetFormValues, sheetErrorMessage, sheetFormFromData } from "@/sheets/form";
+import { DraftOffer } from "./draft-offer";
+import { SaveStatus } from "./save-status";
 import { button, buttonPrimary, textInput } from "./ui";
+import { useFormDraft } from "./use-form-draft";
+import { useReady } from "./use-ready";
 
 export type SheetFormProps = {
+  /** The signed-in member: a local draft is theirs alone. */
+  memberId: string;
   /** `keep` for a new item, `edit` for a retained one. */
   mode: "keep" | "edit";
   locale: string;
@@ -35,6 +42,12 @@ export type SheetFormProps = {
 };
 
 type Errors = Partial<Record<TextField, SheetErrorCode>>;
+
+/** What the server answers when it does not lead away. */
+type Answer = { status: "done" | "invalid" | "closed" | "forbidden"; errors?: Errors; values: SheetFormValues };
+
+/** The form that puts the item back, outside the sheet's own form. */
+const RETURN_FORM = "sheet-return";
 
 const block = "m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0";
 const label = "text-[0.9375rem] font-bold";
@@ -62,24 +75,29 @@ function describedBy(field: TextField, errors: Errors, extra: string[] = []): st
 }
 
 /**
- * The qualification sheet of an item. It posts to `keep` or `updateSheet`; a saved sheet is sent back to
- * `returnTo` by the server. A refused sheet comes back with its error codes and the values typed, which the
- * fields start again from. The score and the character count are rendered from those values and follow
- * what the member ticks and types; the focus moves to the list of errors.
+ * The qualification sheet of an item. It posts to `keep` or `updateSheet`; a saved sheet is sent back to `returnTo`
+ * by the server. A refused sheet comes back with its error codes, and the fields stay as they are; the focus moves to
+ * the list of errors. What is typed is kept as a local draft until it is saved, and Ctrl+S presses the main button.
  */
-export function SheetForm({ mode, locale, itemId, returnTo, axes, initial }: SheetFormProps) {
+export function SheetForm({ memberId, mode, locale, itemId, returnTo, axes, initial }: SheetFormProps) {
   const t = useTranslations("Sheet");
-  const [state, formAction, pending] = useActionState<SheetActionState | null, FormData>(
-    mode === "keep" ? keep : updateSheet,
-    null,
-  );
-  // Each answer of the server remounts the fields, so their values and counters start from what it sent back.
-  const [seen, setSeen] = useState(state);
-  const [round, setRound] = useState(0);
-  if (state !== seen) {
-    setSeen(state);
-    setRound(round + 1);
-  }
+  const draft = useFormDraft<SheetFormValues, Answer>({
+    action: async (_previous, formData) => {
+      const result = await (mode === "keep" ? keep : updateSheet)(null, formData);
+      return {
+        // "Unchanged" means that nothing was written, because the item is not in the expected state any more: what
+        // was typed is not saved, so its draft must stay.
+        status: result.status === "unchanged" ? "closed" : result.status,
+        errors: "errors" in result ? result.errors : undefined,
+        values: sheetFormFromData(formData),
+      };
+    },
+    storageKey: draftKey(memberId, "sheet", itemId),
+    saved: initial,
+    savedLeadsTo: returnTo,
+    read: sheetFormFromData,
+  });
+  const { formRef, onSubmit, state, pending, canSubmit, byShortcut, start } = draft;
 
   const alertRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -88,8 +106,7 @@ export function SheetForm({ mode, locale, itemId, returnTo, axes, initial }: She
     }
   }, [state]);
 
-  const values = state?.values ?? initial;
-  const errors: Errors = state?.status === "invalid" && "errors" in state ? state.errors : {};
+  const errors: Errors = state && "errors" in state && state.errors ? state.errors : {};
   const message = (field: TextField, code: SheetErrorCode) => {
     const { key, values: limits } = sheetErrorMessage(field, code);
     return t(key, limits);
@@ -101,51 +118,67 @@ export function SheetForm({ mode, locale, itemId, returnTo, axes, initial }: She
   const alert =
     errorList.length > 0
       ? t("errorSummary", { count: errorList.length })
-      : state?.status === "unchanged"
+      : state?.status === "closed"
         ? t("unchanged")
         : state && state.status !== "done"
           ? t("failed")
           : null;
 
+  const submitName = t(mode === "keep" ? "submitKeep" : "submitEdit");
+
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-7">
-      <input type="hidden" name="locale" value={locale} />
-      <input type="hidden" name="item" value={itemId} />
-      <input type="hidden" name="returnTo" value={returnTo} />
+    <>
+      <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-7">
+        <input type="hidden" name="locale" value={locale} />
+        <input type="hidden" name="item" value={itemId} />
+        <input type="hidden" name="returnTo" value={returnTo} />
 
-      {alert ? (
-        <div ref={alertRef} tabIndex={-1} role="alert" className="border-l-4 border-error bg-surface px-4 py-3">
-          <p className="m-0 font-bold text-error">{alert}</p>
-          {errorList.length > 0 ? (
-            <ul className="mt-1.5 mb-0 pl-5">
-              {errorList.map(({ field, text }) => (
-                <li key={field}>
-                  <a href={`#${controlId(field, axes)}`} className="text-error underline">
-                    {text}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
+        <DraftOffer {...draft} />
 
-      <SheetFields key={round} values={values} errors={errors} axes={axes} message={message} />
-
-      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
-        <button type="submit" disabled={pending} className={`${buttonPrimary} disabled:cursor-wait`}>
-          {pending ? t("saving") : t(mode === "keep" ? "submitKeep" : "submitEdit")}
-        </button>
-        {mode === "edit" ? (
-          <button type="submit" formAction={returnToInbox} formNoValidate disabled={pending} className={button}>
-            {t("returnToInbox")}
-          </button>
+        {alert ? (
+          <div ref={alertRef} tabIndex={-1} role="alert" className="border-l-4 border-error bg-surface px-4 py-3">
+            <p className="m-0 font-bold text-error">{alert}</p>
+            {errorList.length > 0 ? (
+              <ul className="mt-1.5 mb-0 pl-5">
+                {errorList.map(({ field, text }) => (
+                  <li key={field}>
+                    <a href={`#${controlId(field, axes)}`} className="text-error underline">
+                      {text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
         ) : null}
-        <Link href={returnTo} className="inline-flex min-h-11 items-center px-2 font-bold">
-          {t("cancel")}
-        </Link>
-      </div>
-    </form>
+
+        <SheetFields key={start.round} values={start.values} errors={errors} axes={axes} message={message} />
+
+        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
+          <button type="submit" name="intent" value="save" disabled={!canSubmit} className={`${buttonPrimary} disabled:cursor-wait disabled:opacity-60`}>
+            {pending ? t("saving") : submitName}
+          </button>
+          {mode === "edit" ? (
+            <button type="submit" form={RETURN_FORM} disabled={!canSubmit} className={`${button} disabled:cursor-wait disabled:opacity-60`}>
+              {t("returnToInbox")}
+            </button>
+          ) : null}
+          <Link href={returnTo} className="inline-flex min-h-11 items-center px-2 font-bold">
+            {t("cancel")}
+          </Link>
+          <p className="m-0 w-full text-sm text-muted">{t("saveHint", { button: submitName })}</p>
+        </div>
+        <SaveStatus text={byShortcut && pending ? t("saving") : null} />
+      </form>
+      {mode === "edit" ? (
+        // It does not save the sheet, so it asks first when something is typed.
+        <form id={RETURN_FORM} action={returnToInbox} data-leaves hidden>
+          <input type="hidden" name="locale" value={locale} />
+          <input type="hidden" name="item" value={itemId} />
+          <input type="hidden" name="returnTo" value={returnTo} />
+        </form>
+      ) : null}
+    </>
   );
 }
 
@@ -160,6 +193,8 @@ function SheetFields({ values, errors, axes, message }: FieldsProps) {
   const t = useTranslations("Sheet");
   const [score, setScore] = useState(() => sheetScore(values));
   const [length, setLength] = useState(values.summary.length);
+  // What is typed before the page is ready would not be counted, and could vanish.
+  const readOnly = !useReady();
   const invalid = (field: TextField) => (errors[field] ? true : undefined);
   const error = (field: TextField) => {
     const code = errors[field];
@@ -203,6 +238,7 @@ function SheetFields({ values, errors, axes, message }: FieldsProps) {
           name="summary"
           rows={3}
           defaultValue={values.summary}
+          readOnly={readOnly}
           aria-invalid={invalid("summary")}
           aria-describedby={describedBy("summary", errors, ["sheet-summary-count"])}
           onChange={(event) => setLength(event.currentTarget.value.length)}
@@ -303,6 +339,7 @@ function SheetFields({ values, errors, axes, message }: FieldsProps) {
           id="sheet-impactNote"
           name="impactNote"
           defaultValue={values.impactNote}
+          readOnly={readOnly}
           aria-invalid={invalid("impactNote")}
           aria-describedby={describedBy("impactNote", errors)}
           className={textInput}
@@ -339,6 +376,7 @@ function SheetFields({ values, errors, axes, message }: FieldsProps) {
           id="sheet-tags"
           name="tags"
           defaultValue={values.tags}
+          readOnly={readOnly}
           autoCapitalize="none"
           autoComplete="off"
           spellCheck={false}
@@ -361,6 +399,7 @@ function SheetFields({ values, errors, axes, message }: FieldsProps) {
           name="links"
           rows={3}
           defaultValue={values.links}
+          readOnly={readOnly}
           inputMode="url"
           autoCapitalize="none"
           autoComplete="off"
