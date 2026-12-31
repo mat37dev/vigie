@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { collectRuns, digests, itemSheets, type NewItemSheet, packs, sheetReviews, sources } from "@/db/schema";
+import { collectRuns, digests, itemSheets, type NewItemSheet, packs, sheetReviews, sources, sourceStats } from "@/db/schema";
 import { countToSort, getToday, memberPackIds } from "@/today/queries";
 import type { TodayTask } from "@/today/tasks";
 import { closeTestDb, createTestDb } from "../helpers/db";
@@ -228,6 +228,43 @@ describe("getToday", () => {
     await db.insert(collectRuns).values({ startedAt: new Date(TUESDAY.getTime() - HOUR), finishedAt: new Date(TUESDAY.getTime() - HOUR) });
     today = await getToday(db, ALICE, TUESDAY);
     expect(today.health.late).toBe(false);
+  });
+
+  describe("the sources to look at", () => {
+    const read = { firstSeenAt: new Date(TUESDAY.getTime() - 90 * DAY), lastRunAt: TUESDAY, lastSuccessAt: TUESDAY, lastStatus: "ok" } as const;
+    const down = { ...read, lastSuccessAt: new Date(TUESDAY.getTime() - 3 * DAY), lastStatus: "error", consecutiveFailures: 6 } as const;
+    const set = (id: string, fields: Partial<typeof sources.$inferInsert>) => db.update(sources).set(fields).where(eq(sources.id, id));
+    const sourceTask = async (member = ALICE) => (await getToday(db, member, TUESDAY)).tasks.filter((entry) => entry.kind === "sources");
+
+    it("gives no task when every source is fine, or only failed today", async () => {
+      await set("salesforce/news", { ...down, lastSuccessAt: new Date(TUESDAY.getTime() - DAY) });
+      expect(await sourceTask()).toEqual([]);
+    });
+
+    it("gives one task of the week for every source down or silent, in all the member's packs", async () => {
+      await set("salesforce/blog", down);
+      await set("salesforce/news", { ...read, showcase: true });
+      await set("design-web/blog", down);
+
+      expect(await sourceTask()).toEqual([{ kind: "sources", count: 2, down: 1, silent: 1, when: "week", done: false }]);
+      expect(await sourceTask({ id: "bruno", handle: "bruno" })).toMatchObject([{ count: 3, down: 2, silent: 1 }]);
+    });
+
+    it("mentions a silent source only when it feeds the official feed", async () => {
+      await set("salesforce/news", { ...read, showcase: false });
+      expect(await sourceTask()).toEqual([]);
+
+      await set("salesforce/news", { showcase: true });
+      expect(await sourceTask()).toMatchObject([{ count: 1, down: 0, silent: 1 }]);
+
+      await db.insert(sourceStats).values({ sourceId: "salesforce/news", day: "2026-12-14", filteredCount: 2 });
+      expect(await sourceTask()).toEqual([]);
+    });
+
+    it("leaves out a removed source", async () => {
+      await set("salesforce/news", { ...down, removedAt: TUESDAY });
+      expect(await sourceTask()).toEqual([]);
+    });
   });
 
   it("covers every pack for a member who owns no source", async () => {

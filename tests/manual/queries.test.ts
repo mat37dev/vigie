@@ -239,7 +239,7 @@ describe("an item added by hand", () => {
 
   it("is counted on the manual source in source health, which has no owner", async () => {
     await add();
-    const health = await listSourceHealth(db, "sf");
+    const health = await listSourceHealth(db, "sf", NOW);
     expect(health.find((source) => source.id === "sf/manual")).toMatchObject({
       name: "Manual",
       owner: "",
@@ -263,7 +263,7 @@ describe("an item added by hand", () => {
       owner: "octocat",
       filter: "terms",
     });
-    expect((await listSourceHealth(db, "sf")).map((source) => source.id)).toEqual(["sf/feed", "sf/zz", "sf/manual"]);
+    expect((await listSourceHealth(db, "sf", NOW)).map((source) => source.id)).toEqual(["sf/feed", "sf/zz", "sf/manual"]);
   });
 
   it("shows the source name typed among the retained items, and is filtered by its own language", async () => {

@@ -474,14 +474,26 @@
     "owner": "Responsable",
     "lastRun": "Dernier passage",
     "status": "Statut",
-    "error": "Erreur",
     "newItems": "À trier",
     "removed": "Retirée",
     "never": "Jamais",
     "statusOk": "OK",
     "statusError": "Erreur",
-    "yes": "Oui",
-    "manual": "Ajout manuel"
+    "manual": "Ajout manuel",
+    "lastItem": "Dernière info",
+    "statusDown": "En panne",
+    "statusSilent": "Muette",
+    "summary": "{count, plural, one {# source suivie} other {# sources suivies}}",
+    "summaryDown": "{count, plural, one {# en panne} other {# en panne}}",
+    "summarySilent": "{count, plural, one {# muette} other {# muettes}}",
+    "summaryFailing": "{count, plural, one {# en erreur au dernier essai} other {# en erreur au dernier essai}}",
+    "legend": "En panne : aucune lecture réussie depuis {down} jours ou plus. Muette : la source répond, mais n'a rien apporté depuis {silent} jours, ou jamais. Après {failures} échecs de suite, une source n'est plus essayée qu'une fois par jour au plus.",
+    "downFor": "{days, plural, one {Pas lue depuis # jour} other {Pas lue depuis # jours}}",
+    "neverRead": "{days, plural, one {Jamais lue, ajoutée il y a # jour} other {Jamais lue, ajoutée il y a # jours}}",
+    "failures": "{count, plural, one {# échec} other {# échecs de suite}}",
+    "silentFor": "{days, plural, one {Rien de nouveau depuis # jour} other {Rien de nouveau depuis # jours}}",
+    "neverGave": "{days, plural, one {Jamais rien donné en # jour} other {Jamais rien donné en # jours}}",
+    "nothingNew": "Tout est mis de côté ou en double"
   },
   "Readjustment": {
     "title": "Réajustement",
@@ -1003,6 +1015,12 @@
         "text": "Elle reprend les infos retenues depuis lundi. À publier d'ici dimanche, en français ou en anglais.",
         "doneText": "La synthèse de la semaine est publiée.",
         "action": "Rédiger"
+      },
+      "sources": {
+        "title": "{count, plural, one {Regarder # source} other {Regarder # sources}}",
+        "down": "{count, plural, one {# en panne depuis {days} jours ou plus.} other {# en panne depuis {days} jours ou plus.}}",
+        "silent": "{count, plural, one {# du fil officiel ne donne plus rien.} other {# du fil officiel ne donnent plus rien.}}",
+        "action": "Voir les sources"
       },
       "readjust": {
         "title": "Réajuster les sources {pack}",

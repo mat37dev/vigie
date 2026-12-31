@@ -23,9 +23,11 @@ function totalsLine(report: CollectReport): string {
   const { sources } = report;
   const sum = (pick: (source: CollectReport["sources"][number]) => number) =>
     sources.reduce((total, source) => total + pick(source), 0);
-  const failed = sources.filter((source) => source.status === "error").length;
+  const count = (status: CollectReport["sources"][number]["status"]) => sources.filter((source) => source.status === status).length;
+  const skipped = count("skipped");
   return (
-    `${sources.length} ${sources.length === 1 ? "source" : "sources"}: ${sources.length - failed} ok, ${failed} failed; ` +
+    `${sources.length} ${sources.length === 1 ? "source" : "sources"}: ${count("ok")} ok, ${count("error")} failed` +
+    `${skipped > 0 ? `, ${skipped} skipped` : ""}; ` +
     `fetched ${sum((s) => s.fetched)}, new ${sum((s) => s.inserted)}, filtered ${sum((s) => s.filtered)}, ` +
     `duplicates ${sum((s) => s.duplicates)}, known ${sum((s) => s.known)}, too old ${sum((s) => s.tooOld)}, dropped ${sum((s) => s.dropped)}`
   );

@@ -15,6 +15,7 @@ import { firstValue, inboxPath } from "@/inbox/params";
 import { firstName } from "@/public/members";
 import { listPublicPacks } from "@/public/queries";
 import { retainedPath } from "@/retained/params";
+import { DOWN_AFTER_DAYS } from "@/sources/health";
 import { readjustmentPath } from "@/sources/readjustment";
 import { getToday } from "@/today/queries";
 import { SORT_LATE_AFTER_DAYS, type TodayTask as Task } from "@/today/tasks";
@@ -71,6 +72,15 @@ export default async function TodayPage({ params, searchParams }: Props) {
     if (task.kind === "sort" && task.late) {
       return t("tasks.sort.late", { late: task.late, days: SORT_LATE_AFTER_DAYS });
     }
+    if (task.kind === "sources") {
+      const { down = 0, silent = 0 } = task;
+      return [
+        down > 0 ? t("tasks.sources.down", { count: down, days: DOWN_AFTER_DAYS }) : "",
+        silent > 0 ? t("tasks.sources.silent", { count: silent }) : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    }
     return t(`${key}.text`);
   };
   const actionOf = (task: Task): string => {
@@ -83,6 +93,8 @@ export default async function TodayPage({ params, searchParams }: Props) {
         return retainedPath(locale, { review: "todo" });
       case "digest":
         return digestsPath(locale, task.packId);
+      case "sources":
+        return `/${locale}/app/sources`;
       case "readjust":
         return readjustmentPath(locale, { pack: task.packId });
     }

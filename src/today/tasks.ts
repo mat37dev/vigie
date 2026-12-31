@@ -9,12 +9,15 @@ export const SORT_LATE_AFTER_DAYS = 4;
 /** The digest of the week joins the tasks of the day from this weekday on (Monday is 1, so Thursday). */
 export const DIGEST_DUE_FROM_WEEKDAY = 4;
 
-/** One task of the "Today" page. A pack task carries its pack; the review task covers every pack. */
+/** One task of the "Today" page. A pack task carries its pack; the review and sources tasks cover every pack. */
 export type TodayTask = {
-  kind: "sort" | "crossCheck" | "review" | "digest" | "readjust";
+  kind: "sort" | "crossCheck" | "review" | "digest" | "sources" | "readjust";
   count: number;
   /** For sorting: how many of the new items wait for longer than `SORT_LATE_AFTER_DAYS` days. */
   late?: number;
+  /** For the sources to look at: how many are down, and how many of the official feed are silent. */
+  down?: number;
+  silent?: number;
   packId?: string;
   /** For the readjustment: the day it falls, `YYYY-MM-DD`. */
   due?: string;

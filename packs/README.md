@@ -326,7 +326,7 @@ The canonical URL drops the fragment (`#...`), the parameters `utm_*`, `fbclid`,
 
 An entry that cannot be used is dropped: it has no link or no title (or a title that is only markup), or its link is not an `http` or `https` address (`mailto:`, `javascript:`, ...). Dropped entries are not stored; `npm run collect` and `packs:check` count them in a `dropped` column.
 
-A source that fails (HTTP error, timeout, not a feed, missing setting, ...) is reported and retried at the next run; the other sources are not affected.
+A source that fails (HTTP error, timeout, not a feed, missing setting, ...) is reported and retried at the next run; the other sources are not affected. After 5 failures in a row it is tried once a day at most, until it succeeds or its address changes.
 
 ### An item seen again
 

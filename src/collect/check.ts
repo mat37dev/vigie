@@ -1,4 +1,5 @@
 import type { Pack, SourceConfig } from "@/packs/schema";
+import { canLookDead } from "@/sources/health";
 import type { Connector } from "./connectors";
 import { buildRows, DAY_MS, describeError, mapWithLimit, SOURCE_CONCURRENCY } from "./run";
 
@@ -36,12 +37,9 @@ export type CheckDeps = {
   now: () => Date;
 };
 
-/**
- * Stale when no entry has a date, or the most recent one is more than `STALE_DAYS` old. Only a feed can look
- * dead: a source of events, such as filings or stock moves, is quiet by nature.
- */
+/** Stale when no entry has a date, or the most recent one is more than `STALE_DAYS` old, for a source that can look dead. */
 function isStale(source: SourceConfig, newest: Date | null, now: Date): boolean {
-  if (source.type !== "rss") return false;
+  if (!canLookDead(source.type)) return false;
   return newest === null || now.getTime() - newest.getTime() > STALE_DAYS * DAY_MS;
 }
 

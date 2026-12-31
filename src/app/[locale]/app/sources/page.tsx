@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { requireUser } from "@/auth/session";
+import { SPACED_AFTER_FAILURES } from "@/collect/backoff";
 import { getDb } from "@/db/client";
-import { errorPreview, formatDateTime, localized } from "@/inbox/format";
-import { listPacks, listSourceHealth } from "@/inbox/queries";
+import { errorPreview, formatDate, formatDateTime, localized } from "@/inbox/format";
+import { listPacks, listSourceHealth, type SourceHealth } from "@/inbox/queries";
 import { pageFrame, pageTitle } from "@/components/ui";
+import { DOWN_AFTER_DAYS, givesNothingNew, SILENT_AFTER_DAYS } from "@/sources/health";
 import { getLastCollectionAt, isCollectionLate } from "@/sources/last-collection";
 import { readjustmentPath } from "@/sources/readjustment";
 
@@ -17,6 +19,9 @@ const headBase = "border-b-2 border-ink px-3 py-2.5 align-top text-[0.8125rem] f
 const headCell = `${headBase} text-left`;
 const numHeadCell = `${headBase} text-right`;
 const status = "inline-flex items-center gap-1.5 whitespace-nowrap before:size-[0.5625rem] before:rounded-full before:bg-current";
+
+// Lines under a status or a date, in the same cell.
+const note = "mt-0.5 mb-0 text-sm text-muted";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -35,11 +40,13 @@ export default async function SourcesPage({ params }: Props) {
   const db = getDb();
 
   const lastCollectionAt = await getLastCollectionAt(db);
-  const collectionLate = isCollectionLate(lastCollectionAt, new Date());
+  const now = new Date();
+  const collectionLate = isCollectionLate(lastCollectionAt, now);
   const packs = await listPacks(db);
   const sections = await Promise.all(
-    packs.map(async (pack) => ({ pack, sources: await listSourceHealth(db, pack.id) })),
+    packs.map(async (pack) => ({ pack, sources: await listSourceHealth(db, pack.id, now) })),
   );
+  const anyFlagged = sections.some(({ sources }) => sources.some(({ state }) => state.kind === "down" || state.kind === "silent"));
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
@@ -55,48 +62,51 @@ export default async function SourcesPage({ params }: Props) {
           {t("collectionLate")}
         </p>
       ) : null}
+      {anyFlagged ? (
+        <p className="mt-6 mb-0 max-w-measure text-[0.9375rem] text-muted">
+          {t("legend", { down: DOWN_AFTER_DAYS, silent: SILENT_AFTER_DAYS, failures: SPACED_AFTER_FAILURES })}
+        </p>
+      ) : null}
       {sections.length === 0 ? <p>{t("noPacks")}</p> : null}
       {sections.map(({ pack, sources }) => (
         <section key={pack.id} className="mt-10 first-of-type:mt-0">
           <h2 className="mt-7 mb-3 text-[1.875rem]">{localized(pack.config.name, locale)}</h2>
+          <Summary sources={sources} />
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[0.9375rem]">
               <thead>
                 <tr>
                   <th scope="col" className={headCell}>{t("name")}</th>
-                  <th scope="col" className={headCell}>{t("owner")}</th>
-                  <th scope="col" className={headCell}>{t("lastRun")}</th>
                   <th scope="col" className={headCell}>{t("status")}</th>
-                  <th scope="col" className={headCell}>{t("error")}</th>
+                  <th scope="col" className={headCell}>{t("lastItem")}</th>
+                  <th scope="col" className={headCell}>{t("lastRun")}</th>
                   <th scope="col" className={numHeadCell}>
                     {t("newItems")}
                   </th>
-                  <th scope="col" className={headCell}>{t("removed")}</th>
+                  <th scope="col" className={headCell}>{t("owner")}</th>
                 </tr>
               </thead>
               <tbody>
                 {sources.map((source) => (
-                  <tr key={source.id}>
+                  <tr key={source.id} data-state={source.state.kind}>
                     <th scope="row" className={`${cell} font-bold`}>{source.manual ? t("manual") : source.name}</th>
+                    <td className={`${cell} min-w-48 wrap-anywhere`}>
+                      <Status source={source} />
+                    </td>
+                    <td className={cell}>
+                      <span className="whitespace-nowrap">
+                        {source.lastNewDay ? formatDate(new Date(`${source.lastNewDay}T12:00:00Z`), locale) : t("never")}
+                      </span>
+                      {source.state.kind !== "silent" && givesNothingNew(source) ? (
+                        <p className={note}>{t("nothingNew")}</p>
+                      ) : null}
+                    </td>
                     {/* The source of the items added by hand belongs to nobody and is never run. */}
-                    <td className={cell}>{source.owner || "—"}</td>
                     <td className={`${cell} whitespace-nowrap`}>
                       {source.lastRunAt ? formatDateTime(source.lastRunAt, locale) : source.manual ? "–" : t("never")}
                     </td>
-                    <td className={cell}>
-                      {source.lastStatus === "ok" ? (
-                        <span className={`${status} text-ok`}>{t("statusOk")}</span>
-                      ) : source.lastStatus === "error" ? (
-                        <span className={`${status} font-bold text-error`}>{t("statusError")}</span>
-                      ) : (
-                        "–"
-                      )}
-                    </td>
-                    <td className={`${cell} min-w-48 wrap-anywhere`}>
-                      <ErrorText error={source.lastError} />
-                    </td>
                     <td className={numCell}>{source.newCount}</td>
-                    <td className={cell}>{source.removed ? t("yes") : "–"}</td>
+                    <td className={cell}>{source.owner || "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -108,11 +118,60 @@ export default async function SourcesPage({ params }: Props) {
   );
 }
 
-/** A short first line; a longer error keeps its full text behind the native disclosure marker. Both are plain text. */
-function ErrorText({ error }: { error: string | null }) {
-  if (!error) {
+/** How many sources of the pack are read, then how many need a look, so the count is known without reading the table. */
+async function Summary({ sources }: { sources: SourceHealth[] }) {
+  const t = await getTranslations("Sources");
+  const read = sources.filter((source) => !source.removed && !source.manual);
+  const count = (kind: SourceHealth["state"]["kind"]) => read.filter((source) => source.state.kind === kind).length;
+  const [down, silent, failing] = [count("down"), count("silent"), count("failing")];
+  return (
+    <p className="mt-0 mb-3" data-summary>
+      {[
+        t("summary", { count: read.length }),
+        down > 0 ? t("summaryDown", { count: down }) : "",
+        silent > 0 ? t("summarySilent", { count: silent }) : "",
+        failing > 0 ? t("summaryFailing", { count: failing }) : "",
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </p>
+  );
+}
+
+/** The state of a source in a word (a removed one is not read any more, so it has no other), then since when, how many attempts failed in a row and the last error. */
+async function Status({ source }: { source: SourceHealth }) {
+  const t = await getTranslations("Sources");
+  const { state } = source;
+  if (source.removed) {
+    return <span className={`${status} text-muted`}>{t("removed")}</span>;
+  }
+  if (state.kind === "unread") {
     return "–";
   }
+  if (state.kind === "ok") {
+    return <span className={`${status} text-ok`}>{t("statusOk")}</span>;
+  }
+  const label = { down: t("statusDown"), silent: t("statusSilent"), failing: t("statusError") }[state.kind];
+  const details = [
+    state.kind === "down" ? t(state.never ? "neverRead" : "downFor", { days: state.days }) : "",
+    state.kind === "silent" ? t(state.never ? "neverGave" : "silentFor", { days: state.days }) : "",
+    source.failures > 0 ? t("failures", { count: source.failures }) : "",
+  ].filter(Boolean);
+  return (
+    <>
+      <span className={`${status} font-bold ${state.kind === "silent" ? "text-fmt-market" : "text-error"}`}>{label}</span>
+      {details.length > 0 ? <p className={note}>{details.join(" · ")}</p> : null}
+      {source.lastError ? (
+        <div className={note}>
+          <ErrorText error={source.lastError} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** A short first line; a longer error keeps its full text behind the native disclosure marker. Both are plain text. */
+function ErrorText({ error }: { error: string }) {
   const { preview, truncated } = errorPreview(error);
   if (!truncated) {
     return preview;

@@ -5,6 +5,7 @@ import { addDays, currentWeek, weekBounds } from "@/digests/week";
 import { DISPLAY_TIME_ZONE } from "@/i18n/config";
 import { todayIn } from "@/public/calendar";
 import { countToReview } from "@/reviews/queries";
+import { listSourceRecords, sourceState } from "@/sources/health";
 import { getLastCollectionAt, isCollectionLate } from "@/sources/last-collection";
 import type { DayCount } from "@/stats/queries";
 import { DIGEST_DUE_FROM_WEEKDAY, nextReadjustment, SORT_LATE_AFTER_DAYS, type TodayTask, weekdayOf } from "./tasks";
@@ -57,8 +58,8 @@ const countBy = (rows: Array<{ packId: string; count: number }>) => new Map(rows
 
 /**
  * What a member has to do today, in the order of the page: per pack, sorting, cross-checking, the digest of the
- * week and the readjustment, with one review task for all packs. Also how much they sorted each day of the
- * week, and the state of the watch over their packs.
+ * week and the readjustment, with one review task for all packs, and one task for all the sources to look at when
+ * there are any. Also how much they sorted each day of the week, and the state of the watch over their packs.
  */
 export async function getToday(db: Db, member: { id: string; handle: string }, now: Date): Promise<Today> {
   const packIds = await memberPackIds(db, member.handle);
@@ -68,7 +69,7 @@ export async function getToday(db: Db, member: { id: string; handle: string }, n
   const lateBefore = new Date(now.getTime() - SORT_LATE_AFTER_DAYS * DAY_MS);
   const inPacks = packIds.length > 0 ? inArray(items.packId, packIds) : sql`false`;
 
-  const [sortRows, crossRows, published, configs, toReview, rhythmRows, health] = await Promise.all([
+  const [sortRows, crossRows, published, configs, toReview, rhythmRows, sourceRecords] = await Promise.all([
     db
       .select({
         packId: items.packId,
@@ -102,8 +103,11 @@ export async function getToday(db: Db, member: { id: string; handle: string }, n
       .from(items)
       .where(and(eq(items.decidedBy, member.id), gte(items.decidedAt, start), lt(items.decidedAt, end)))
       .groupBy(sql`1`),
-    getHealth(db, packIds, now),
+    listSourceRecords(db, packIds),
   ]);
+  const watched = sourceRecords.filter((source) => source.removedAt === null && source.type !== "manual");
+  const failingSources = watched.filter((source) => source.lastStatus === "error").length;
+  const health = await getHealth(db, packIds, failingSources, now);
 
   const sorting = new Map(sortRows.map((row) => [row.packId, row]));
   const crossChecks = countBy(crossRows);
@@ -125,6 +129,14 @@ export async function getToday(db: Db, member: { id: string; handle: string }, n
   for (const packId of packIds) {
     const done = withDigest.has(packId);
     tasks.push({ kind: "digest", packId, count: done ? 0 : 1, when: digestWhen, done });
+  }
+  // One task however many they are. Repairing or replacing a source is rarely a matter of the day, and can take
+  // several: among the tasks of the day, it would keep them from ever being all done.
+  const states = watched.map((source) => ({ showcase: source.showcase, kind: sourceState(source, now).kind }));
+  const down = states.filter((source) => source.kind === "down").length;
+  const silent = states.filter((source) => source.kind === "silent" && source.showcase).length;
+  if (down + silent > 0) {
+    tasks.push({ kind: "sources", count: down + silent, down, silent, when: "week", done: false });
   }
   for (const packId of packIds) {
     const next = nextReadjustment(readjusted.get(packId), today);
@@ -149,16 +161,12 @@ export async function getToday(db: Db, member: { id: string; handle: string }, n
   return { packIds, tasks, rhythm, health };
 }
 
-async function getHealth(db: Db, packIds: string[], now: Date): Promise<TodayHealth> {
+async function getHealth(db: Db, packIds: string[], failingSources: number, now: Date): Promise<TodayHealth> {
   const lastCollectionAt = await getLastCollectionAt(db);
   if (packIds.length === 0) {
-    return { lastCollectionAt, late: isCollectionLate(lastCollectionAt, now), failingSources: 0, kept: 0, publishedDigests: 0 };
+    return { lastCollectionAt, late: isCollectionLate(lastCollectionAt, now), failingSources, kept: 0, publishedDigests: 0 };
   }
-  const [[failing], [kept], [published]] = await Promise.all([
-    db
-      .select({ count: sql<number>`count(*)::int` })
-      .from(sources)
-      .where(and(inArray(sources.packId, packIds), isNull(sources.removedAt), eq(sources.lastStatus, "error"))),
+  const [[kept], [published]] = await Promise.all([
     db
       .select({ count: sql<number>`count(*)::int` })
       .from(items)
@@ -171,7 +179,7 @@ async function getHealth(db: Db, packIds: string[], now: Date): Promise<TodayHea
   return {
     lastCollectionAt,
     late: isCollectionLate(lastCollectionAt, now),
-    failingSources: failing?.count ?? 0,
+    failingSources,
     kept: kept?.count ?? 0,
     publishedDigests: published?.count ?? 0,
   };
