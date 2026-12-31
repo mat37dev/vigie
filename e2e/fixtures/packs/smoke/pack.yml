@@ -19,4 +19,12 @@ decision:
     - /fr/items/999999
 terms:
   - smoke
-axes: []
+# A sheet needs an axis: without one, no item could be kept.
+axes:
+  - id: plume
+    name:
+      fr: Panache
+      en: Plume
+    keywords:
+      fr: [panache]
+      en: [plume]

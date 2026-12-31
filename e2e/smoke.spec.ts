@@ -197,6 +197,43 @@ test("the sources page lists the fixture source as ok, with the last collection"
 
 const localDrafts = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("vigie.draft:")));
 
+test("a sheet typed and not saved asks before leaving, is offered back, and Ctrl+S keeps the item", async () => {
+  await page.goto("/fr/app/inbox?pack=smoke");
+  await rowOf(second).getByRole("link", { name: fr.Inbox.keepItem.replace("{title}", second) }).click();
+  await expect(page).toHaveURL(/\/fr\/app\/items\/\d+/);
+  const address = page.url();
+  const summary = page.getByRole("textbox", { name: fr.Sheet.summary, exact: true });
+  await summary.fill("A summary");
+  await page.getByRole("checkbox", { name: fr.Sheet.criteria.evidence.label }).check();
+
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: fr.Sheet.cancel, exact: true }).click();
+  await expect(page).toHaveURL(address);
+  await expect(summary).toHaveValue("A summary");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.reload();
+  await expect(summary).toHaveValue("");
+  await page.getByRole("button", { name: fr.Drafts.restore }).click();
+  await expect(summary).toHaveValue("A summary");
+  await expect(page.getByRole("checkbox", { name: fr.Sheet.criteria.evidence.label })).toBeChecked();
+
+  // Refused: what is typed stays, and so does its draft.
+  await summary.press("Control+s");
+  await expect(page.getByRole("alert").filter({ hasText: fr.Sheet.errors.impactNote.required })).toBeFocused();
+  await expect(summary).toHaveValue("A summary");
+  expect(await localDrafts()).toHaveLength(1);
+
+  await page.getByRole("radio", { name: fr.Sheet.impacts.high }).check();
+  await page.getByLabel(fr.Sheet.impactNote).fill("It matters");
+  await page.getByRole("radiogroup", { name: fr.Sheet.axis }).getByRole("radio").first().check();
+  await summary.press("Control+s");
+
+  await expect(page).toHaveURL(/\/fr\/app\/inbox\?pack=smoke$/);
+  await expect(rowOf(second)).toHaveCount(0);
+  expect(await localDrafts()).toEqual([]);
+});
+
 test("an article typed and not saved asks before leaving, and is offered back", async () => {
   await page.goto("/fr/app/articles?pack=smoke");
   await page.getByLabel(fr.Articles.newTitleLabel).fill("Smoke article");

@@ -420,6 +420,7 @@
     "submitKeep": "Garder",
     "submitEdit": "Enregistrer",
     "saving": "Enregistrement…",
+    "saveHint": "Ctrl+S (Cmd+S sur Mac) fait comme le bouton « {button} ». Ce qui n'est pas enregistré est gardé dans ce navigateur jusqu'à la déconnexion.",
     "returnToInbox": "Remettre dans la boîte à trier",
     "cancel": "Annuler",
     "errorPrefix": "Erreur :",
