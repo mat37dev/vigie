@@ -33,6 +33,7 @@ import {
   retainedPath,
   SOURCE_LANGS,
 } from "@/retained/params";
+import { reportPath } from "@/report/paths";
 import { listMembers, listRetained, listRetainedTags, RETAINED_PAGE_SIZE } from "@/retained/queries";
 import { CRITERIA } from "@/sheets/fields";
 import { sheetPath } from "@/sheets/paths";
@@ -63,6 +64,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
   const t = await getTranslations({ locale, namespace: "Retained" });
   const sheet = await getTranslations({ locale, namespace: "Sheet" });
   const formats = await getTranslations({ locale, namespace: "Formats" });
+  const report = await getTranslations({ locale, namespace: "Report" });
   const db = getDb();
 
   const packs = await listPacks(db);
@@ -148,6 +150,9 @@ export default async function RetainedPage({ params, searchParams }: Props) {
           {filtered ? t("countFiltered", { count: total, total: packTotal }) : t("count", { count: packTotal })}
         </p>
       </div>
+      <p className="mt-0 mb-5">
+        <Link href={reportPath(locale, { pack: pack.id })}>{report("link")}</Link>
+      </p>
 
       <nav className="mb-4 flex flex-wrap gap-x-7 border-b border-line" aria-label={t("packs")}>
         {packs.map((candidate) => (

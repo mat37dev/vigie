@@ -1,6 +1,7 @@
-import { and, asc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { items, sources, sourceStats } from "@/db/schema";
+import { items, type Source, sources, sourceStats } from "@/db/schema";
+import { type DayPeriod, periodBounds } from "@/stats/period";
 import { countDecisionsBySource, countReasonsBySource, noReasons, type ReasonCounts, retentionRate } from "./decisions";
 
 /*
@@ -30,6 +31,11 @@ export type ReadjustmentRow = {
   /** The stored name; the source of the items added by hand is shown under a name of the interface. */
   name: string;
   manual: boolean;
+  lang: Source["lang"];
+  category: Source["category"];
+  method: Source["method"];
+  /** The member who follows it; empty for the source of the items added by hand. */
+  owner: string;
   /** When the source left the pack files; null while it is in them. */
   removedAt: Date | null;
   /**
@@ -91,6 +97,18 @@ export function windowStart(days: number, now: Date): Date {
   return new Date(today - (days - 1) * DAY_MS);
 }
 
+/** What the tables cover: the last days until now, as on the page, or whole days in Paris, as in the report export. */
+export type ReadjustmentSpan = { days: ReadjustmentWindow; now: Date } | DayPeriod;
+
+/** The instants a span covers for the decisions, and its days for the daily statistics; no end when it ends now. */
+export function spanBounds(span: ReadjustmentSpan): { since: Date; until?: Date; firstDay: string; lastDay?: string } {
+  if ("from" in span) {
+    return { ...periodBounds(span), firstDay: span.from, lastDay: span.to };
+  }
+  const since = windowStart(span.days, span.now);
+  return { since, firstDay: since.toISOString().slice(0, 10) };
+}
+
 /** The highlight rule: enough entries to judge, and a rate below the threshold. Nothing decided is not low. */
 export function isLowYield(row: Pick<ReadjustmentRow, "collected" | "rate">): boolean {
   return row.collected >= LOW_YIELD_MIN_COLLECTED && row.rate !== null && row.rate < LOW_YIELD_MAX_RATE;
@@ -98,20 +116,28 @@ export function isLowYield(row: Pick<ReadjustmentRow, "collected" | "rate">): bo
 
 /**
  * Every source of a pack, removed ones and the source of the items added by hand included, with its counts
- * over the window ending at `now`. The collected and set-aside counts come from the daily statistics, which the
+ * over the span. The collected and set-aside counts come from the daily statistics, which the
  * collector writes at each run and the form "Add a link" at each link added; the decisions come from the items,
  * by the date they were made.
  */
 export async function listReadjustment(
   db: Db,
   packId: string,
-  { days, now }: { days: ReadjustmentWindow; now: Date },
+  span: ReadjustmentSpan,
 ): Promise<ReadjustmentRow[]> {
-  const since = windowStart(days, now);
-  const firstDay = since.toISOString().slice(0, 10);
+  const { since, until, firstDay, lastDay } = spanBounds(span);
   const [rows, stats, decisions, shared, reasons] = await Promise.all([
     db
-      .select({ id: sources.id, name: sources.name, type: sources.type, removedAt: sources.removedAt })
+      .select({
+        id: sources.id,
+        name: sources.name,
+        type: sources.type,
+        lang: sources.lang,
+        category: sources.category,
+        method: sources.method,
+        owner: sources.owner,
+        removedAt: sources.removedAt,
+      })
       .from(sources)
       .where(eq(sources.packId, packId))
       .orderBy(asc(sources.name), asc(sources.id)),
@@ -123,11 +149,11 @@ export async function listReadjustment(
       })
       .from(sourceStats)
       .innerJoin(sources, eq(sourceStats.sourceId, sources.id))
-      .where(and(eq(sources.packId, packId), gte(sourceStats.day, firstDay)))
+      .where(and(eq(sources.packId, packId), gte(sourceStats.day, firstDay), lastDay ? lte(sourceStats.day, lastDay) : undefined))
       .groupBy(sourceStats.sourceId),
-    countDecisionsBySource(db, packId, { since }),
-    countSharedBySource(db, packId, since),
-    countReasonsBySource(db, packId, since),
+    countDecisionsBySource(db, packId, { since, until }),
+    countSharedBySource(db, packId, since, until),
+    countReasonsBySource(db, packId, since, until),
   ]);
 
   const statsById = new Map(stats.map((row) => [row.sourceId, row]));
@@ -149,10 +175,10 @@ export async function listReadjustment(
 }
 
 /**
- * Per source, the items collected since `since` that more than one source of the pack brought: the item's own
- * source and each of the others listed in `also_seen_in` count it once.
+ * Per source, the items collected since `since` (and before `until`) that more than one source of the pack brought:
+ * the item's own source and each of the others listed in `also_seen_in` count it once.
  */
-async function countSharedBySource(db: Db, packId: string, since: Date): Promise<Map<string, number>> {
+async function countSharedBySource(db: Db, packId: string, since: Date, until?: Date): Promise<Map<string, number>> {
   const sourceId = sql<string>`seen.source_id`;
   const rows = await db
     .select({ sourceId, count: sql<number>`count(distinct ${items.id})::int` })
@@ -161,7 +187,14 @@ async function countSharedBySource(db: Db, packId: string, since: Date): Promise
       sql`lateral unnest(array_prepend(${items.sourceId}, ${items.alsoSeenIn})) as seen(source_id)`,
       sql`true`,
     )
-    .where(and(eq(items.packId, packId), gte(items.collectedAt, since), sql`cardinality(${items.alsoSeenIn}) > 0`))
+    .where(
+      and(
+        eq(items.packId, packId),
+        gte(items.collectedAt, since),
+        until && lt(items.collectedAt, until),
+        sql`cardinality(${items.alsoSeenIn}) > 0`,
+      ),
+    )
     .groupBy(sourceId);
   return new Map(rows.map((row) => [row.sourceId, row.count]));
 }

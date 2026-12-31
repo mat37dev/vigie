@@ -1,12 +1,14 @@
-import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { FILTERED_RETENTION_DAYS } from "@/collect/tidy";
 import type { Db } from "@/db/client";
-import { collectRuns, items, packs, sources } from "@/db/schema";
+import { collectRuns, items, packs, sources, sourceStats } from "@/db/schema";
 import { addDays, startOfDay } from "@/digests/week";
 import { DISPLAY_TIME_ZONE } from "@/i18n/config";
 import type { PackConfig } from "@/packs/schema";
 import { todayIn } from "@/public/calendar";
 import { sourceLang } from "@/retained/queries";
 import { getLastCollectionAt } from "@/sources/last-collection";
+import { type DayPeriod, periodBounds } from "./period";
 import { packVocabulary, RISING_MIN_DAYS, type RisingTerm, risingTerms } from "./rising";
 
 /*
@@ -136,8 +138,42 @@ export async function getPackStats<Part extends PackStatsPart>(
   return { daysOfData: Math.min(span, days), risingReady, ...computed } as PackStatsSpan & Pick<PackStats, Part>;
 }
 
-/** The items of a pack collected since `since`. */
-const collectedSince = (packId: string, since: Date) => and(eq(items.packId, packId), gte(items.collectedAt, since));
+/**
+ * The funnel and the axes of a pack over a period, counted as `getPackStats` counts them. A period may start before the
+ * oldest item the filter set aside that is still there: what was collected then comes from the daily statistics, which
+ * keep the count of the deleted ones (`purged`). These are kept per UTC day, an hour or two apart from the days in Paris.
+ */
+export async function getPeriodStats(
+  db: Db,
+  { pack, period, now }: { pack: { id: string; config: PackConfig }; period: DayPeriod; now: Date },
+): Promise<Pick<PackStats, "funnel" | "byAxis"> & { purged: boolean }> {
+  const { since, until } = periodBounds(period);
+  const purged = since.getTime() < now.getTime() - FILTERED_RETENTION_DAYS * DAY_MS;
+  const [{ funnel }, axes, brought] = await Promise.all([
+    countTotals(db, pack.id, since, until),
+    countAxes(db, pack.id, since, until),
+    purged ? countBrought(db, pack.id, period) : 0,
+  ]);
+  return {
+    funnel: { ...funnel, collected: Math.max(funnel.collected, brought) },
+    byAxis: pack.config.axes.map((axis) => ({ axis: axis.id, count: axes.get(axis.id) ?? 0 })),
+    purged,
+  };
+}
+
+/** How many items the sources of a pack brought over a period, by the daily statistics; a duplicate is no new item. */
+async function countBrought(db: Db, packId: string, { from, to }: DayPeriod): Promise<number> {
+  const [row] = await db
+    .select({ brought: sql<number>`coalesce(sum(${sourceStats.newCount} + ${sourceStats.filteredCount}), 0)::int` })
+    .from(sourceStats)
+    .innerJoin(sources, eq(sourceStats.sourceId, sources.id))
+    .where(and(eq(sources.packId, packId), gte(sourceStats.day, from), lte(sourceStats.day, to)));
+  return row?.brought ?? 0;
+}
+
+/** The items of a pack collected since `since`, and before `until` when there is one. */
+const collectedSince = (packId: string, since: Date, until?: Date) =>
+  and(eq(items.packId, packId), gte(items.collectedAt, since), until && lt(items.collectedAt, until));
 
 const passed = sql`${items.state} <> 'filtered'`;
 
@@ -152,7 +188,7 @@ async function countDays(db: Db, packId: string, since: Date): Promise<Map<strin
 }
 
 /** The funnel and the language split, which one read of the items gives together. */
-async function countTotals(db: Db, packId: string, since: Date): Promise<Pick<PackStats, "funnel" | "langs">> {
+async function countTotals(db: Db, packId: string, since: Date, until?: Date): Promise<Pick<PackStats, "funnel" | "langs">> {
   const [totals] = await db
     .select({
       collected: sql<number>`count(*)::int`,
@@ -166,7 +202,7 @@ async function countTotals(db: Db, packId: string, since: Date): Promise<Pick<Pa
     })
     .from(items)
     .innerJoin(sources, eq(items.sourceId, sources.id))
-    .where(collectedSince(packId, since));
+    .where(collectedSince(packId, since, until));
   return {
     funnel: {
       collected: totals?.collected ?? 0,
@@ -191,13 +227,13 @@ async function listRising(db: Db, pack: { id: string; config: PackConfig }, toda
   return risingTerms(titles, packVocabulary(pack.config), today);
 }
 
-/** How many items past the filter, collected since `since`, touch each axis. */
-async function countAxes(db: Db, packId: string, since: Date): Promise<Map<string, number>> {
+/** How many items past the filter, collected since `since` (and before `until`), touch each axis. */
+async function countAxes(db: Db, packId: string, since: Date, until?: Date): Promise<Map<string, number>> {
   const axis = sql<string>`unnest(${items.axes})`;
   const rows = await db
     .select({ axis, count: sql<number>`count(*)::int` })
     .from(items)
-    .where(and(collectedSince(packId, since), passed))
+    .where(and(collectedSince(packId, since, until), passed))
     .groupBy(axis);
   return new Map(rows.map((row) => [row.axis, row.count]));
 }
