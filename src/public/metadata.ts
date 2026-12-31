@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LOCALES, type Locale } from "@/i18n/config";
 import { publicItemPath } from "./params";
+import { PREVIEW_SIZE, previewAlt, type PreviewTexts, publicPreviewPath } from "./preview";
 
 const FALLBACK_ORIGIN = "http://localhost:3000";
 
@@ -49,12 +50,14 @@ type PublicMetadataInput = {
   feed?: { path: string; title: string };
   /** False for a page search engines should leave out. */
   index?: boolean;
+  /** The preview image, for a page that has one: the path of the page without its query, and what the image says. */
+  preview?: { path: string; texts: PreviewTexts };
   origin?: string;
 };
 
 /**
  * The metadata of a public page, so a shared link shows a preview: title, description, the canonical address
- * and the same page in each locale, Open Graph and a summary card.
+ * and the same page in each locale, Open Graph and a card, large when the page has a preview image.
  */
 export function publicMetadata({
   locale,
@@ -64,10 +67,12 @@ export function publicMetadata({
   type,
   feed,
   index = true,
+  preview,
   origin = siteOrigin(),
 }: PublicMetadataInput): Metadata {
   const url = (target: string) => `${origin}${pathFor(target)}`;
   const text = oneLine(description);
+  const image = preview && { url: `${origin}${publicPreviewPath(preview.path)}`, alt: previewAlt(preview.texts) };
 
   return {
     title,
@@ -86,8 +91,11 @@ export function publicMetadata({
       alternateLocale: LOCALES.filter((candidate) => candidate !== locale).map((candidate) => OG_LOCALES[candidate]),
       url: url(locale),
       siteName: "Vigie",
+      ...(image ? { images: [{ ...image, ...PREVIEW_SIZE, type: "image/png" }] } : {}),
     },
-    twitter: { card: "summary", title, description: text },
+    twitter: image
+      ? { card: "summary_large_image", title, description: text, images: [image] }
+      : { card: "summary", title, description: text },
   };
 }
 

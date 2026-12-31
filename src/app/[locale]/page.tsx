@@ -22,6 +22,7 @@ import {
   publicSiteMethodPath,
   REPOSITORY,
 } from "@/public/params";
+import { homePreview } from "@/public/preview";
 import { MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
 import { RISING_MIN_DAYS } from "@/stats/rising";
 
@@ -36,6 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: t("metaTitle"),
     description: t("description"),
     type: "website",
+    preview: { path: publicHomePath(locale), texts: homePreview(t) },
   });
 }
 

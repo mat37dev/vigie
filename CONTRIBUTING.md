@@ -57,7 +57,7 @@ Of a collected item, keep only the title, the link, the date, the source and the
 
 ## Styles
 
-Styles use [Tailwind CSS](https://tailwindcss.com/) v4, as utility classes in the components. The design tokens (colours for light and dark, fonts, widths) live in `src/app/globals.css`; use them (`bg-paper`, `text-ink`, `bg-signal`, `max-w-page`...) rather than raw colour values. Class lists shared by several pages are in `src/components/ui.ts`. The fonts are self-hosted through `next/font` in `src/app/fonts.ts`.
+Styles use [Tailwind CSS](https://tailwindcss.com/) v4, as utility classes in the components. The design tokens (colours for light and dark, fonts, widths) live in `src/app/globals.css`; use them (`bg-paper`, `text-ink`, `bg-signal`, `max-w-page`...) rather than raw colour values. Class lists shared by several pages are in `src/components/ui.ts`. The fonts are self-hosted through `next/font` in `src/app/fonts.ts`. The preview images of shared links (`src/public/preview-image.tsx`) are drawn with the same fonts, kept as files in `assets/fonts` with their licence (SIL Open Font License), and repeat the colours they use.
 
 ## Translations
 
