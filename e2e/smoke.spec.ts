@@ -256,6 +256,7 @@ test("a visitor reads a pack's news, with the official feed, then its selection 
 
 test("the decision tab leads from the question to a draft decision, without the evidence that is not public", async () => {
   await page.goto("/fr/packs/smoke/method");
+  await expect(page.locator("[data-pack-question]")).toHaveText("La fumée monte-t-elle ?");
   await page.locator('[data-tab="decision"]:visible').click();
   await expect(page).toHaveURL(/\/fr\/packs\/smoke\/decision$/);
   await expect(page.getByRole("heading", { level: 1, name: fr.PublicDecision.title })).toBeVisible();

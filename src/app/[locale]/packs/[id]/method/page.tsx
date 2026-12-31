@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PackQuestion } from "@/components/pack-question";
 import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { PublicSourceList, type PublicSourceEntry } from "@/components/public-source-list";
@@ -97,7 +98,7 @@ async function MethodContent({ params }: Props) {
         <h2 id="method-question" className={sectionLabel}>
           {t("question")}
         </h2>
-        <p className="m-0 text-[1.1875rem] leading-normal">{localized(pack.config.description, locale)}</p>
+        <PackQuestion config={pack.config} locale={locale} />
         <p data-decision-state className="mt-3 mb-0 text-[0.9375rem]">
           {pack.config.decision ? (
             <Link href={publicDecisionPath(locale, pack.id)}>{t(`decision.${pack.config.decision.status}`)}</Link>
