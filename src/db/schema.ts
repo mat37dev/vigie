@@ -92,7 +92,10 @@ export const items = pgTable(
     url: text("url").notNull(),
     urlHash: text("url_hash").notNull(),
     title: text("title").notNull(),
-    /** Short excerpt from the feed (max 500 characters), blanked when the item expires. Private: never rendered publicly. */
+    /**
+     * Short excerpt from the feed (max 500 characters), blanked when the item expires and some time after it is
+     * discarded (`src/collect/tidy.ts`). Private: never rendered publicly.
+     */
     excerpt: text("excerpt").notNull(),
     lang: text("lang").$type<SourceConfig["lang"]>().notNull(),
     publishedAt: timestamptz("published_at"),

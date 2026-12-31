@@ -1,5 +1,5 @@
 import type { CollectReport } from "./run";
-import { UNSORTED_RETENTION_DAYS } from "./tidy";
+import { DISCARDED_EXCERPT_RETENTION_DAYS, UNSORTED_RETENTION_DAYS } from "./tidy";
 
 const HEADERS = ["source", "status", "fetched", "new", "filtered", "duplicates", "known", "too old", "dropped", "error"];
 const MARKDOWN_HEADERS = ["Source", "Status", "Fetched", "New", "Filtered", "Duplicates", "Known", "Too old", "Dropped", "Error"];
@@ -55,21 +55,28 @@ function renderMarkdown(rows: string[][]): string[] {
   return [line(MARKDOWN_HEADERS), line(separator), ...rows.map((row) => line(row.map(escape)))];
 }
 
-/** What left the inbox at this run, if anything: their excerpt is gone for good, so the log keeps a trace. */
-function expiredLines({ tidied: { expired } }: CollectReport, format: "text" | "markdown"): string[] {
-  if (expired === 0) return [];
-  const line = `${expired} ${expired === 1 ? "item" : "items"} expired, left unsorted for more than ${UNSORTED_RETENTION_DAYS} days`;
-  return format === "markdown" ? ["", line] : [line];
+/** The items whose excerpt this run deleted for good, if any, one line per reason: the log keeps a trace of them. */
+function tidiedLines({ tidied: { expired, excerptsBlanked } }: CollectReport, format: "text" | "markdown"): string[] {
+  const lines: string[] = [];
+  if (expired > 0) {
+    lines.push(`${expired} ${expired === 1 ? "item" : "items"} expired, left unsorted for more than ${UNSORTED_RETENTION_DAYS} days`);
+  }
+  if (excerptsBlanked > 0) {
+    const what = excerptsBlanked === 1 ? "excerpt deleted, of an item" : "excerpts deleted, of items";
+    lines.push(`${excerptsBlanked} ${what} discarded more than ${DISCARDED_EXCERPT_RETENTION_DAYS} days ago`);
+  }
+  // Markdown would join two lines that follow each other.
+  return format === "markdown" ? lines.flatMap((line) => ["", line]) : lines;
 }
 
 /**
  * One row per source and a totals line, as plain aligned text or as a Markdown table; then a line for the items
- * that expired, when there are any.
+ * that expired and one for the excerpts of discarded items that were deleted, when there are any.
  */
 export function renderReport(report: CollectReport, format: "text" | "markdown"): string {
-  const expired = expiredLines(report, format);
-  if (report.sources.length === 0) return ["0 sources", ...expired].join("\n");
+  const tidied = tidiedLines(report, format);
+  if (report.sources.length === 0) return ["0 sources", ...tidied].join("\n");
   const rows = report.sources.map(rowOf);
   const table = format === "text" ? renderText(rows) : renderMarkdown(rows);
-  return [...table, ...(format === "markdown" ? [""] : []), totalsLine(report), ...expired].join("\n");
+  return [...table, ...(format === "markdown" ? [""] : []), totalsLine(report), ...tidied].join("\n");
 }

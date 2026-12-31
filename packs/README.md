@@ -20,7 +20,7 @@ Files directly under `packs/` (such as this README) are ignored. Every folder un
 3. Independently of the gate, it labels the entry with every axis one of whose keywords appears in the text. Axes never hide anything.
 4. Entries that pass are stored as `new` and appear in the inbox, where members discard them or keep them.
 
-An item has one of four states: `new` (in the inbox), `filtered` (kept for 90 days so you can tune the terms), `discarded` and `retained`.
+An item has one of five states: `new` (in the inbox), `filtered` (kept for 90 days so you can tune the terms), `discarded` (its excerpt is deleted after 90 days), `retained`, and `expired` (nobody sorted it within 60 days: it left the inbox and its excerpt was deleted).
 
 Each item also keeps the pack `terms` found in it, so the readjustment page can tell how many of the items a term let in were kept (see [The terms recorded on an item](#the-terms-recorded-on-an-item)).
 
@@ -390,6 +390,8 @@ Of an item the collector keeps the title, the link, the date, the source and thi
 | Age | An entry is ignored when it was published more than 14 days before the previous successful run of its source, or before now on the source's first run. Exactly 14 days is kept. Entries with no date are never too old. Ignored entries are not stored. |
 | Duplicates | An entry whose canonical URL is already stored in the pack is not stored again, whichever source it comes from (see below). It is a *duplicate* when another source of the pack stored it first, and is counted once for each source that gives it afterwards. It is *known* when the same source gave it before, when another source gives it again at a later run, or when it repeats inside the batch. |
 | Filtered items | Deleted 90 days after they were collected. The daily counts of each source stay. |
+| Unsorted items | They expire 60 days after they were collected, or last put back in the inbox: they leave it and their excerpt is deleted. |
+| Discarded items | Their excerpt is deleted 90 days after the discard. The items stay. |
 | Schedule | The scheduled workflow runs four times a day (at 08:17, 12:17, 16:17 and 20:17 UTC), so a new source or term takes effect at the next run. |
 
 The canonical URL drops the fragment (`#...`), the tracking parameters and trailing slashes, and unwraps Google redirect links (`google.com/url?...`, as in Google Alerts feeds). The tracking parameters, in any case, are `utm_*`, `sc_*`, `fbclid`, `igshid`, `gclid`, `mc_cid` and `mc_eid` (Mailchimp), `_hsenc` and `_hsmi` (HubSpot), `mkt_tok` (Marketo), `trk` (LinkedIn) and `cmp`. The host is compared in lower case. Two addresses that differ only by `http` or `https`, or by a leading `www.`, are the same; the link stored is the first one given, with its own scheme and `www.`. The same address in two packs is stored once in each.
@@ -400,7 +402,7 @@ A source that fails (HTTP error, timeout, not a feed, missing setting, ...) is r
 
 ### An item seen again
 
-The first source to store an address keeps it. The one exception is a `filtered` item: when a later fetch returns the same address as passing, from another source of the pack with `filter: all` or from the same source after the terms or the exclusions changed, the item is promoted to `new` and takes the axes, recorded terms, source, title, excerpt, language and dates of the passing copy. Items that are `new`, `discarded` or `retained` are never changed by the collector.
+The first source to store an address keeps it. The one exception is a `filtered` item: when a later fetch returns the same address as passing, from another source of the pack with `filter: all` or from the same source after the terms or the exclusions changed, the item is promoted to `new` and takes the axes, recorded terms, source, title, excerpt, language and dates of the passing copy. A source that gives the address of a `new`, `discarded`, `retained` or `expired` item again never changes its state or its content.
 
 When a source returns an address that another source of the pack stored, the item keeps its content and the source is added to the item's `also_seen_in` list, once. That entry is a *duplicate* in the run report and in the daily statistics of the source (`duplicate_count`). Every other entry that matches a stored address is *known*: it appears in the `known` column of the run report and is not stored in the statistics.
 

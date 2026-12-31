@@ -886,7 +886,7 @@ describe("exitCodeFor", () => {
   const report = (...statuses: ("ok" | "error")[]): CollectReport => ({
     startedAt: NOW,
     finishedAt: NOW,
-    tidied: { filteredDeleted: 0, expired: 0 },
+    tidied: { filteredDeleted: 0, expired: 0, excerptsBlanked: 0 },
     sources: statuses.map((status, i) => ({
       id: `sf/s${i}`,
       status,

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, ne, or, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items } from "@/db/schema";
 
@@ -14,16 +14,20 @@ export const FILTERED_RETENTION_DAYS = 90;
 /** An item nobody sorted leaves the inbox after this many days. The only place where the limit is written. */
 export const UNSORTED_RETENTION_DAYS = 60;
 
+/** The excerpt of a discarded item is blanked this many days after the discard. */
+export const DISCARDED_EXCERPT_RETENTION_DAYS = 90;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How many items each rule touched. */
-export type TidiedItems = { filteredDeleted: number; expired: number };
+export type TidiedItems = { filteredDeleted: number; expired: number; excerptsBlanked: number };
 
 /** Run every rule on the items of all the packs, as of `now`. */
 export async function tidyItems(db: Db, now: Date): Promise<TidiedItems> {
   return {
     filteredDeleted: await deleteOldFiltered(db, now),
     expired: await expireUnsorted(db, now),
+    excerptsBlanked: await blankDiscarded(db, now),
   };
 }
 
@@ -72,4 +76,40 @@ async function expireUnsorted(db: Db, now: Date): Promise<number> {
     .where(and(inArray(items.id, due), eq(items.state, "new")))
     .returning({ id: items.id });
   return expired.length;
+}
+
+/**
+ * Blank for good the excerpt of the items discarded more than `DISCARDED_EXCERPT_RETENTION_DAYS` days ago: it is
+ * private and no longer needed. That includes an item with a sheet, or cited by an article or a digest: those are
+ * the work of a member, hold no excerpt, and stay as they are. Nothing else changes, and the row stays for the
+ * counts. A discard without a date goes by the last time the item came to the inbox. The rows already blank are not
+ * written again, and those that someone else is writing are left for the next run, as in `expireUnsorted`.
+ */
+async function blankDiscarded(db: Db, now: Date): Promise<number> {
+  const limit = daysBefore(now, DISCARDED_EXCERPT_RETENTION_DAYS);
+  const due = db
+    .select({ id: items.id })
+    .from(items)
+    .where(
+      and(
+        eq(items.state, "discarded"),
+        ne(items.excerpt, ""),
+        or(
+          lt(items.decidedAt, limit),
+          and(
+            isNull(items.decidedAt),
+            lt(items.collectedAt, limit),
+            or(isNull(items.inboxSince), lt(items.inboxSince, limit)),
+          ),
+        ),
+      ),
+    )
+    .orderBy(asc(items.id))
+    .for("no key update", { skipLocked: true });
+  const blanked = await db
+    .update(items)
+    .set({ excerpt: "" })
+    .where(and(inArray(items.id, due), eq(items.state, "discarded")))
+    .returning({ id: items.id });
+  return blanked.length;
 }
