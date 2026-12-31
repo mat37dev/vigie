@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { AxesBlock, DailyBlock, FunnelBlock, LangsBlock, RisingBlock } from "@/components/pack-charts";
+import { AxesBlock, DailyBlock, FunnelBlock, KeptBlocks, LangsBlock, RisingBlock } from "@/components/pack-charts";
 import { PackTabs } from "@/components/pack-tabs";
 import { PublicHeader } from "@/components/public-header";
 import { pageFrame, pageTitle, toggleDivider, toggleGroup, toggleLink } from "@/components/ui";
@@ -114,6 +114,14 @@ async function Trends({ params, searchParams }: Props) {
         <FunnelBlock locale={locale} stats={stats} days={days} heading="h2" />
         <LangsBlock locale={locale} stats={stats} days={days} heading="h2" />
       </div>
+      <KeptBlocks
+        locale={locale}
+        stats={stats}
+        days={days}
+        config={pack.config}
+        kept={pack.retained}
+        selectionPath={(filter) => publicSelectionPath(locale, pack.id, filter && { ...filter, period: `${days}d` })}
+      />
     </main>
   );
 }

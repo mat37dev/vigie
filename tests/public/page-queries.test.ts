@@ -1,5 +1,5 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
@@ -396,6 +396,65 @@ describe("the period of the trends", () => {
     const note = "data-partial";
     expect((await visit(TrendsPage(packProps({ window: "7" })))).html).not.toContain(note);
     expect((await visit(TrendsPage(packProps({ window: "90" })))).html).toContain(note);
+  });
+});
+
+describe("what the team kept, on the trends", () => {
+  /** The section, the last one of the page. */
+  const section = (html: string) => html.slice(html.indexOf("data-kept-charts"));
+
+  it("links each axis and tag to the selection over the same period, which has as many items as the bar says", async () => {
+    for (const [window, period] of [["7", "7d"], ["", "30d"], ["90", "90d"]]) {
+      const html = section((await visit(TrendsPage(packProps({ window })))).html);
+
+      expect(html).toContain(`href="/en/packs/crm/selection?axis=components&amp;period=${period}"`);
+      expect(html).toContain(`href="/en/packs/crm/selection?tag=flow&amp;period=${period}"`);
+      expect(html).toContain('aria-label="Components: 4 items kept. Impact: high 0, medium 0, low 4. See them in the selection"');
+      expect(html).toContain('aria-label="flow: 4 items kept. See them in the selection"');
+      for (const [name, value] of [["tag", "flow"], ["axis", "components"]]) {
+        expect((await visit(SelectionPage(packProps({ [name]: value, period })))).html).toContain("4 items out of 4");
+      }
+    }
+  });
+
+  it("follows a sheet corrected and an item put back in the inbox, once the public pages are expired", async () => {
+    await visit(TrendsPage(packProps()));
+    await db.update(schema.itemSheets).set({ impact: "high", tags: ["apex"] }).where(eq(schema.itemSheets.itemId, keptId));
+    nextCache.updateTag("public");
+    await cacheEntries();
+    const corrected = section((await visit(TrendsPage(packProps()))).html);
+
+    await db.update(schema.items).set({ state: "new" }).where(eq(schema.items.id, keptId));
+    nextCache.updateTag("public");
+    await cacheEntries();
+    const returned = section((await visit(TrendsPage(packProps()))).html);
+
+    await db.update(schema.items).set({ state: "retained" }).where(eq(schema.items.id, keptId));
+    await db.update(schema.itemSheets).set({ impact: "low", tags: ["flow"] }).where(eq(schema.itemSheets.itemId, keptId));
+    expect(corrected).toContain("4 items kept. Impact: high 1, medium 0, low 3");
+    expect(corrected).toContain("apex: 1 item kept");
+    expect(returned).toContain("3 items kept. Impact: high 0, medium 0, low 3");
+    expect(returned).not.toContain("apex");
+  });
+
+  it("says when nothing was kept, ever or over the period, rather than draw empty charts", async () => {
+    const kept = await db.select({ id: schema.items.id, decidedAt: schema.items.decidedAt }).from(schema.items)
+      .where(and(eq(schema.items.packId, "crm"), eq(schema.items.state, "retained")));
+    const ids = kept.map(({ id }) => id);
+
+    await db.update(schema.items).set({ decidedAt: hoursAgo(24 * 20) }).where(inArray(schema.items.id, ids));
+    const week = section((await visit(TrendsPage(packProps({ window: "7" })))).html);
+    await db.update(schema.items).set({ state: "new" }).where(inArray(schema.items.id, ids));
+    emptyCache();
+    const never = section((await visit(TrendsPage(packProps()))).html);
+
+    for (const { id, decidedAt } of kept) {
+      await db.update(schema.items).set({ state: "retained", decidedAt }).where(eq(schema.items.id, id));
+    }
+    expect(week).toContain("No item was kept over the last 7 days");
+    expect(week).toContain('href="/en/packs/crm/selection"');
+    expect(never).toContain("has not kept any item yet");
+    for (const html of [week, never]) expect(html).not.toMatch(/data-chart=|<svg/);
   });
 });
 
