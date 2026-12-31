@@ -73,21 +73,25 @@ sources:
     filter: all
     # Financial releases: kept for the market axis, too dry to show unsorted.
     showcase: false
+  # Needs the SEC_CONTACT setting; without it this source fails and the others are collected as usual.
+  - id: sec-salesforce
+    name: Salesforce filings (SEC)
+    type: sec-filings
+    cik: "0001108524"
+    forms: [8-K, 10-Q]
+    lang: en
+    category: official
+    method: pull
+    owner: mat37dev
+    filter: all
+    # Regulatory forms: kept for the market axis, too dry to show unsorted.
+    showcase: false
   - id: gh-lwc
     name: Lightning Web Components releases
     url: https://github.com/salesforce/lwc/releases.atom
     type: rss
     lang: en
     category: official
-    method: push
-    owner: mat37dev
-    filter: all
-  - id: unofficialsf
-    name: UnofficialSF
-    url: https://www.unofficialsf.com/feed/
-    type: rss
-    lang: en
-    category: experts
     method: push
     owner: mat37dev
     filter: all
@@ -103,15 +107,6 @@ sources:
   - id: andy-in-the-cloud
     name: Andy in the Cloud
     url: https://andyinthecloud.com/feed/
-    type: rss
-    lang: en
-    category: experts
-    method: push
-    owner: mat37dev
-    filter: all
-  - id: jitendra-zaa
-    name: Jitendra Zaa
-    url: https://www.jitendrazaa.com/blog/feed/
     type: rss
     lang: en
     category: experts
@@ -205,15 +200,6 @@ sources:
     method: push
     owner: mat37dev
     filter: all
-  - id: podcast-salesforce-admins
-    name: Salesforce Admins Podcast
-    url: https://admin.salesforce.com/feed/podcast
-    type: rss
-    lang: en
-    category: video-podcast
-    method: push
-    owner: mat37dev
-    filter: all
   - id: stackexchange-salesforce
     name: Salesforce Stack Exchange
     url: https://salesforce.stackexchange.com/feeds
@@ -223,6 +209,16 @@ sources:
     method: push
     owner: mat37dev
     filter: all
+  - id: hn-salesforce
+    name: "Hacker News search: Salesforce"
+    type: hn-search
+    query: Salesforce
+    points: 10
+    lang: en
+    category: communities
+    method: pull
+    owner: mat37dev
+    filter: terms
   - id: lemagit
     name: LeMagIT
     url: https://www.lemagit.fr/rss/ContentSyndication.xml
@@ -277,6 +273,35 @@ sources:
     method: push
     owner: mat37dev
     filter: terms
+    # Share price pages and Formula 1, which Salesforce sponsors. Each phrase was read against the stored items:
+    # broader words ("stock", "NYSE", "Yahoo Finance") would also set aside news about the products.
+    # "(foo)" is the share's code in Frankfurt; "- f1" is how the titles of formula1.com end.
+    exclude: &alert-noise
+      - "tradingview"
+      - "(foo)"
+      - "tour d'horizon de la recherche"
+      - "avis d'analystes"
+      - "price target*"
+      - "kursziel*"
+      - "objectif de cours"
+      - "recommandation de vente"
+      - "relève à l'achat"
+      - "stock price"
+      - "sell rating*"
+      - "buy rating*"
+      - "which stock"
+      - "software stock"
+      - "crm stock"
+      - "crm) stock"
+      - "tokenized stock"
+      - "time to buy"
+      - "time to sell"
+      - "weekly forecast"
+      - "prévision hebdomadaire"
+      - "prévisions hebdomadaires"
+      - "l'action salesforce recule"
+      - "l'action salesforce chute"
+      - "- f1"
   - id: google-alerts-fr
     name: Google Alerts (français)
     url: https://www.google.com/alerts/feeds/16412867806629454647/16628147956641003361
@@ -286,3 +311,4 @@ sources:
     method: push
     owner: mat37dev
     filter: all
+    exclude: *alert-noise
