@@ -51,6 +51,20 @@ function describeFailure(error: unknown): string {
   return message.replace(/\s+/g, " ").trim().slice(0, 200) || "unknown error";
 }
 
+/** Prefer the HTTP charset. The XML declaration is ASCII, so we can read it before decoding the feed. */
+function decodeBody(body: Buffer, contentType: string | null): string {
+  const parameter = /(?:^|;)\s*charset\s*=\s*([^;]*)/i.exec(contentType ?? "")?.[1];
+  const charset =
+    parameter?.trim().replace(/^(["'])(.*)\1$/, "$2") ??
+    /^\s*<\?xml\s[^>]*\bencoding\s*=\s*["']([^"']+)["']/i.exec(body.subarray(0, 1024).toString("latin1"))?.[1] ??
+    "utf-8";
+  try {
+    return new TextDecoder(charset).decode(body);
+  } catch {
+    return new TextDecoder("utf-8").decode(body);
+  }
+}
+
 async function readBody(response: Response, maxBytes: number): Promise<string> {
   if (!response.body) return "";
   const reader = response.body.getReader();
@@ -70,7 +84,7 @@ async function readBody(response: Response, maxBytes: number): Promise<string> {
   } finally {
     reader.releaseLock();
   }
-  return new TextDecoder("utf-8").decode(Buffer.concat(chunks));
+  return decodeBody(Buffer.concat(chunks), response.headers.get("content-type"));
 }
 
 async function fetchAndRead(

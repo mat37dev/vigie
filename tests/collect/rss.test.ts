@@ -31,8 +31,9 @@ function serving(body: string, status = 200): ConnectorDeps {
   return depsFor(async () => new Response(body, { status }));
 }
 
-function rssWithItems(items: string): string {
-  return `<?xml version="1.0"?><rss version="2.0"><channel><title>T</title><link>https://x.test/</link><description>D</description>${items}</channel></rss>`;
+function rssWithItems(items: string, encoding?: string): string {
+  const declaration = encoding ? `<?xml version="1.0" encoding="${encoding}"?>` : '<?xml version="1.0"?>';
+  return `${declaration}<rss version="2.0"><channel><title>T</title><link>https://x.test/</link><description>D</description>${items}</channel></rss>`;
 }
 
 afterEach(() => {
@@ -55,6 +56,30 @@ describe("rssConnector", () => {
     // The link is left raw: canonicalization happens in the collector.
     expect(entries[1]?.url).toBe("https://blog.example.test/posts/sandbox-refresh?utm_source=rss");
     expect(entries[2]?.excerpt).toBe("Heading Body from content:encoded.");
+  });
+
+  it.each([
+    ["uses the HTTP charset", "application/rss+xml; charset=ISO-8859-1", undefined, "latin1"],
+    ["uses the XML encoding without an HTTP charset", "application/rss+xml", "ISO-8859-1", "latin1"],
+    ["prefers the HTTP charset to the XML encoding", 'text/xml; Charset="latin1"', "UTF-8", "latin1"],
+    ["defaults to UTF-8 without a declared charset", "application/rss+xml", undefined, "utf8"],
+    ["falls back to UTF-8 for an unknown HTTP charset", "text/xml; charset=unknown", "ISO-8859-1", "utf8"],
+    ["falls back to UTF-8 for an invalid quoted charset", 'text/xml; charset="latin1 invalid"', undefined, "utf8"],
+    ["falls back to UTF-8 for an unknown XML encoding", "application/xml", "unknown", "utf8"],
+  ] as const)("%s", async (_, contentType, encoding, bytes) => {
+    const item = "<item><title>Café d'été</title><link>https://x.test/a</link><description>Résumé</description></item>";
+    const body = Buffer.from(rssWithItems(item, encoding), bytes);
+    const deps = depsFor(async () => new Response(body, { headers: { "Content-Type": contentType } }));
+    const { entries } = await rssConnector(source, deps);
+    expect(entries[0]).toMatchObject({ title: "Café d'été", excerpt: "Résumé" });
+  });
+
+  it("ignores XML declarations inside an item", async () => {
+    const xml = rssWithItems(
+      `<item><title>Café</title><link>https://x.test/a</link><description><![CDATA[<?xml version="1.0" encoding="ISO-8859-1"?>]]></description></item>`,
+    );
+    const { entries } = await rssConnector(source, depsFor(async () => new Response(Buffer.from(xml))));
+    expect(entries[0]?.title).toBe("Café");
   });
 
   it("parses Atom", async () => {
