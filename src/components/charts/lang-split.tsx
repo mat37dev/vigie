@@ -16,7 +16,7 @@ function percent(part: number, total: number): number {
 
 /**
  * The share of French and English among the collected and the kept items: two bars cut in two, the French part
- * in the link colour and the English part in the line colour, each part named with its percentage.
+ * in the link colour and the English part in the muted colour, each part named with its percentage.
  */
 export function LangSplit({ langs, labels, shareLabel, title }: LangSplitProps) {
   const rows = [
@@ -49,7 +49,7 @@ export function LangSplit({ langs, labels, shareLabel, title }: LangSplitProps) 
                 {entry.label}
               </text>
               <rect x={labelWidth} y={y + 6} width={frWidth} height={14} fill="var(--color-link)" />
-              <rect x={labelWidth + frWidth} y={y + 6} width={track - frWidth} height={14} fill="var(--color-line)" />
+              <rect x={labelWidth + frWidth} y={y + 6} width={track - frWidth} height={14} fill="var(--color-muted)" />
               <text x={labelWidth} y={y + 36} fontSize={11} fill="var(--color-muted)">
                 {shareLabel(labels.fr, fr)} · {shareLabel(labels.en, en)}
               </text>
