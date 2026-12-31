@@ -513,6 +513,10 @@
     },
     "failed": "La relecture n'a pas pu être enregistrée. Rechargez la page et réessayez."
   },
+  "ReviewNotice": {
+    "requested": "Relecture demandée par {name} : **{title}**\n{url}",
+    "answered": "Relecture faite par {name} : **{title}**\n{url}"
+  },
   "Sources": {
     "title": "État des sources",
     "lastCollection": "Dernière collecte : {date}",

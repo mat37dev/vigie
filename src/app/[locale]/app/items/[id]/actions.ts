@@ -1,18 +1,22 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { getSessionUser, loginPath } from "@/auth/session";
 import { getDb } from "@/db/client";
-import type { CommandDeps } from "@/inbox/commands";
 import { parseLocale } from "@/inbox/params";
+import { siteOrigin } from "@/public/metadata";
 import {
   answerReviewCommand,
   requestReviewCommand,
   type ReviewCommandResult,
+  type ReviewDeps,
   withdrawReviewCommand,
 } from "@/reviews/commands";
+import { announceReview, type ReviewNotice } from "@/reviews/discord";
 
 /** The three things the review forms can do, sent as the `intent` of the button pressed. */
 export type ReviewIntent = "request" | "answer" | "withdraw";
@@ -20,8 +24,29 @@ export type ReviewIntent = "request" | "answer" | "withdraw";
 /** What a review action gives back to its form: the result, and when it failed, the note typed. */
 export type ReviewActionState = ReviewCommandResult & { intent: ReviewIntent; note?: string };
 
-function deps(): CommandDeps {
-  return { db: getDb(), getUser: async () => getSessionUser(await headers()) };
+/** Posts the Discord message of a review, with the webhooks of the environment and the texts of the site. */
+async function announce(notice: ReviewNotice): Promise<void> {
+  await announceReview(
+    {
+      db: getDb(),
+      env: process.env,
+      fetch,
+      log: (line) => console.error(line),
+      origin: siteOrigin(),
+      message: async (locale, kind, values) =>
+        (await getTranslations({ locale, namespace: "ReviewNotice" }))(kind, values),
+    },
+    notice,
+  );
+}
+
+function deps(locale: string): ReviewDeps {
+  return {
+    db: getDb(),
+    getUser: async () => getSessionUser(await headers()),
+    // After the response: the member never waits for Discord, however slow it is.
+    announce: (event) => after(() => announce({ ...event, locale })),
+  };
 }
 
 function intentOf(value: FormDataEntryValue | null): ReviewIntent {
@@ -41,10 +66,10 @@ export async function review(_previous: ReviewActionState | null, formData: Form
 
   const result =
     intent === "answer"
-      ? await answerReviewCommand(deps(), { item, review: formData.get("review"), note })
+      ? await answerReviewCommand(deps(locale), { item, review: formData.get("review"), note })
       : intent === "withdraw"
-        ? await withdrawReviewCommand(deps(), { item, review: formData.get("review") })
-        : await requestReviewCommand(deps(), { item, note });
+        ? await withdrawReviewCommand(deps(locale), { item, review: formData.get("review") })
+        : await requestReviewCommand(deps(locale), { item, note });
 
   if (result.status === "forbidden") {
     redirect(loginPath(locale));

@@ -1,9 +1,18 @@
 import type { SessionUser } from "@/auth/session";
 import type { CommandDeps, CommandResult } from "@/inbox/commands";
 import { parseItemId } from "@/inbox/params";
+import type { ReviewEvent } from "./discord";
 import type { ReviewErrors } from "./fields";
 import { parseReviewNote } from "./input";
 import { answerReview, requestReview, type ReviewChange, withdrawReview } from "./queries";
+
+export type ReviewDeps = CommandDeps & {
+  /**
+   * Tells the other members that a review was asked or done. Called once the change is saved, and only by the call
+   * that made it: a second click, or a member who comes second, announces nothing. It must not throw or wait.
+   */
+  announce?: (event: ReviewEvent) => void;
+};
 
 /** Raw values as submitted by the review forms. */
 export type RequestReviewInput = { item: unknown; note: unknown };
@@ -59,16 +68,20 @@ function settled(change: ReviewChange | boolean, itemId: number): ReviewCommandR
  * Asks the other members to review the sheet of a retained item, with an optional note. `unchanged` when the
  * item is not retained, or already has an open request.
  */
-export async function requestReviewCommand(deps: CommandDeps, input: RequestReviewInput): Promise<ReviewCommandResult> {
+export async function requestReviewCommand(deps: ReviewDeps, input: RequestReviewInput): Promise<ReviewCommandResult> {
   const checked = await check(deps, input, { withReview: false, withNote: true });
   if ("status" in checked) {
     return checked;
   }
-  return settled(await requestReview(deps.db, checked.itemId, checked.user.id, checked.note), checked.itemId);
+  const requested = await requestReview(deps.db, checked.itemId, checked.user.id, checked.note);
+  if (requested) {
+    deps.announce?.({ kind: "requested", itemId: checked.itemId, memberName: checked.user.name });
+  }
+  return settled(requested, checked.itemId);
 }
 
 /** Marks an open request done, with an optional note, for any member but the one who asked. */
-export async function answerReviewCommand(deps: CommandDeps, input: AnswerReviewInput): Promise<ReviewCommandResult> {
+export async function answerReviewCommand(deps: ReviewDeps, input: AnswerReviewInput): Promise<ReviewCommandResult> {
   const checked = await check(deps, input, { withReview: true, withNote: true });
   if ("status" in checked) {
     return checked;
@@ -79,6 +92,9 @@ export async function answerReviewCommand(deps: CommandDeps, input: AnswerReview
     userId: checked.user.id,
     note: checked.note,
   });
+  if (change === "done") {
+    deps.announce?.({ kind: "answered", itemId: checked.itemId, memberName: checked.user.name });
+  }
   return settled(change, checked.itemId);
 }
 
