@@ -2,6 +2,7 @@ import { publicDigestsPath } from "@/digests/paths";
 import {
   type PackTab,
   publicCalendarPath,
+  publicDecisionPath,
   publicMethodPath,
   publicPackPath,
   publicSelectionPath,
@@ -23,5 +24,7 @@ export function packTabPath(tab: PackTab, locale: string, packId: string): strin
       return publicTrendsPath(locale, packId);
     case "method":
       return publicMethodPath(locale, packId);
+    case "decision":
+      return publicDecisionPath(locale, packId);
   }
 }

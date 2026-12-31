@@ -184,6 +184,10 @@ test("the sources page lists the fixture source as ok, with the last collection"
   await expect(row.getByRole("cell", { name: fr.Sources.statusOk, exact: true })).toBeVisible();
   // The items still to triage: the one discarded with its undo bar closed, above, stays discarded.
   await expect(row.getByRole("cell", { name: String(FEED_ITEMS.length - 1), exact: true })).toBeVisible();
+  // The decision of the fixture cites an item that does not exist: visitors do not see it, members are told.
+  const issues = page.locator('[data-evidence-issues="smoke"]');
+  await expect(issues.getByText("/fr/items/999999")).toBeVisible();
+  await expect(issues.getByText(fr.Sources.evidenceReasons.missing)).toBeVisible();
 });
 
 test("signing out returns to a public page, and the inbox needs a sign-in again", async () => {
@@ -243,6 +247,20 @@ test("a visitor reads a pack's news, with the official feed, then its selection 
   await page.locator('[data-tab="trends"]:visible').click();
   await expect(page).toHaveURL(/\/fr\/packs\/smoke\/trends$/);
   await expect(page.getByRole("heading", { level: 1, name: fr.PublicTrends.title })).toBeVisible();
+});
+
+test("the decision tab leads from the question to a draft decision, without the evidence that is not public", async () => {
+  await page.goto("/fr/packs/smoke/method");
+  await page.locator('[data-tab="decision"]:visible').click();
+  await expect(page).toHaveURL(/\/fr\/packs\/smoke\/decision$/);
+  await expect(page.getByRole("heading", { level: 1, name: fr.PublicDecision.title })).toBeVisible();
+
+  await expect(page.locator('[data-step="decision-question"]').getByText("La fumée monte-t-elle ?")).toBeVisible();
+  await expect(page.locator('[data-step="decision-evidence"]').getByText(fr.PublicDecision.noEvidence)).toBeVisible();
+  await expect(page.locator("[data-evidence]")).toHaveCount(0);
+  const decision = page.locator('[data-decision="draft"]');
+  await expect(decision.getByText("Oui, la fumée monte.")).toBeVisible();
+  await expect(decision.getByText(fr.PublicDecision.status.draft, { exact: true })).toBeVisible();
 });
 
 test("an old pack address with selection filters goes to the selection tab", async () => {

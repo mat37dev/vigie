@@ -65,6 +65,18 @@ describe("listSitemapEntries", () => {
     expect((await paths()).sort()).toEqual(pages.flatMap((page) => [`/fr${page}`, `/en${page}`]).sort());
   });
 
+  it("lists the decision page of the packs that have a decision, and of no other", async () => {
+    await addPack(db, "design-web");
+    const [pack] = await db.select().from(packs).where(eq(packs.id, "design-web"));
+    const decision = { status: "draft" as const, date: "2027-03-30", text: { fr: "Oui", en: "Yes" }, evidence: [] };
+    await db.update(packs).set({ config: { ...pack.config, decision } }).where(eq(packs.id, "design-web"));
+
+    expect((await paths()).filter((path) => path.endsWith("/decision"))).toEqual([
+      "/fr/packs/design-web/decision",
+      "/en/packs/design-web/decision",
+    ]);
+  });
+
   it("lists the kept items and the published articles and digests in both languages, whatever language they are written in", async () => {
     const item = await addSheeted();
     await db.insert(digests).values({ packId: PACK, week: "2026-12-07", lang: "fr", title: "D", state: "published", publishedAt: new Date() });

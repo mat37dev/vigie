@@ -12,7 +12,7 @@ import { getDb } from "@/db/client";
 import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
 import { axisKeywords, formatDay, formatRate, groupPublicSources, readjustmentEntries } from "@/public/method";
-import { parsePackId, publicCalendarPath, publicMethodPath, publicSelectionPath } from "@/public/params";
+import { parsePackId, publicCalendarPath, publicDecisionPath, publicMethodPath, publicSelectionPath } from "@/public/params";
 import { getPublicPack, listPublicSources, type PublicSource } from "@/public/queries";
 import { getReadjustmentLog } from "@/sources/readjustment-log";
 
@@ -105,6 +105,13 @@ async function MethodContent({ params }: Props) {
           {t("question")}
         </h2>
         <p className="m-0 text-[1.1875rem] leading-normal">{localized(pack.config.description, locale)}</p>
+        <p data-decision-state className="mt-3 mb-0 text-[0.9375rem]">
+          {pack.config.decision ? (
+            <Link href={publicDecisionPath(locale, pack.id)}>{t(`decision.${pack.config.decision.status}`)}</Link>
+          ) : (
+            t("decision.pending")
+          )}
+        </p>
       </section>
 
       <section aria-labelledby="method-axes" className="mb-12 max-w-measure">

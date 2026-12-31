@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireUser } from "@/auth/session";
 import { SPACED_AFTER_FAILURES } from "@/collect/backoff";
 import { getDb } from "@/db/client";
+import { listEvidenceIssues } from "@/decision/queries";
 import { errorPreview, formatDate, formatDateTime, localized } from "@/inbox/format";
 import { listPacks, listSourceHealth, type SourceHealth } from "@/inbox/queries";
 import { pageFrame, pageTitle } from "@/components/ui";
@@ -48,6 +49,9 @@ export default async function SourcesPage({ params }: Props) {
   );
   const anyFlagged = sections.some(({ sources }) => sources.some(({ state }) => state.kind === "down" || state.kind === "silent"));
 
+  const packNames = new Map(packs.map((pack) => [pack.id, localized(pack.config.name, locale)]));
+  const evidenceIssues = await listEvidenceIssues(db, packs);
+
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
       <h1 className={pageTitle}>{t("title")}</h1>
@@ -62,6 +66,27 @@ export default async function SourcesPage({ params }: Props) {
           {t("collectionLate")}
         </p>
       ) : null}
+      {evidenceIssues.map(({ packId, issues }) => (
+        <aside
+          key={packId}
+          aria-labelledby={`evidence-${packId}`}
+          data-evidence-issues={packId}
+          className="mt-6 border-l-4 border-error bg-surface px-3.5 py-2.5"
+        >
+          <h2 id={`evidence-${packId}`} className="m-0 font-sans text-base font-bold tracking-normal">
+            {t("evidenceIssues", { count: issues.length, pack: packNames.get(packId) ?? packId })}
+          </h2>
+          <ul className="mt-1.5 mb-1.5 list-disc pl-5">
+            {issues.map((issue) => (
+              <li key={issue.link} className="wrap-anywhere">
+                <code className="text-[0.9em]">{issue.link}</code>
+                <span className="block text-sm">{t(`evidenceReasons.${issue.reason}`)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 text-[0.9375rem]">{t("evidenceHelp")}</p>
+        </aside>
+      ))}
       {anyFlagged ? (
         <p className="mt-6 mb-0 max-w-measure text-[0.9375rem] text-muted">
           {t("legend", { down: DOWN_AFTER_DAYS, silent: SILENT_AFTER_DAYS, failures: SPACED_AFTER_FAILURES })}
