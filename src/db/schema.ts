@@ -109,6 +109,25 @@ export const items = pgTable(
   (table) => [
     unique("items_pack_id_url_hash_unique").on(table.packId, table.urlHash),
     index("items_pack_id_state_idx").on(table.packId, table.state),
+    // Below, an index that gives an order has the directions and the place of the nulls of its query, or Postgres
+    // would not use it. `desc()` puts the nulls last here but first in a query, hence `nullsFirst()` on the ids.
+
+    // The windows of the statistics, and the first item of a pack.
+    index("items_pack_id_collected_at_idx").on(table.packId, table.collectedAt),
+    // The lists of retained items and the feed, the latest decision first.
+    index("items_retained_pack_id_decided_at_idx")
+      .on(table.packId, table.decidedAt.desc().nullsLast(), table.id.desc().nullsFirst())
+      .where(sql`${table.state} = 'retained'`),
+    // The official feed and the inbox, the latest publication first.
+    index("items_pack_id_shown_at_idx").on(
+      table.packId,
+      sql`coalesce(${table.publishedAt}, ${table.collectedAt}) desc`,
+      table.id.desc().nullsFirst(),
+    ),
+    // What a member sorted each day of the week, and their last discard.
+    index("items_decided_by_decided_at_idx").on(table.decidedBy, table.decidedAt),
+    // The purge of the filtered items.
+    index("items_filtered_collected_at_idx").on(table.collectedAt).where(sql`${table.state} = 'filtered'`),
     check("items_state_check", sql`${table.state} in ('new', 'filtered', 'discarded', 'retained')`),
     check(
       "items_format_check",
@@ -129,7 +148,11 @@ export const itemReads = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     readAt: timestamptz("read_at").notNull().defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.userId, table.itemId] })],
+  (table) => [
+    primaryKey({ columns: [table.userId, table.itemId] }),
+    // The cascade that follows the deletion of an item: the primary key starts with the member.
+    index("item_reads_item_id_idx").on(table.itemId),
+  ],
 );
 
 /**
