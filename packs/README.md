@@ -399,7 +399,9 @@ The canonical URL drops the fragment (`#...`), the tracking parameters and trail
 
 An entry that cannot be used is dropped: it has no link or no title (or a title that is only markup), or its link is not an `http` or `https` address (`mailto:`, `javascript:`, ...). Dropped entries are not stored; `npm run collect` and `packs:check` count them in a `dropped` column.
 
-A source that fails (HTTP error, timeout, not a feed, missing setting, ...) is reported and retried at the next run; the other sources are not affected. After 5 failures in a row it is tried once a day at most, until it succeeds or its address changes.
+A source that fails (HTTP error, timeout, not a feed, missing setting, ...) is reported and retried at the next run; the other sources are not affected. After 5 failures in a row it is tried once a day at most, until it succeeds or its address changes. A site that asks to wait (429 or 503 with `Retry-After`) is left alone until then, two hours at most.
+
+A feed that answers that nothing changed since the last run (304) is not read again, unless the settings of the source, or the `terms`, `exclude` or `axes` of the pack changed: a `filtered` item that new terms let in comes back at the next run even if its feed did not change.
 
 ### An item seen again
 

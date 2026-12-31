@@ -108,7 +108,8 @@ export function movesOf(source: StockMoveSourceConfig, closes: Close[], decimals
  */
 export const stockMoveConnector: Connector = async (source, deps) => {
   if (source.type !== "stock-move") throw new ConnectorError(source.id, `not a stock-move source: ${source.type}`);
-  const body = await download(source.id, stockChartUrl(source.symbol), deps, {
+  // Not conditional: the same answer gives one more close once the session is over.
+  const { body } = await download(source.id, stockChartUrl(source.symbol), deps, {
     headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
     statusHint,
   });

@@ -260,6 +260,15 @@ describe("getToday", () => {
     expect(today.health.late).toBe(false);
   });
 
+  it("does not count a source asked to wait among the failing ones, unless it was not read for days", async () => {
+    const wait = (lastSuccessAt: Date) =>
+      db.update(sources).set({ lastStatus: "postponed", consecutiveFailures: 3, lastSuccessAt }).where(eq(sources.id, "salesforce/news"));
+    await wait(new Date(TUESDAY.getTime() - 5 * HOUR));
+    expect((await getToday(db, ALICE, TUESDAY)).health.failingSources).toBe(0);
+    await wait(new Date(TUESDAY.getTime() - 50 * HOUR));
+    expect((await getToday(db, ALICE, TUESDAY)).health.failingSources).toBe(1);
+  });
+
   describe("the sources to look at", () => {
     const read = { firstSeenAt: new Date(TUESDAY.getTime() - 90 * DAY), lastRunAt: TUESDAY, lastSuccessAt: TUESDAY, lastStatus: "ok" } as const;
     const down = { ...read, lastSuccessAt: new Date(TUESDAY.getTime() - 3 * DAY), lastStatus: "error", consecutiveFailures: 6 } as const;

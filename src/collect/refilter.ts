@@ -114,7 +114,8 @@ export async function planRefilter(db: Db, pack: Pack): Promise<RefilterPlan> {
  * Write a plan, all of it or none. Only the state, the axes and the terms found are set, and for an item that becomes new the date it
  * entered the inbox, so that an old one leaves its members the full time to sort it: the date of collection, the
  * source, the other sources and the statistics stay as the collection left them. An item whose state is no longer the one
- * the plan saw (a member decided on it meanwhile) is left alone.
+ * the plan saw (a member decided on it meanwhile) is left alone. The next run reads every feed of the pack in full,
+ * changed or not: a link set aside under one source may be one that another source lets in.
  */
 export async function applyRefilter(db: Db, plan: RefilterPlan): Promise<void> {
   const changes = [...plan.becomeNew, ...plan.setAside, ...plan.axesChanged, ...plan.termsChanged];
@@ -131,6 +132,7 @@ export async function applyRefilter(db: Db, plan: RefilterPlan): Promise<void> {
         })
         .where(and(eq(items.id, change.id), eq(items.state, change.from)));
     }
+    await tx.update(sourcesTable).set({ readingKey: null }).where(eq(sourcesTable.packId, plan.packId));
   });
 }
 

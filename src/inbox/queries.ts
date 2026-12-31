@@ -42,9 +42,11 @@ export type SourceHealth = {
   lastRunAt: Date | null;
   lastStatus: SourceStatus | null;
   lastError: string | null;
+  /** When its site asked to be tried again, after a `postponed` attempt. */
+  retryAt: Date | null;
   /** What to make of it: down, silent, or nothing special. */
   state: SourceState;
-  /** Failed attempts since the last success. */
+  /** Attempts since the last success. */
   failures: number;
   /** The last UTC day it gave an item that passed the filter, `YYYY-MM-DD`; null when it never did. */
   lastNewDay: string | null;
@@ -475,12 +477,12 @@ export async function lastReadBatch(
 }
 
 /** Where a source stands in the list: those someone has to look at first, then the others. */
-const STATE_ORDER: Record<SourceState["kind"], number> = { down: 0, silent: 1, failing: 2, ok: 3, unread: 3 };
+const STATE_ORDER: Record<SourceState["kind"], number> = { down: 0, silent: 1, failing: 2, postponed: 3, ok: 4, unread: 4 };
 
 /**
  * One row per source of the pack, removed ones included, with the outcome of its last attempt and its state at
- * `now`. The sources down come first, then the silent ones, those whose last attempt failed and the others, in
- * name order; then the source of the items added by hand, and the removed ones last.
+ * `now`. The sources down come first, then the silent ones, those whose last attempt failed, those
+ * whose site asked to wait and the others, in name order; then the source of the items added by hand, and the removed ones last.
  */
 export async function listSourceHealth(db: Db, packId: string, now: Date): Promise<SourceHealth[]> {
   const [records, waiting] = await Promise.all([
@@ -500,6 +502,7 @@ export async function listSourceHealth(db: Db, packId: string, now: Date): Promi
     lastRunAt: source.lastRunAt,
     lastStatus: source.lastStatus,
     lastError: source.lastError,
+    retryAt: source.retryAt,
     state: sourceState(source, now),
     failures: source.consecutiveFailures,
     lastNewDay: source.lastNewDay,

@@ -40,8 +40,9 @@ function storyDate(hit: Record<string, unknown>): Date | null {
  */
 export const hnSearchConnector: Connector = async (source, deps) => {
   if (source.type !== "hn-search") throw new ConnectorError(source.id, `not an hn-search source: ${source.type}`);
-  const body = await download(source.id, sourceAddress(source), deps, {
+  const { body, validators } = await download(source.id, sourceAddress(source), deps, {
     headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+    validators: deps.validators,
   });
 
   let hits: Record<string, unknown>[];
@@ -68,5 +69,5 @@ export const hnSearchConnector: Connector = async (source, deps) => {
     });
   }
   entries.sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0));
-  return { entries: entries.slice(0, MAX_ENTRIES), dropped };
+  return { entries: entries.slice(0, MAX_ENTRIES), dropped, validators };
 };

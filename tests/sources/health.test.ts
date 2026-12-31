@@ -27,6 +27,21 @@ const record = (overrides: Partial<SourceRecord> = {}): SourceRecord => ({
 });
 const failing = (overrides: Partial<SourceRecord> = {}) => record({ lastStatus: "error", consecutiveFailures: 4, ...overrides });
 
+describe("sourceState, postponed", () => {
+  const postponed = (overrides: Partial<SourceRecord> = {}) =>
+    record({ lastStatus: "postponed", lastError: "HTTP 429", consecutiveFailures: 1, ...overrides });
+
+  it("is a source whose site asked to wait at the last attempt, and that was read recently", () => {
+    expect(sourceState(postponed({ lastSuccessAt: ago(0.5) }), NOW)).toEqual({ kind: "postponed" });
+    expect(sourceState(postponed({ lastSuccessAt: ago(1.9), consecutiveFailures: 6 }), NOW).kind).toBe("postponed");
+  });
+
+  it("is down once it was not read for two days, after more than one attempt", () => {
+    expect(sourceState(postponed({ lastSuccessAt: ago(2), consecutiveFailures: 2 }), NOW)).toEqual({ kind: "down", days: 2, never: false });
+    expect(sourceState(postponed({ lastSuccessAt: ago(5) }), NOW).kind).toBe("postponed");
+  });
+});
+
 describe("sourceState, down", () => {
   it("is down two days after the last reading, not before", () => {
     expect(sourceState(failing({ lastSuccessAt: ago(1.9) }), NOW)).toEqual({ kind: "failing" });

@@ -12,8 +12,9 @@ import type { SourceType } from "@/packs/schema";
 export const DOWN_AFTER_DAYS = 2;
 
 /**
- * ...and at least this many attempts failed in a row. One failure after a break of the collection itself says
- * nothing about the days before.
+ * ...and at least this many attempts in a row did not read it, whether they failed or its site asked to wait
+ * (`Retry-After`): a source its site puts off for ever is not read either. One failure after a break of the
+ * collection itself says nothing about the days before.
  */
 export const DOWN_MIN_FAILURES = 2;
 
@@ -48,9 +49,10 @@ export type SourceRecord = Pick<
 };
 
 /**
- * - `down`: every attempt failed for `DOWN_AFTER_DAYS` days or more.
+ * - `down`: no attempt read it for `DOWN_AFTER_DAYS` days or more.
  * - `silent`: it answers, but brought nothing for `SILENT_AFTER_DAYS` days, or ever.
  * - `failing`: the last attempt failed, and it was read recently.
+ * - `postponed`: the same, but its site asked to be tried again later: nothing to look at yet.
  * - `ok`: the last attempt succeeded. `unread`: never tried.
  *
  * `days` counts from the last reading (`down`) or from the last link (`silent`); `never` says there was none, and
@@ -58,7 +60,7 @@ export type SourceRecord = Pick<
  */
 export type SourceState =
   | { kind: "down" | "silent"; days: number; never: boolean }
-  | { kind: "failing" | "ok" | "unread" };
+  | { kind: "failing" | "postponed" | "ok" | "unread" };
 
 /**
  * Whether a source can look dead when it gives nothing. Only a feed can: a source of events, such as filings or
@@ -77,11 +79,11 @@ export function sourceState(source: SourceRecord, now: Date): SourceState {
     if (silent) return silent;
   }
   if (source.lastStatus === null) return { kind: "unread" };
-  return { kind: source.lastStatus === "error" ? "failing" : "ok" };
+  return { kind: source.lastStatus === "error" ? "failing" : source.lastStatus };
 }
 
 function outage(source: SourceRecord, now: Date): SourceState | null {
-  if (source.lastStatus !== "error" || source.consecutiveFailures < DOWN_MIN_FAILURES) return null;
+  if (source.lastStatus === null || source.lastStatus === "ok" || source.consecutiveFailures < DOWN_MIN_FAILURES) return null;
   const since = source.lastSuccessAt ?? source.firstSeenAt;
   const elapsed = now.getTime() - since.getTime();
   if (elapsed < DOWN_AFTER_DAYS * DAY_MS) return null;
@@ -144,6 +146,7 @@ export async function listSourceRecords(db: Db, packIds: string[]) {
       lastStatus: sources.lastStatus,
       lastError: sources.lastError,
       consecutiveFailures: sources.consecutiveFailures,
+      retryAt: sources.retryAt,
       readSince: activity.readSince,
       lastNewDay: activity.lastNewDay,
       lastGivenDay: activity.lastGivenDay,

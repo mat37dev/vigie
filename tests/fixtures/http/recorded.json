@@ -1,0 +1,47 @@
+{
+  "note": "Status and headers recorded with Vigie's User-Agent on 2026-12-31; the addresses are in `from`. The two refusals are written after RFC 9110, since no followed site refused a request that day.",
+  "strongEtag": {
+    "from": "https://admin.salesforce.com/feed",
+    "ok": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/rss+xml; charset=UTF-8",
+        "ETag": "\"9e766a92f097b84661454259613d50c2\"",
+        "Last-Modified": "Thu, 31 Dec 2026 13:00:25 GMT",
+        "Cache-Control": "max-age=868"
+      }
+    }
+  },
+  "weakEtag": {
+    "from": "https://github.com/salesforce/lwc/releases.atom",
+    "ok": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/atom+xml; charset=utf-8",
+        "ETag": "W/\"44c3334c9991192fe69ff101e2436fd4\"",
+        "Cache-Control": "max-age=0, private, must-revalidate"
+      }
+    },
+    "notModified": {
+      "status": 304,
+      "headers": {
+        "ETag": "W/\"44c3334c9991192fe69ff101e2436fd4\"",
+        "Content-Type": "application/atom+xml; charset=utf-8",
+        "Cache-Control": "max-age=0, private, must-revalidate"
+      }
+    }
+  },
+  "dateOnly": {
+    "from": "https://alistapart.com/main/feed/",
+    "ok": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/xml; charset=UTF-8",
+        "Last-Modified": "Thu, 31 Dec 2026 14:38:43 GMT",
+        "Cache-Control": "max-age=232, must-revalidate"
+      }
+    }
+  },
+  "tooManyRequests": { "status": 429, "headers": { "Retry-After": "600" } },
+  "unavailable": { "status": 503, "headers": { "Retry-After": "Thu, 31 Dec 2026 09:00:00 GMT" } }
+}

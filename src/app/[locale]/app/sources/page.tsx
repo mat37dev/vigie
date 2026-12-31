@@ -125,7 +125,7 @@ export default async function SourcesPage({ params }: Props) {
                   <tr key={source.id} data-state={source.state.kind}>
                     <th scope="row" className={`${cell} font-bold`}>{source.manual ? t("manual") : source.name}</th>
                     <td className={`${cell} min-w-48 wrap-anywhere`}>
-                      <Status source={source} />
+                      <Status source={source} locale={locale} />
                     </td>
                     <td className={cell}>
                       <span className="whitespace-nowrap">
@@ -157,7 +157,7 @@ async function Summary({ sources }: { sources: SourceHealth[] }) {
   const t = await getTranslations("Sources");
   const read = sources.filter((source) => !source.removed && !source.manual);
   const count = (kind: SourceHealth["state"]["kind"]) => read.filter((source) => source.state.kind === kind).length;
-  const [down, silent, failing] = [count("down"), count("silent"), count("failing")];
+  const [down, silent, failing, postponed] = [count("down"), count("silent"), count("failing"), count("postponed")];
   return (
     <p className="mt-0 mb-3" data-summary>
       {[
@@ -165,6 +165,7 @@ async function Summary({ sources }: { sources: SourceHealth[] }) {
         down > 0 ? t("summaryDown", { count: down }) : "",
         silent > 0 ? t("summarySilent", { count: silent }) : "",
         failing > 0 ? t("summaryFailing", { count: failing }) : "",
+        postponed > 0 ? t("summaryPostponed", { count: postponed }) : "",
       ]
         .filter(Boolean)
         .join(" · ")}
@@ -173,7 +174,7 @@ async function Summary({ sources }: { sources: SourceHealth[] }) {
 }
 
 /** The state of a source in a word (a removed one is not read any more, so it has no other), then since when, how many attempts failed in a row and the last error. */
-async function Status({ source }: { source: SourceHealth }) {
+async function Status({ source, locale }: { source: SourceHealth; locale: string }) {
   const t = await getTranslations("Sources");
   const { state } = source;
   if (source.removed) {
@@ -184,6 +185,15 @@ async function Status({ source }: { source: SourceHealth }) {
   }
   if (state.kind === "ok") {
     return <span className={`${status} text-ok`}>{t("statusOk")}</span>;
+  }
+  if (state.kind === "postponed") {
+    return (
+      <>
+        <span className={`${status} font-bold text-muted`}>{t("statusPostponed")}</span>
+        {source.retryAt ? <p className={note}>{t("postponedUntil", { date: formatDateTime(source.retryAt, locale) })}</p> : null}
+        {source.lastError ? <p className={note}>{source.lastError}</p> : null}
+      </>
+    );
   }
   const label = { down: t("statusDown"), silent: t("statusSilent"), failing: t("statusError") }[state.kind];
   const details = [

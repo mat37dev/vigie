@@ -9,11 +9,11 @@ import {
   type Source,
 } from "@/db/schema";
 import type { Pack, SourceConfig } from "@/packs/schema";
-import { isResting } from "./backoff";
-import type { Connector, RawEntry } from "./connectors";
+import { isPostponed, isResting } from "./backoff";
+import { type Connector, ConnectorError, type ConnectorResult, NotModifiedError, type RawEntry } from "./connectors";
 import { matchItem } from "./filter";
 import { itemFormat } from "./format";
-import { canonicalUrl, formerUrlHashes, urlHash } from "./normalize";
+import { canonicalUrl, formerUrlHashes, sha256, urlHash } from "./normalize";
 import { adoptStoredLinks } from "./rehash";
 import { type TidiedItems, tidyItems } from "./tidy";
 
@@ -32,10 +32,15 @@ const ERROR_MAX = 300;
  */
 export type SourceReport = {
   id: string;
-  /** `skipped`: not tried at this run, because it failed many times in a row (see `isResting`). Neither read nor failed. */
-  status: "ok" | "error" | "skipped";
-  /** Why the source failed; for a skipped one, why its last attempt did. */
+  /**
+   * `skipped`: not tried at this run, because it failed many times in a row (see `isResting`). `postponed`: its site
+   * asked to wait, at this run or at one before (see `isPostponed`). Both are neither read nor failed.
+   */
+  status: "ok" | "error" | "skipped" | "postponed";
+  /** Why the source failed; for a skipped or postponed one, why its last attempt did. */
   error?: string;
+  /** Set on a source that was read (`ok`) and answered that nothing changed since the last time: it gave no entry. */
+  notModified?: true;
   fetched: number;
   /** Entries stored as new items, among them the filtered items this source promoted. */
   inserted: number;
@@ -266,6 +271,32 @@ export async function addSourceStats(
     });
 }
 
+/**
+ * What the reading of a source depends on besides its answer, as one hash: its settings, what the pack filters with,
+ * and the day (UTC). An answer that did not change is only passed over while this is the same.
+ *
+ * - An entry set aside by the terms comes back when they change because its feed is read again.
+ * - The day makes the first run of each day read every feed in full. It bounds what a site that wrongly answers
+ *   "nothing changed" can hide to a day, well within the age limit, and lets a new version of the collector
+ *   read again what the one before read badly.
+ */
+export function readingKey(pack: Pack, config: SourceConfig, now: Date): string {
+  const { terms, exclude, axes } = pack.config;
+  return sha256(JSON.stringify([terms, exclude, axes, config, now.toISOString().slice(0, 10)]));
+}
+
+/** Ask the connector for the entries; null when the source answers that nothing changed. */
+async function readSource(connector: Connector, job: Job, deps: CollectDeps, key: string): Promise<ConnectorResult | null> {
+  const { etag, lastModified, readingKey: storedKey } = job.row;
+  const validators = storedKey === key ? { etag, lastModified } : undefined;
+  try {
+    return await connector(job.config, { fetch: deps.fetch, now: deps.now, validators });
+  } catch (error) {
+    if (error instanceof NotModifiedError) return null;
+    throw error;
+  }
+}
+
 /** Fetch one source and store the result. Throws on any failure. */
 async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Promise<SourceReport> {
   const { pack, config, row } = job;
@@ -276,7 +307,10 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
   // unreachable is still taken, and from now for a source that never succeeded. Entries skipped as too old
   // are not stored: counting from a date that only moves forward keeps a later run from taking them.
   const since = row.lastSuccessAt ?? now;
-  const { entries, dropped: droppedByConnector } = await connector(config, { fetch: deps.fetch, now: deps.now });
+  const key = readingKey(pack, config, now);
+  const answer = await readSource(connector, job, deps, key);
+  // An unchanged source is a reading without entries: the rest is the same.
+  const { entries, dropped: droppedByConnector } = answer ?? { entries: [], dropped: 0 };
   const built = buildRows(entries, { pack, config, sourceId: row.id, now, since });
   const { rows, tooOld } = built;
   const dropped = droppedByConnector + built.dropped;
@@ -284,7 +318,8 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
   // On its own, before the rest: whatever happens next, these hashes are right.
   await adoptStoredLinks(db, pack.config.id, built.formerHashes);
 
-  // The items, the counters and the status of the source are stored together: a failure keeps none of them.
+  // The items, the counters, the status of the source and the version of its answer are stored together: a failure
+  // keeps none of them, so the next run asks for the same answer again.
   const counts = await db.transaction(async (tx) => {
     let inserted = 0;
     let filtered = 0;
@@ -298,38 +333,79 @@ async function fetchAndStore(db: Db, job: Job, deps: CollectDeps, now: Date): Pr
     await addSourceStats(tx, row.id, now, { newCount: inserted, filteredCount: filtered, duplicateCount: duplicates });
     await tx
       .update(sourcesTable)
-      .set({ lastRunAt: now, lastSuccessAt: now, lastStatus: "ok", lastError: null, consecutiveFailures: 0 })
+      .set({
+        lastRunAt: now,
+        lastSuccessAt: now,
+        lastStatus: "ok",
+        lastError: null,
+        consecutiveFailures: 0,
+        retryAt: null,
+        ...(answer
+          ? {
+              etag: answer.validators?.etag ?? null,
+              lastModified: answer.validators?.lastModified ?? null,
+              readingKey: key,
+            }
+          : {}),
+      })
       .where(eq(sourcesTable.id, row.id));
     return { inserted, filtered, duplicates, known: built.known + rows.length - stored.length };
   });
 
-  return { id: row.id, status: "ok", fetched: entries.length, ...counts, tooOld, dropped };
+  return {
+    id: row.id,
+    status: "ok",
+    ...(answer ? {} : { notModified: true }),
+    fetched: entries.length,
+    ...counts,
+    tooOld,
+    dropped,
+  };
 }
 
 const NOTHING = { fetched: 0, inserted: 0, filtered: 0, duplicates: 0, known: 0, tooOld: 0, dropped: 0 };
 
-/** Collect one source. A failure, from the connector or the database, becomes an error report. */
+/** The report of a source whose site asked to wait. */
+function postponedReport(id: string, message: string | null, retryAt: Date): SourceReport {
+  const until = `not tried again before ${retryAt.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  return { id, status: "postponed", error: message ? `${message}, ${until}` : until, ...NOTHING };
+}
+
+/**
+ * Collect one source. A failure, from the connector or the database, becomes an error report, or a postponed one
+ * when the site asked to wait.
+ */
 async function collectSource(db: Db, job: Job, deps: CollectDeps): Promise<SourceReport> {
   const now = deps.now();
   try {
     return await fetchAndStore(db, job, deps, now);
   } catch (error) {
     const message = describeError(error);
+    const retryAt = error instanceof ConnectorError ? error.retryAt : null;
     try {
       await db
         .update(sourcesTable)
         .set({
           lastRunAt: now,
-          lastStatus: "error",
+          lastStatus: retryAt ? "postponed" : "error",
           lastError: message,
+          retryAt,
           consecutiveFailures: sql`${sourcesTable.consecutiveFailures} + 1`,
         })
         .where(eq(sourcesTable.id, job.row.id));
     } catch {
       // The report still carries the error; a failing bookkeeping write must not stop the other sources.
     }
+    if (retryAt) return postponedReport(job.row.id, message, retryAt);
     return { id: job.row.id, status: "error", error: message, ...NOTHING };
   }
+}
+
+/** The report of a source this run must not try, else null. */
+function leftAlone(row: Source, now: Date): SourceReport | null {
+  if (row.retryAt && isPostponed(row, now)) return postponedReport(row.id, row.lastError, row.retryAt);
+  if (isResting(row, now)) return { id: row.id, status: "skipped", error: row.lastError ?? undefined, ...NOTHING };
+  return null;
 }
 
 async function loadJobs(db: Db, packs: Pack[]): Promise<Job[]> {
@@ -360,15 +436,14 @@ async function loadJobs(db: Db, packs: Pack[]): Promise<Job[]> {
 /**
  * Fetch every source of the given packs and store what is new. The packs must have been synced first
  * (`syncPacks`): a source without a database row is not collected. A source that failed many times in a row is
- * left alone between its spaced attempts: nothing is written about it, and it counts neither as read nor as failed.
+ * left alone between its spaced attempts, and one whose site asked to wait until then: nothing is written about it,
+ * and it counts neither as read nor as failed.
  */
 export async function runCollect(db: Db, packs: Pack[], deps: CollectDeps): Promise<CollectReport> {
   const startedAt = deps.now();
   const jobs = await loadJobs(db, packs);
-  const sources = await mapWithLimit(jobs, SOURCE_CONCURRENCY, (job) =>
-    isResting(job.row, startedAt)
-      ? Promise.resolve<SourceReport>({ id: job.row.id, status: "skipped", error: job.row.lastError ?? undefined, ...NOTHING })
-      : collectSource(db, job, deps),
+  const sources = await mapWithLimit(jobs, SOURCE_CONCURRENCY, async (job) =>
+    leftAlone(job.row, startedAt) ?? collectSource(db, job, deps),
   );
 
   const finishedAt = deps.now();
@@ -386,7 +461,7 @@ export async function runCollect(db: Db, packs: Pack[], deps: CollectDeps): Prom
   return { startedAt, finishedAt, sources, tidied };
 }
 
-/** 1 when no source could be read (and there was at least one), else 0. A skipped source was not read. */
+/** 1 when no source could be read (and there was at least one), else 0. A skipped or postponed source was not read. */
 export function exitCodeFor(report: CollectReport): 0 | 1 {
   const { sources } = report;
   return sources.length > 0 && !sources.some((source) => source.status === "ok") ? 1 : 0;

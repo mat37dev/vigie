@@ -1,6 +1,13 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { isResting, SPACED_AFTER_FAILURES, SPACED_ATTEMPT_HOURS } from "@/collect/backoff";
+import {
+  isPostponed,
+  isResting,
+  MAX_RETRY_AFTER_HOURS,
+  retryTime,
+  SPACED_AFTER_FAILURES,
+  SPACED_ATTEMPT_HOURS,
+} from "@/collect/backoff";
 import { type Connector, ConnectorError } from "@/collect/connectors";
 import { renderReport } from "@/collect/report";
 import { exitCodeFor, runCollect } from "@/collect/run";
@@ -53,6 +60,37 @@ function runTimes(days: number, late: (index: number) => number | null = () => 0
 
 const hourOf = (date: Date) => date.getUTCHours() + date.getUTCMinutes() / 60;
 
+describe("a wait the site asks for", () => {
+  const now = new Date(START);
+  const after = (minutes: number) => new Date(START + minutes * MINUTE);
+
+  it("is read as seconds or as an HTTP date", () => {
+    expect(retryTime("90", now)).toEqual(after(1.5));
+    expect(retryTime(" 3600 ", now)).toEqual(after(60));
+    expect(retryTime(after(45).toUTCString(), now)).toEqual(after(45));
+  });
+
+  it("is never longer than the limit, however absurd", () => {
+    const limit = after(MAX_RETRY_AFTER_HOURS * 60);
+    expect(retryTime("86400", now)).toEqual(limit);
+    expect(retryTime("9".repeat(400), now)).toEqual(limit);
+    expect(retryTime("Fri, 31 Dec 9999 23:59:59 GMT", now)).toEqual(limit);
+  });
+
+  it("is nothing when the header is absent, unreadable or in the past", () => {
+    for (const header of [null, "", "0", "-60", "1.5", "soon", "Mon, 99 Foo 2027 10:00:00 GMT", after(-1).toUTCString(), now.toUTCString()]) {
+      expect(retryTime(header, now), String(header)).toBeNull();
+    }
+  });
+
+  it("holds until its time, unless it is further than the limit allows, as after a clock error", () => {
+    expect(isPostponed({ retryAt: null }, now)).toBe(false);
+    expect(isPostponed({ retryAt: after(1) }, now)).toBe(true);
+    expect(isPostponed({ retryAt: now }, now)).toBe(false);
+    expect(isPostponed({ retryAt: after(MAX_RETRY_AFTER_HOURS * 60 + 1) }, now)).toBe(false);
+  });
+});
+
 describe("the attempts over several days", () => {
   let db: Db;
   const packs = [makePack("sf", [makeSource("shaky"), makeSource("steady")])];
@@ -68,9 +106,9 @@ describe("the attempts over several days", () => {
 
   /**
    * Runs the collector at each time. `sf/shaky` fails when `isDown` says so and otherwise gives one item a day, kept
-   * in its feed for a week; `sf/steady` always works. Returns the times `sf/shaky` was tried, and what was seen.
+   * in its feed for a week; a failure comes with `retryAfter`, if any; `sf/steady` always works. Returns the times `sf/shaky` was tried, and what was seen.
    */
-  async function simulate(times: Date[], isDown: (at: Date) => boolean) {
+  async function simulate(times: Date[], isDown: (at: Date) => boolean, retryAfter: string | null = null) {
     const attempts: { at: Date; ok: boolean }[] = [];
     const states: { at: Date; kind: string }[] = [];
     for (const now of times) {
@@ -78,7 +116,7 @@ describe("the attempts over several days", () => {
         if (source.id === "steady") return { entries: [], dropped: 0 };
         const ok = !isDown(now);
         attempts.push({ at: now, ok });
-        if (!ok) throw new ConnectorError("shaky", "HTTP 503");
+        if (!ok) throw new ConnectorError("shaky", "HTTP 503", retryTime(retryAfter, now));
         const today = Math.floor((now.getTime() - START) / DAY);
         const entries = Array.from({ length: 7 }, (_, index) => today - index)
           .filter((day) => day >= 0)
@@ -107,6 +145,17 @@ describe("the attempts over several days", () => {
     expect(attempts).toHaveLength(times.length);
     expect(states.map((state) => state.kind)).not.toContain("down");
     expect((await shakyRow()).consecutiveFailures).toBe(0);
+    expect(await db.select().from(items)).toHaveLength(10);
+  });
+
+  it("an outage every morning that asks to wait for a day costs no other run of the day, even a late one", async () => {
+    // Up to 110 minutes late, as on GitHub: two runs in a row are then a little more than two hours apart.
+    const times = runTimes(10, (index) => (index * 37) % 111);
+    const { attempts, states } = await simulate(times, (at) => hourOf(at) < 10, "86400");
+
+    expect(attempts).toHaveLength(times.length);
+    expect(attempts.some((attempt) => !attempt.ok)).toBe(true);
+    expect(new Set(states.map((state) => state.kind))).toEqual(new Set(["ok", "postponed"]));
     expect(await db.select().from(items)).toHaveLength(10);
   });
 
