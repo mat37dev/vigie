@@ -5,11 +5,12 @@ import { connection } from "next/server";
 import { requireUser } from "@/auth/session";
 import { BarChart } from "@/components/charts/bar-chart";
 import { SignOutFailed } from "@/components/sign-out-failed";
+import { TeamWeek } from "@/components/team-week";
 import { TodayTask } from "@/components/today-task";
 import { pageFrame, pageTitle } from "@/components/ui";
 import { getDb } from "@/db/client";
 import { digestsPath } from "@/digests/paths";
-import { formatWeek } from "@/digests/week";
+import { addDays, formatWeek } from "@/digests/week";
 import { DISPLAY_TIME_ZONE } from "@/i18n/config";
 import { formatDate, formatDateTime, localized } from "@/inbox/format";
 import { firstValue, inboxPath } from "@/inbox/params";
@@ -20,6 +21,7 @@ import { DOWN_AFTER_DAYS } from "@/sources/health";
 import { readjustmentPath } from "@/sources/readjustment";
 import { getToday } from "@/today/queries";
 import { EXPIRY_NOTICE_DAYS, SORT_LATE_AFTER_DAYS, type TodayTask as Task } from "@/today/tasks";
+import { getTeamWeek } from "@/today/team";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -39,7 +41,7 @@ const noonOf = (day: string) => new Date(`${day}T12:00:00Z`);
 
 /**
  * The first page of the members' area: what the member has to do today, this week and later, each task with the
- * button that leads to it; beside it, how much they sorted this week, the state of the watch and the routine.
+ * button that leads to it; beside it, how much they sorted this week, what each member did, the state of the watch and the routine.
  */
 export default async function TodayPage({ params, searchParams }: Props) {
   const { locale } = await params;
@@ -50,7 +52,7 @@ export default async function TodayPage({ params, searchParams }: Props) {
   const inbox = await getTranslations({ locale, namespace: "Inbox" });
   const db = getDb();
   const now = new Date();
-  const [today, packs] = await Promise.all([getToday(db, user, now), listPublicPacks(db)]);
+  const [today, team, packs] = await Promise.all([getToday(db, user, now), getTeamWeek(db, now), listPublicPacks(db)]);
   const names = new Map(packs.map((pack) => [pack.id, localized(pack.config.name, locale)]));
   const packName = (id: string | undefined) => (id ? (names.get(id) ?? id) : "");
   const name = firstName(user.name);
@@ -60,6 +62,8 @@ export default async function TodayPage({ params, searchParams }: Props) {
     month: "long",
     timeZone: DISPLAY_TIME_ZONE,
   }).format(now);
+  const longDay = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const teamDays = { from: longDay.format(noonOf(team.week)), to: longDay.format(noonOf(addDays(team.week, 6))) };
   const packList = new Intl.ListFormat(locale, { type: "conjunction" }).format(today.packIds.map((id) => packName(id)));
 
   const textOf = (task: Task): string => {
@@ -161,6 +165,23 @@ export default async function TodayPage({ params, searchParams }: Props) {
                 value: day.count,
               }))}
             />
+          </section>
+
+          <section data-team className="rounded-lg border border-line px-4 py-3">
+            <h2 className="mt-0 mb-1 font-sans text-base font-bold tracking-normal">{t("teamTitle")}</h2>
+            <p className="mt-0 mb-2 text-sm text-muted">{t("teamPeriod", teamDays)}</p>
+            <TeamWeek
+              caption={t("teamCaption", teamDays)}
+              labels={{
+                member: t("teamFigure"),
+                sorted: t("teamSorted"),
+                sheets: t("teamSheets"),
+                reviews: t("teamReviews"),
+                articles: t("teamArticles"),
+              }}
+              members={team.members}
+            />
+            <p className="mt-2 mb-0 text-xs text-muted">{t("teamNote")}</p>
           </section>
 
           <section data-health className="rounded-lg border border-line px-4 py-3">
