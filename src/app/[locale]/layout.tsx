@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { hasLocale, NextIntlClientProvider } from "next-intl";
+import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { ClientMessages } from "@/components/client-messages";
 import { LOCALES } from "@/i18n/config";
 import { routing } from "@/i18n/routing";
 import { bodyFont, displayFont, stencilFont } from "../fonts";
@@ -37,7 +38,8 @@ export default async function LocaleLayout({ children, params }: Props) {
   return (
     <html lang={locale} className={`${bodyFont.variable} ${displayFont.variable} ${stencilFont.variable}`}>
       <body>
-        <NextIntlClientProvider>
+        {/* What the error page reads: the rest of the public pages is translated on the server. */}
+        <ClientMessages namespaces={["ErrorPage", "Header", "Public"]}>
           {/* While the undo bar of the inbox is fixed at the bottom, the page keeps room for it. */}
           <div className="flex min-h-screen flex-col has-[[data-undo-bar]]:pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
             {children}
@@ -45,7 +47,7 @@ export default async function LocaleLayout({ children, params }: Props) {
               <p className="m-0">{t("disclaimer")}</p>
             </footer>
           </div>
-        </NextIntlClientProvider>
+        </ClientMessages>
       </body>
     </html>
   );
