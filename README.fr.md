@@ -181,6 +181,8 @@ Chaque pack a un flux RSS 2.0, `/<locale>/packs/<pack>/feed.xml`, avec un lien d
 
 Chaque page a un titre, une description et des balises Open Graph, pour qu'un lien partagé affiche un aperçu. Leurs adresses complètes utilisent `SITE_URL`, ou `BETTER_AUTH_URL` s'il n'est pas défini.
 
+`/sitemap.xml` liste les pages publiques dans les deux langues, chacune avec son adresse dans l'autre : l'accueil, la page de méthode, toutes les pages des packs encore présents dans les fichiers, leurs éléments gardés, et leurs articles et synthèses publiés. Un pack archivé n'y figure pas, ni rien de ce qu'il contient, comme sur la page d'accueil. `/robots.txt` y renvoie et tient les robots à l'écart de l'espace membre, de la page de connexion et de l'API. Les deux sont écrits à chaque requête, avec la même origine que les liens partagés.
+
 ## Mettre en ligne
 
 Le site tourne chez tout hébergeur capable de faire fonctionner une application Next.js à côté d'une base Postgres. Sur Vercel :

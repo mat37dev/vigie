@@ -1,36 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { publicDigestsPath } from "@/digests/paths";
 import { localized } from "@/inbox/format";
-import {
-  type PackTab,
-  PACK_TABS,
-  publicCalendarPath,
-  publicMethodPath,
-  publicPackPath,
-  publicSelectionPath,
-  publicTrendsPath,
-  tabCurrent,
-} from "@/public/params";
+import { type PackTab, PACK_TABS, publicPackPath, tabCurrent } from "@/public/params";
 import type { PublicPack } from "@/public/queries";
+import { packTabPath } from "@/public/tab-path";
 import { tab } from "./ui";
-
-function pathOf(target: PackTab, locale: string, packId: string): string {
-  switch (target) {
-    case "news":
-      return publicPackPath(locale, packId);
-    case "selection":
-      return publicSelectionPath(locale, packId);
-    case "calendar":
-      return publicCalendarPath(locale, packId);
-    case "digests":
-      return publicDigestsPath(locale, packId);
-    case "trends":
-      return publicTrendsPath(locale, packId);
-    case "method":
-      return publicMethodPath(locale, packId);
-  }
-}
 
 /** The pack's name and its tabs, at the top of each of its public pages; the current tab is marked. */
 export async function PackTabs({
@@ -59,7 +33,7 @@ export async function PackTabs({
         {PACK_TABS.map((target) => (
           <li key={target}>
             <Link
-              href={pathOf(target, locale, pack.id)}
+              href={packTabPath(target, locale, pack.id)}
               aria-current={tabCurrent(target, current, { under })}
               data-tab={target}
               className={tab}

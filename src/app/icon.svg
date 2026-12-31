@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The V of the stencilled wordmark; the top of its right arm is a signal flag. The colours are those of
+       globals.css. On a dark browser theme the tile takes a lighter chart blue, to stand out from the tab bar. -->
+  <style>
+    .tile { fill: #142a38 }
+    @media (prefers-color-scheme: dark) { .tile { fill: #1c5e85 } }
+  </style>
+  <rect class="tile" width="32" height="32" rx="7"/>
+  <path fill="#ffffff" d="M3 6h7.5L16 17.58 17.7 14h7.5l-5.7 12h-7z"/>
+  <path fill="#f3c324" d="M21.5 6H29l-2.85 6h-7.5z"/>
+</svg>
