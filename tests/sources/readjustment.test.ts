@@ -80,6 +80,10 @@ function row(overrides: Partial<ReadjustmentRow> & { id: string }): Readjustment
   return {
     name: overrides.id,
     manual: false,
+    lang: "en",
+    category: "press",
+    method: "pull",
+    owner: "octocat",
     removedAt: null,
     collected: 0,
     filtered: 0,

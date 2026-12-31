@@ -10,6 +10,7 @@ import { listPacks, listSourceHealth, type SourceHealth } from "@/inbox/queries"
 import { pageFrame, pageTitle } from "@/components/ui";
 import { DOWN_AFTER_DAYS, givesNothingNew, SILENT_AFTER_DAYS } from "@/sources/health";
 import { getLastCollectionAt, isCollectionLate } from "@/sources/last-collection";
+import { reportPath } from "@/report/paths";
 import { readjustmentPath } from "@/sources/readjustment";
 
 // Cells are left-aligned, except the numbers column, which adds its own alignment.
@@ -38,6 +39,7 @@ export default async function SourcesPage({ params }: Props) {
   await requireUser(locale);
   const t = await getTranslations({ locale, namespace: "Sources" });
   const readjustment = await getTranslations({ locale, namespace: "Readjustment" });
+  const report = await getTranslations({ locale, namespace: "Report" });
   const db = getDb();
 
   const lastCollectionAt = await getLastCollectionAt(db);
@@ -60,6 +62,9 @@ export default async function SourcesPage({ params }: Props) {
       </p>
       <p className="mt-3 mb-0">
         <Link href={readjustmentPath(locale)}>{readjustment("link")}</Link>
+      </p>
+      <p className="mt-2 mb-0">
+        <Link href={reportPath(locale)}>{report("link")}</Link>
       </p>
       {collectionLate ? (
         <p role="status" className="mt-6 mb-0 border-l-4 border-error bg-surface px-3.5 py-2.5">

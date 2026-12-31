@@ -1,4 +1,4 @@
-import { and, eq, gte, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, lt, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items } from "@/db/schema";
 import { DISCARD_REASONS, type DiscardReason } from "@/inbox/reasons";
@@ -26,15 +26,17 @@ export type SourceDecisionCounts = {
  * absent: read it as zero everywhere. Shared by the public method page (all time) and the readjustment table of
  * a pack (over a window), so both read the decisions the same way.
  *
- * With `since`, the kept, discarded and expired counts only take what happened at or after that moment (by
- * `decided_at`); the inbox and set-aside counts stay the current state, since those items carry no such date.
+ * With `since`, the kept, discarded and expired counts only take what happened at or after that moment, and before
+ * `until` when it is given (by `decided_at`); the inbox and set-aside counts stay the current state, since those items
+ * carry no such date.
  */
 export async function countDecisionsBySource(
   db: Db,
   packId: string,
-  opts: { since?: Date } = {},
+  opts: { since?: Date; until?: Date } = {},
 ): Promise<Map<string, SourceDecisionCounts>> {
-  const decided: SQL = opts.since === undefined ? sql`true` : gte(items.decidedAt, opts.since);
+  const decided: SQL =
+    and(opts.since && gte(items.decidedAt, opts.since), opts.until && lt(items.decidedAt, opts.until)) ?? sql`true`;
   const rows = await db
     .select({
       sourceId: items.sourceId,
@@ -59,15 +61,27 @@ export function noReasons(): ReasonCounts {
 }
 
 /**
- * Why the items of each source discarded since `since` were, by source id; a source with none is absent. The counts of
- * a source add up to its discarded items over the same window. Apart from the counts above, which the public pages
+ * Why the items of each source discarded since `since` (and before `until`) were, by source id; a source with none is
+ * absent. The counts of a source add up to its discarded items over the same window. Apart from the counts above, which the public pages
  * use too: the reasons stay in the private area.
  */
-export async function countReasonsBySource(db: Db, packId: string, since: Date): Promise<Map<string, ReasonCounts>> {
+export async function countReasonsBySource(
+  db: Db,
+  packId: string,
+  since: Date,
+  until?: Date,
+): Promise<Map<string, ReasonCounts>> {
   const rows = await db
     .select({ sourceId: items.sourceId, reason: items.discardReason, count: sql<number>`count(*)::int` })
     .from(items)
-    .where(and(eq(items.packId, packId), eq(items.state, "discarded"), gte(items.decidedAt, since)))
+    .where(
+      and(
+        eq(items.packId, packId),
+        eq(items.state, "discarded"),
+        gte(items.decidedAt, since),
+        until && lt(items.decidedAt, until),
+      ),
+    )
     .groupBy(items.sourceId, items.discardReason);
   const bySource = new Map<string, ReasonCounts>();
   for (const { sourceId, reason, count } of rows) {

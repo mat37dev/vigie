@@ -1,10 +1,10 @@
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { termKey } from "@/collect/filter";
 import type { Db } from "@/db/client";
 import { items, sources } from "@/db/schema";
 import type { PackConfig } from "@/packs/schema";
 import { retentionRate } from "./decisions";
-import { type ReadjustmentWindow, windowStart } from "./readjustment";
+import { type ReadjustmentSpan, spanBounds } from "./readjustment";
 
 /*
  * The keep rate of each term of a pack: of the items it let into the inbox, the share members kept. It tells which
@@ -38,7 +38,7 @@ export type TermReadjustment = {
 };
 
 /**
- * Every term of the pack, with the decisions of the window ending at `now` on the items it let in; then the terms
+ * Every term of the pack, with the decisions of the span on the items it let in; then the terms
  * that left the pack, when they have some. An item that several terms let in counts for each of them.
  *
  * Only the sources filtered by the terms count, as their setting stands now: on the others an item enters whatever
@@ -47,12 +47,14 @@ export type TermReadjustment = {
 export async function listTermReadjustment(
   db: Db,
   pack: { id: string; config: Pick<PackConfig, "terms"> },
-  { days, now }: { days: ReadjustmentWindow; now: Date },
+  span: ReadjustmentSpan,
 ): Promise<TermReadjustment> {
+  const { since, until } = spanBounds(span);
   const sorted = and(
     eq(items.packId, pack.id),
     inArray(items.state, ["retained", "discarded"]),
-    gte(items.decidedAt, windowStart(days, now)),
+    gte(items.decidedAt, since),
+    until && lt(items.decidedAt, until),
   );
   const [counts, [rest]] = await Promise.all([
     db
