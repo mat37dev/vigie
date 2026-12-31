@@ -84,7 +84,14 @@
     "articlesLink": "To go further: the members' articles",
     "selectionTitle": "The team's selection",
     "selectionIntro": "The items the team read, rated on the reliability grid and kept, with their summary.",
-    "selectionMetaTitle": "Selection · {name} · Vigie"
+    "selectionMetaTitle": "Selection · {name} · Vigie",
+    "search": "Search titles, summaries, tags and sources",
+    "searchSubmit": "Search",
+    "searchFilter": "Search",
+    "emptySearch": "No kept item matches “{q}”.",
+    "emptySearchHint": "Every word must appear in the title, the summary, the tags or the source of an item.",
+    "searchEverything": "Search the whole selection",
+    "clearSearch": "Clear the search"
   },
   "PublicItem": {
     "back": "Back to {pack}",

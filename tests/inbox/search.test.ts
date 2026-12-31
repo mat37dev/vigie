@@ -44,6 +44,12 @@ describe("parseSearch and searchWords", () => {
     expect(parseSearch("x".repeat(SEARCH_MAX_LENGTH + 20))).toHaveLength(SEARCH_MAX_LENGTH);
   });
 
+  it("drops the characters Postgres refuses: controls, and half of a character left by the cut", () => {
+    expect(parseSearch("agent\u0000force")).toBe("agent force");
+    expect(parseSearch("\u0000")).toBeUndefined();
+    expect(parseSearch(`${"x".repeat(SEARCH_MAX_LENGTH - 1)}\u{1F600}`)).toBe("x".repeat(SEARCH_MAX_LENGTH - 1));
+  });
+
   it("folds the words like the pack terms, each once", () => {
     expect(searchWords("Été  ÉTÉ l’API")).toEqual(["ete", "l'api"]);
   });

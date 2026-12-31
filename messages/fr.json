@@ -84,7 +84,14 @@
     "articlesLink": "Pour aller plus loin : les articles des membres",
     "selectionTitle": "La sélection de l'équipe",
     "selectionIntro": "Les infos que l'équipe a lues, notées sur la grille de fiabilité et gardées, avec leur résumé.",
-    "selectionMetaTitle": "Sélection · {name} · Vigie"
+    "selectionMetaTitle": "Sélection · {name} · Vigie",
+    "search": "Chercher dans les titres, les résumés, les tags et les sources",
+    "searchSubmit": "Chercher",
+    "searchFilter": "Recherche",
+    "emptySearch": "Aucune info gardée ne correspond à « {q} ».",
+    "emptySearchHint": "Chaque mot doit figurer dans le titre, le résumé, les tags ou la source d'une info.",
+    "searchEverything": "Chercher dans toute la sélection",
+    "clearSearch": "Effacer la recherche"
   },
   "PublicItem": {
     "back": "Retour à {pack}",

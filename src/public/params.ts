@@ -6,6 +6,7 @@ import { firstValue } from "@/inbox/params";
 import type { PackConfig } from "@/packs/schema";
 import { parseAxis, parseLang, parseTag, RETAINED_PERIODS, type RetainedFilters } from "@/retained/params";
 import type { StatsWindow } from "@/stats/queries";
+import { parsePublicSearch } from "./search";
 
 /** The project's repository, where the packs are changed by pull request. */
 export const REPOSITORY = "https://github.com/mat37dev/vigie";
@@ -35,7 +36,11 @@ export type PublicPeriod = (typeof PUBLIC_PERIODS)[number];
  * The filters of a public pack page: those of the Retained page that say something about the items. The
  * author and review filters stay private, so a public address never carries them.
  */
-export type PublicFilters = Pick<RetainedFilters, "axis" | "tag" | "lang"> & { period?: PublicPeriod };
+export type PublicFilters = Pick<RetainedFilters, "axis" | "tag" | "lang"> & {
+  period?: PublicPeriod;
+  /** Words to find in what the selection shows of an item (`matchesPublicSearch`); never in its excerpt. */
+  q?: string;
+};
 
 export type PublicPackView = PublicFilters & { page?: number };
 
@@ -88,13 +93,14 @@ export function parsePublicFilters(
     tag: parseTag(firstValue(query.tag)),
     lang: parseLang(firstValue(query.lang)),
     period: PUBLIC_PERIODS.find((period) => period === firstValue(query.period)),
+    q: parsePublicSearch(firstValue(query.q)),
   };
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined)) as PublicFilters;
 }
 
 /** Whether any filter is set. */
 export function hasPublicFilters(filters: PublicFilters): boolean {
-  return Boolean(filters.axis || filters.tag || filters.lang || filters.period);
+  return Boolean(filters.axis || filters.tag || filters.lang || filters.period || filters.q);
 }
 
 /**
@@ -108,6 +114,7 @@ export function publicPackQuery(view: PublicPackView = {}): string {
     ["tag", view.tag],
     ["lang", view.lang],
     ["period", view.period],
+    ["q", view.q],
     ["page", view.page && view.page > 1 ? String(view.page) : undefined],
   ];
   for (const [key, value] of entries) {

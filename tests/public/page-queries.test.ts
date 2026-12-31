@@ -17,7 +17,7 @@ import DigestsPage from "@/app/[locale]/packs/[id]/digests/page";
 import { GET as rssFeed } from "@/app/[locale]/packs/[id]/feed.xml/route";
 import MethodPage from "@/app/[locale]/packs/[id]/method/page";
 import PackNewsPage from "@/app/[locale]/packs/[id]/page";
-import SelectionPage from "@/app/[locale]/packs/[id]/selection/page";
+import SelectionPage, { generateMetadata as generateSelectionMetadata } from "@/app/[locale]/packs/[id]/selection/page";
 import TrendsPage from "@/app/[locale]/packs/[id]/trends/page";
 import sitemap from "@/app/sitemap";
 import type { Db } from "@/db/client";
@@ -353,6 +353,66 @@ describe("the cache of the public pages", () => {
       expect(sent.length).toBeGreaterThan(0);
     }
     expect((await cacheEntries()).length).toBe(known);
+  });
+});
+
+describe("the search of the selection", () => {
+  it("is read from the database each time, within the budget, without an entry per text typed", async () => {
+    await visit(SelectionPage(packProps()));
+    const known = (await cacheEntries()).length;
+
+    const queries: Array<Record<string, string>> = [
+      { q: "kept" },
+      { q: "KEPT crm" },
+      { q: "kept", tag: "flow" },
+      { q: "kept", page: "9" },
+      { q: "nowhere" },
+    ];
+    for (const query of queries) {
+      const { sent } = await visit(SelectionPage(packProps(query)));
+      expect(sent.length, JSON.stringify(query)).toBeGreaterThan(0);
+      expectWithin(sent, SELECTION_BUDGET);
+    }
+    expect((await cacheEntries()).length).toBe(known);
+  });
+
+  it("shows what matches, keeps the words in the field and in the links of the other filters", async () => {
+    const { html } = await visit(SelectionPage(packProps({ q: "Kept-2", period: "30d" })));
+
+    expect(html).toContain("crm kept 2");
+    expect(html).not.toContain("crm kept 1");
+    expect(html).toMatch(/<input[^>]*type="search"[^>]*name="q"[^>]*value="Kept-2"/);
+    // The form of the search carries the period; the form of the tags carries the search.
+    expect(html).toContain('<input type="hidden" name="period" value="30d"/>');
+    expect(html).toContain('<input type="hidden" name="q" value="Kept-2"/>');
+    expect(html).toContain('href="/en/packs/crm/selection?axis=components&amp;period=30d&amp;q=Kept-2"');
+    expect(html).toContain('href="/en/packs/crm/selection?period=30d"');
+  });
+
+  it("says when nothing matches, and offers to search without the other filters", async () => {
+    const alone = await visit(SelectionPage(packProps({ q: "<b>nowhere" })));
+    expect(alone.html).toContain("No kept item matches “&lt;b&gt;nowhere”.");
+    expect(alone.html).not.toContain("Search the whole selection");
+
+    const filtered = await visit(SelectionPage(packProps({ q: "nowhere", tag: "flow" })));
+    expect(filtered.html).toContain('href="/en/packs/crm/selection?q=nowhere">Search the whole selection');
+  });
+
+  it("answers the same for a word of the excerpt as for one found nowhere", async () => {
+    // The test helper gives every item the excerpt "An excerpt".
+    const secret = await visit(SelectionPage(packProps({ q: "excerpt" })));
+    const nowhere = await visit(SelectionPage(packProps({ q: "nowhere" })));
+
+    expect(secret.html.replaceAll("excerpt", "nowhere")).toBe(nowhere.html);
+  });
+
+  it("keeps its results out of the search engines, and only them", async () => {
+    const robots = async (query: Record<string, string>) => (await generateSelectionMetadata(packProps(query))).robots;
+
+    expect(await robots({ q: "kept" })).toEqual({ index: false });
+    expect(await robots({ q: "kept", tag: "flow", page: "2" })).toEqual({ index: false });
+    expect(await robots({ tag: "flow" })).toBeUndefined();
+    expect(await robots({ q: " - " })).toBeUndefined();
   });
 });
 

@@ -7,6 +7,7 @@ import { PackTabs } from "@/components/pack-tabs";
 import { LastPageLink, Pagination } from "@/components/pagination";
 import { PublicHeader } from "@/components/public-header";
 import { PublicItemRow } from "@/components/public-item-row";
+import { SearchForm } from "@/components/search-form";
 import {
   button,
   pageFrame,
@@ -68,6 +69,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     title: t("selectionMetaTitle", { name: localized(pack.config.name, locale) }),
     description: localized(pack.config.description, locale),
     type: "website",
+    // Anyone can make up the text of a search, and an address with it.
+    index: filters.q === undefined,
     feed: { path: publicFeedPath(locale, pack.id), title: feed("feedName", { name: localized(pack.config.name, locale) }) },
   });
 }
@@ -121,6 +124,7 @@ async function PackContent({ params, searchParams }: Props) {
   if (filters.tag) active.push({ key: "tag", name: t("tag"), value: filters.tag });
   if (filters.lang) active.push({ key: "lang", name: t("lang"), value: sheet(`langs.${filters.lang}`) });
   if (filters.period) active.push({ key: "period", name: t("period"), value: periodNames[filters.period] });
+  if (filters.q) active.push({ key: "q", name: t("searchFilter"), value: filters.q });
 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
@@ -167,6 +171,14 @@ async function PackContent({ params, searchParams }: Props) {
       ) : (
         <>
           <section aria-label={t("filters")} className="mb-2 border-t border-line pt-5">
+            <SearchForm
+              // A link that changes the search keeps this page: the key gives the field its new text.
+              key={filters.q ?? ""}
+              action={pathOf({})}
+              hidden={{ ...filters, q: undefined }}
+              value={filters.q}
+              labels={{ label: t("search"), submit: t("searchSubmit") }}
+            />
             <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span id="filter-lang" className="text-sm font-bold">
@@ -219,6 +231,7 @@ async function PackContent({ params, searchParams }: Props) {
                 </label>
                 {filters.lang ? <input type="hidden" name="lang" value={filters.lang} /> : null}
                 {filters.period ? <input type="hidden" name="period" value={filters.period} /> : null}
+                {filters.q ? <input type="hidden" name="q" value={filters.q} /> : null}
                 <button type="submit" className={button}>
                   {t("apply")}
                 </button>
@@ -238,7 +251,7 @@ async function PackContent({ params, searchParams }: Props) {
                         <Link
                           href={pathOf({ ...filters, [filter.key]: undefined })}
                           aria-label={t("removeFilter", { name: filter.name, value: filter.value })}
-                          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 text-sm text-ink no-underline hover:bg-hover"
+                          className="inline-flex min-h-8 items-center gap-1.5 rounded-2xl border border-line-strong bg-surface px-3 py-1 text-sm wrap-anywhere text-ink no-underline hover:bg-hover"
                         >
                           {t("filterChip", { name: filter.name, value: filter.value })}
                           <span aria-hidden="true">×</span>
@@ -285,6 +298,18 @@ async function PackContent({ params, searchParams }: Props) {
             </ul>
           ) : total > 0 ? (
             <LastPageLink locale={locale} href={pathOf({ ...filters, page: lastPage })} />
+          ) : filters.q ? (
+            <div data-empty-search>
+              <p className="mb-1 font-bold wrap-anywhere">{t("emptySearch", { q: filters.q })}</p>
+              <p className="mt-0 max-w-measure">
+                {t("emptySearchHint")}{" "}
+                {active.length > 1 ? (
+                  <Link href={pathOf({ q: filters.q })}>{t("searchEverything")}</Link>
+                ) : (
+                  <Link href={pathOf({})}>{t("clearSearch")}</Link>
+                )}
+              </p>
+            </div>
           ) : (
             <p>
               {t("emptyFilters")} <Link href={pathOf({})}>{t("clearFilters")}</Link>
