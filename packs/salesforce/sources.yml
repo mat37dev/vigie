@@ -73,6 +73,19 @@ sources:
     filter: all
     # Financial releases: kept for the market axis, too dry to show unsorted.
     showcase: false
+  # Needs the SEC_CONTACT setting; without it this source fails and the others are collected as usual.
+  - id: sec-salesforce
+    name: Salesforce filings (SEC)
+    type: sec-filings
+    cik: "0001108524"
+    forms: [8-K, 10-Q]
+    lang: en
+    category: official
+    method: pull
+    owner: mat37dev
+    filter: all
+    # Regulatory forms: kept for the market axis, too dry to show unsorted.
+    showcase: false
   - id: gh-lwc
     name: Lightning Web Components releases
     url: https://github.com/salesforce/lwc/releases.atom
