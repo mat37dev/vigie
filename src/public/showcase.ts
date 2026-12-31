@@ -25,14 +25,30 @@ export type ShowcaseItem = {
   kept: boolean;
 };
 
-export type ShowcaseQuery = { packId: string; page: number; axis?: string; format?: ItemFormat };
+export type ShowcaseQuery = {
+  packId: string;
+  page: number;
+  axis?: string;
+  format?: ItemFormat;
+  /** Items per page, `SHOWCASE_PAGE_SIZE` unless given. */
+  limit?: number;
+};
 
 /** When the item came out: its publication date, else the day it was collected. */
 const shownAt = sql`coalesce(${items.publishedAt}, ${items.collectedAt})`;
 
-/** The official feed of a pack, newest first, 20 per page; `total` counts the matching items before the page. */
-export async function listShowcase(db: Db, opts: ShowcaseQuery): Promise<{ items: ShowcaseItem[]; total: number }> {
+/**
+ * The official feed of a pack, newest first, 20 per page; `total` counts the matching items before the page. A
+ * caller that shows no page numbers passes `withTotal: false`, and nothing is counted.
+ */
+export async function listShowcase(db: Db, opts: ShowcaseQuery & { withTotal: false }): Promise<{ items: ShowcaseItem[] }>;
+export async function listShowcase(db: Db, opts: ShowcaseQuery): Promise<{ items: ShowcaseItem[]; total: number }>;
+export async function listShowcase(
+  db: Db,
+  opts: ShowcaseQuery & { withTotal?: boolean },
+): Promise<{ items: ShowcaseItem[]; total?: number }> {
   const page = Number.isSafeInteger(opts.page) && opts.page >= 1 ? opts.page : 1;
+  const limit = opts.limit ?? SHOWCASE_PAGE_SIZE;
   const where = and(
     eq(items.packId, opts.packId),
     inArray(items.state, ["new", "retained"]),
@@ -42,7 +58,7 @@ export async function listShowcase(db: Db, opts: ShowcaseQuery): Promise<{ items
     opts.format === undefined ? undefined : eq(items.format, opts.format),
   );
 
-  const [rows, [count]] = await Promise.all([
+  const [rows, counted] = await Promise.all([
     db
       .select({
         id: items.id,
@@ -59,17 +75,17 @@ export async function listShowcase(db: Db, opts: ShowcaseQuery): Promise<{ items
       .innerJoin(sources, eq(items.sourceId, sources.id))
       .where(where)
       .orderBy(desc(shownAt), desc(items.id))
-      .limit(SHOWCASE_PAGE_SIZE)
-      .offset((page - 1) * SHOWCASE_PAGE_SIZE),
-    db
-      .select({ total: sql<number>`count(*)::int` })
-      .from(items)
-      .innerJoin(sources, eq(items.sourceId, sources.id))
-      .where(where),
+      .limit(limit)
+      .offset((page - 1) * limit),
+    opts.withTotal === false
+      ? null
+      : db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(items)
+          .innerJoin(sources, eq(items.sourceId, sources.id))
+          .where(where),
   ]);
 
-  return {
-    items: rows.map(({ state, ...row }) => ({ ...row, kept: state === "retained" })),
-    total: count?.total ?? 0,
-  };
+  const listed = rows.map(({ state, ...row }) => ({ ...row, kept: state === "retained" }));
+  return counted ? { items: listed, total: counted[0]?.total ?? 0 } : { items: listed };
 }
