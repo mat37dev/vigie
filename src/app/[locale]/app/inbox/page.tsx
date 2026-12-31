@@ -47,6 +47,7 @@ import {
   listPacks,
   undoWindowStart,
 } from "@/inbox/queries";
+import { DISCARD_REASONS, type DiscardReason } from "@/inbox/reasons";
 import { parseClosedKeys, UNDO_DISMISSED_COOKIE, type Undoable, undoKey } from "@/inbox/undo";
 import { addPath, type AddedNotice, parseAddedNotice } from "@/manual/paths";
 import { sheetPath } from "@/sheets/paths";
@@ -124,6 +125,16 @@ export default async function InboxPage({ params, searchParams }: Props) {
       : discarded
         ? { kind: "discard", ...discarded }
         : null;
+  const reasonWord = await getTranslations({ locale, namespace: "DiscardReasons" });
+  const reasonWords = Object.fromEntries(DISCARD_REASONS.map((reason) => [reason, reasonWord(reason)])) as Record<DiscardReason, string>;
+  const discardMessage = (discard: { count: number; title: string; reason: DiscardReason | null }) => {
+    const { count, title } = discard;
+    if (discard.reason === null) {
+      return count > 1 ? t("discardedMany", { count }) : t("discarded", { title });
+    }
+    const reason = reasonWords[discard.reason].toLocaleLowerCase(locale);
+    return count > 1 ? t("discardedManyReason", { count, reason }) : t("discardedReason", { title, reason });
+  };
   const undoOffer: UndoOffer | null = undoable && {
     kind: undoable.kind,
     id: undoable.id,
@@ -131,10 +142,9 @@ export default async function InboxPage({ params, searchParams }: Props) {
     message:
       undoable.kind === "read"
         ? t("markedShownRead", { count: undoable.count })
-        : undoable.count > 1
-          ? t("discardedMany", { count: undoable.count })
-          : t("discarded", { title: undoable.title }),
+        : discardMessage(undoable),
     itemId: undoable.kind === "discard" ? undoable.itemId : undefined,
+    reason: undoable.kind === "discard" ? undoable.reason : undefined,
   };
   const anyUnreadShown = items.some((item) => !item.read);
   // The pages follow what is shown: every item to triage or only the unread ones, within the search if any.
@@ -266,7 +276,9 @@ export default async function InboxPage({ params, searchParams }: Props) {
           </nav>
         ) : null}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 sm:ml-auto">
-          <InboxShortcuts />
+          <InboxShortcuts
+            lastDiscard={undoable?.kind === "discard" ? { key: undoKey(undoable), itemId: undoable.itemId } : null}
+          />
           {anyUnreadShown ? (
           // Sends the ids of the items on this page: the action never reaches past what the member sees.
           <form action={markShownRead} className="m-0">
@@ -393,7 +405,7 @@ export default async function InboxPage({ params, searchParams }: Props) {
         locale={locale}
         offer={undoOffer}
         closedKeys={parseClosedKeys(cookieStore.get(UNDO_DISMISSED_COOKIE)?.value)}
-        labels={{ undo: t("undo"), close: t("closeUndo"), stale: t("undoStale") }}
+        labels={{ undo: t("undo"), close: t("closeUndo"), stale: t("undoStale"), reasons: { group: reasonWord("group"), ...reasonWords } }}
       />
     </main>
   );

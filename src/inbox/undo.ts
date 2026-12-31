@@ -3,6 +3,8 @@
  * Pure functions, so the client components that use them stay thin.
  */
 
+import type { DiscardReason } from "./reasons";
+
 /** Name of the cookie that remembers the undo bar the member closed, so the next render does not bring it back. */
 export const UNDO_DISMISSED_COOKIE = "vigie-undo-closed";
 
@@ -24,7 +26,7 @@ export function addClosedKey(value: string | undefined, key: string): string {
 
 /** What can be undone: the last discard, of one item or of many, or the last "Mark these as read". */
 export type Undoable =
-  | { kind: "discard"; id: number; itemId: number; title: string; count: number; at: Date }
+  | { kind: "discard"; id: number; itemId: number; title: string; count: number; reason: DiscardReason | null; at: Date }
   | { kind: "read"; id: number; count: number; at: Date };
 
 /** One key per undoable action: a new discard of the same item later gets a new key. */

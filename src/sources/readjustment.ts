@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items, sources, sourceStats } from "@/db/schema";
-import { countDecisionsBySource, retentionRate } from "./decisions";
+import { countDecisionsBySource, countReasonsBySource, noReasons, type ReasonCounts, retentionRate } from "./decisions";
 
 /*
  * The readjustment table of a pack: per source, over the last 30 or 90 days, what was collected and what the
@@ -46,6 +46,8 @@ export type ReadjustmentRow = {
   shared: number;
   /** Items discarded by a member in the window. */
   discarded: number;
+  /** Why those were discarded, when the member said so. */
+  reasons: ReasonCounts;
   /** Items kept by a member in the window. */
   retained: number;
   /** Items that left the inbox in the window because nobody sorted them. No decision: they stay out of the rate. */
@@ -107,7 +109,7 @@ export async function listReadjustment(
 ): Promise<ReadjustmentRow[]> {
   const since = windowStart(days, now);
   const firstDay = since.toISOString().slice(0, 10);
-  const [rows, stats, decisions, shared] = await Promise.all([
+  const [rows, stats, decisions, shared, reasons] = await Promise.all([
     db
       .select({ id: sources.id, name: sources.name, type: sources.type, removedAt: sources.removedAt })
       .from(sources)
@@ -125,6 +127,7 @@ export async function listReadjustment(
       .groupBy(sourceStats.sourceId),
     countDecisionsBySource(db, packId, { since }),
     countSharedBySource(db, packId, since),
+    countReasonsBySource(db, packId, since),
   ]);
 
   const statsById = new Map(stats.map((row) => [row.sourceId, row]));
@@ -136,6 +139,7 @@ export async function listReadjustment(
       filtered,
       shared: shared.get(source.id) ?? 0,
       discarded,
+      reasons: reasons.get(source.id) ?? noReasons(),
       retained,
       expired,
       rate: retentionRate({ retained, discarded }),

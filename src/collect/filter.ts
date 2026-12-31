@@ -1,6 +1,7 @@
 import type { PackConfig } from "@/packs/schema";
 
-export type FilterResult = { passes: boolean; axes: string[] };
+/** `terms`: the pack terms found in the text, as the pack writes them, in its order. */
+export type FilterResult = { passes: boolean; axes: string[]; terms: string[] };
 
 /**
  * Lower-case, strip accents, turn typographic apostrophes and backticks into a straight apostrophe, and
@@ -50,15 +51,29 @@ export function compileTerm(term: string): RegExp | null {
   return new RegExp(`(?<![\\p{L}\\p{N}])${words}${end}`, "u");
 }
 
+function matches(term: string, haystack: string): boolean {
+  return compileTerm(term)?.test(haystack) ?? false;
+}
+
 function matchesAny(terms: string[], haystack: string): boolean {
-  return terms.some((term) => compileTerm(term)?.test(haystack) ?? false);
+  return terms.some((term) => matches(term, haystack));
+}
+
+/** The terms found in the text. A term written in two ways that match the same texts is listed once, the first one. */
+function matchingTerms(terms: string[], haystack: string): string[] {
+  const found = new Map<string, string>();
+  for (const term of terms) {
+    const key = termKey(term);
+    if (!found.has(key) && matches(term, haystack)) found.set(key, term);
+  }
+  return [...found.values()];
 }
 
 /**
  * Decide whether an item belongs to the pack and which axes it touches. In `terms` mode the item passes when
  * one of the pack terms appears in its title or excerpt; in `all` mode it always does. An excluded term, of the
- * pack or of the source (`sourceExclude`), rejects the item in both modes, whatever else it matches. Axes are
- * listed in pack order, whatever the mode and the exclusions.
+ * pack or of the source (`sourceExclude`), rejects the item in both modes, whatever else it matches. The axes and
+ * the terms found are listed in pack order, whatever the mode and the exclusions.
  */
 export function matchItem(
   text: { title: string; excerpt: string },
@@ -71,6 +86,7 @@ export function matchItem(
     .filter((axis) => matchesAny([...axis.keywords.fr, ...axis.keywords.en], haystack))
     .map((axis) => axis.id);
   const excluded = matchesAny([...(pack.exclude ?? []), ...sourceExclude], haystack);
-  const passes = !excluded && (mode === "all" || matchesAny(pack.terms, haystack));
-  return { passes, axes };
+  const terms = matchingTerms(pack.terms, haystack);
+  const passes = !excluded && (mode === "all" || terms.length > 0);
+  return { passes, axes, terms };
 }

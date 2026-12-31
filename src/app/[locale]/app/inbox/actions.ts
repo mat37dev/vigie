@@ -11,6 +11,7 @@ import {
   type CommandResult,
   discardCommand,
   discardManyCommand,
+  discardReasonCommand,
   markReadCommand,
   markShownReadCommand,
   markUnreadCommand,
@@ -97,6 +98,12 @@ export async function discardMany(formData: FormData): Promise<void> {
   const locale = parseLocale(formData.get("locale"));
   const input = { pack: formData.get("pack"), items: formData.get("items"), source: formData.get("source") };
   settle(await discardManyCommand(deps(), input), locale);
+}
+
+/** Says why the member made their last discard, from the undo bar; an empty reason takes it back. */
+export async function giveReason(formData: FormData): Promise<void> {
+  const locale = parseLocale(formData.get("locale"));
+  settle(await discardReasonCommand(deps(), { id: formData.get("id"), reason: formData.get("reason") }), locale);
 }
 
 /** The items of a source still to triage, for the member to confirm that they go. */

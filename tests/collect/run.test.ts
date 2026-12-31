@@ -176,11 +176,15 @@ describe("runCollect", () => {
       ]),
     );
     expect(report.sources[0]).toMatchObject({ inserted: 1, filtered: 2 });
-    const rows = await db.select({ url: items.url, state: items.state }).from(items).orderBy(items.url);
+    const rows = await db
+      .select({ url: items.url, state: items.state, matchedTerms: items.matchedTerms })
+      .from(items)
+      .orderBy(items.url);
+    // An excluded item keeps the terms it matched: the exclusion won over them.
     expect(rows).toEqual([
-      { url: "https://ex.com/kept", state: "new" },
-      { url: "https://ex.com/pack", state: "filtered" },
-      { url: "https://ex.com/source", state: "filtered" },
+      { url: "https://ex.com/kept", state: "new", matchedTerms: ["lwc"] },
+      { url: "https://ex.com/pack", state: "filtered", matchedTerms: ["lwc"] },
+      { url: "https://ex.com/source", state: "filtered", matchedTerms: ["lwc"] },
     ]);
   });
 
@@ -568,7 +572,21 @@ describe("a filtered item seen again", () => {
     const report = await runCollect(db, widened, { connectors: { rss: fixed([entry("a", OFF)]) }, fetch, now: () => NOW });
 
     expect(report.sources[0]).toMatchObject({ inserted: 1, filtered: 0, duplicates: 0, known: 0 });
-    expect((await db.select().from(items))[0]).toMatchObject({ state: "new", alsoSeenIn: [] });
+    expect((await db.select().from(items))[0]).toMatchObject({ state: "new", alsoSeenIn: [], matchedTerms: ["unrelated"] });
+  });
+
+  it("keeps the terms of an item already in the inbox when another source gives it with other ones", async () => {
+    const packs = [makePack("sf", [makeSource("press"), makeSource("all", { filter: "all" })], ["lwc", "apex"])];
+    await syncPacks(db, packs, NOW);
+    await runOnly(packs, "press", [entry("a", { title: "LWC news", excerpt: "" }), entry("off", { title: "Gardening", excerpt: "" })]);
+    await runOnly(packs, "all", [entry("a", { title: "Apex news", excerpt: "" }), entry("off", { title: "Gardening", excerpt: "" })]);
+
+    const rows = await db.select().from(items).orderBy(items.url);
+    expect(rows.map((row) => [row.state, row.sourceId, row.matchedTerms])).toEqual([
+      ["new", "sf/press", ["lwc"]],
+      // Let in by the source that keeps everything: no term was found.
+      ["new", "sf/all", []],
+    ]);
   });
 
   it("counts a promotion as new and an item the same source gives again as known, in the report and in source_stats", async () => {

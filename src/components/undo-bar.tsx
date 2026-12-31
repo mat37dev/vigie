@@ -3,24 +3,33 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { undo } from "@/app/[locale]/app/inbox/actions";
 import { addClosedKey, UNDO_DISMISSED_COOKIE, type UndoAnswer, undoBarView } from "@/inbox/undo";
+import type { DiscardReason } from "@/inbox/reasons";
+import { DiscardReasons, type ReasonLabels } from "./discard-reasons";
 import { buttonPrimary } from "./ui";
 
 /**
  * What the page offers to undo: the kind and id sent back to the action, its key, the sentence shown, and the item
- * that takes the focus once a discard is undone.
+ * that takes the focus once a discard is undone. `reason` is why the discard was made, null when the member did not say.
  */
-export type UndoOffer = { kind: "discard" | "read"; id: number; key: string; message: string; itemId?: number };
+export type UndoOffer = {
+  kind: "discard" | "read";
+  id: number;
+  key: string;
+  message: string;
+  itemId?: number;
+  reason?: DiscardReason | null;
+};
 
 type Props = {
   locale: string;
   offer: UndoOffer | null;
   /** The bars the member closed earlier, remembered by a cookie so that drawing the page again does not bring them back. */
   closedKeys: string[];
-  labels: { undo: string; close: string; stale: string };
+  labels: { undo: string; close: string; stale: string; reasons: ReasonLabels };
 };
 
 const bar =
-  "fixed inset-x-0 bottom-0 mx-auto flex max-w-page items-center gap-4 bg-ink px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-paper max-sm:px-4";
+  "fixed inset-x-0 bottom-0 mx-auto flex max-w-page items-center gap-x-4 gap-y-2 bg-ink px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-paper max-sm:px-4";
 const closeButton =
   "inline-flex min-h-10 cursor-pointer items-center border-0 bg-transparent px-1 text-sm text-paper underline underline-offset-[0.15em]";
 
@@ -40,7 +49,7 @@ function rememberClosed(key: string): void {
 
 /**
  * The bar at the bottom of the inbox that offers to undo the last discard or "Mark these as read". It can be
- * closed, and says so when an undo found nothing left to undo. It stays mounted while the page is drawn again,
+ * closed, asks why the items were discarded (optional), and says so when an undo found nothing left to undo. It stays mounted while the page is drawn again,
  * so the answer of the action outlives the new offer the page makes.
  */
 export function UndoBar({ locale, offer, closedKeys, labels }: Props) {
@@ -88,20 +97,26 @@ export function UndoBar({ locale, offer, closedKeys, labels }: Props) {
     return null;
   }
   return (
-    <form action={action} data-undo-bar data-undo-item={offer.itemId} className={bar}>
-      <input type="hidden" name="locale" value={locale} />
-      <input type="hidden" name="kind" value={offer.kind} />
-      <input type="hidden" name="id" value={offer.id} />
-      <input type="hidden" name="key" value={offer.key} />
-      <p role="status" className="m-0 min-w-0 flex-1 truncate">
-        {offer.message}
-      </p>
-      <button type="submit" className={buttonPrimary} disabled={pending}>
-        {labels.undo}
-      </button>
-      <button type="button" className={closeButton} onClick={() => close(offer.key)}>
-        {labels.close}
-      </button>
-    </form>
+    // The reasons have a line of their own, so that the title keeps its room.
+    <div className={`${bar} flex-wrap`}>
+      <form action={action} data-undo-bar data-undo-item={offer.itemId} className="m-0 flex min-w-0 basis-full items-center gap-4">
+        <input type="hidden" name="locale" value={locale} />
+        <input type="hidden" name="kind" value={offer.kind} />
+        <input type="hidden" name="id" value={offer.id} />
+        <input type="hidden" name="key" value={offer.key} />
+        <p role="status" className="m-0 min-w-0 flex-1 truncate">
+          {offer.message}
+        </p>
+        <button type="submit" className={buttonPrimary} disabled={pending}>
+          {labels.undo}
+        </button>
+        <button type="button" className={closeButton} onClick={() => close(offer.key)}>
+          {labels.close}
+        </button>
+      </form>
+      {offer.kind === "discard" ? (
+        <DiscardReasons locale={locale} discardId={offer.id} chosen={offer.reason ?? null} labels={labels.reasons} />
+      ) : null}
+    </div>
   );
 }

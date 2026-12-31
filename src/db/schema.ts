@@ -17,6 +17,7 @@ import {
 import { ARTICLE_BODY_MAX_LENGTH, ARTICLE_LANGS, ARTICLE_SLUG_MAX_LENGTH, ARTICLE_STATES } from "@/articles/fields";
 import type { ItemFormat } from "@/collect/format";
 import { DIGEST_BODY_MAX_LENGTH, DIGEST_LANGS, DIGEST_STATES } from "@/digests/fields";
+import { DISCARD_REASONS } from "@/inbox/reasons";
 import type { PackConfig, SourceConfig, SourceType } from "@/packs/schema";
 import { REVIEW_NOTE_MAX_LENGTH } from "@/reviews/fields";
 import { user } from "./auth-schema";
@@ -99,6 +100,13 @@ export const items = pgTable(
     state: text("state", { enum: ITEM_STATES }).notNull().default("new"),
     axes: text("axes").array().notNull().default(sql`'{}'::text[]`),
     /**
+     * The pack terms found in the title or the excerpt, as the pack writes them and in its order, each once. They
+     * are recorded whatever the source's filter and even when an exclusion rejects the item; empty when none was
+     * found. Null when nobody looked: an item added by hand, or stored before the terms were recorded. Private,
+     * like the reason below.
+     */
+    matchedTerms: text("matched_terms").array(),
+    /**
      * The ids of the other sources that returned the same link after the item was stored, each once. It is what
      * tells a duplicate (a link the pack already had from another source) from an entry already known.
      */
@@ -113,6 +121,8 @@ export const items = pgTable(
     decidedBy: text("decided_by"),
     /** When the item was kept, discarded, or expired. */
     decidedAt: timestamptz("decided_at"),
+    /** Why the member discarded the item, when they said so; null in any other state. */
+    discardReason: text("discard_reason", { enum: DISCARD_REASONS }),
     /** Name of the source typed by the member who added the item by hand, shown instead of the source's. */
     sourceLabel: text("source_label"),
     /** The member who added the item by hand; null for a collected item, or once the account is deleted. */
@@ -143,6 +153,10 @@ export const items = pgTable(
     // The purge of the filtered items.
     index("items_filtered_collected_at_idx").on(table.collectedAt).where(sql`${table.state} = 'filtered'`),
     check("items_state_check", sql`${table.state} in ('new', 'filtered', 'discarded', 'retained', 'expired')`),
+    check(
+      "items_discard_reason_check",
+      sql`${table.discardReason} in ('off-topic', 'redundant', 'shallow', 'outdated')`,
+    ),
     check(
       "items_format_check",
       sql`${table.format} in ('article', 'video', 'podcast', 'release', 'filing', 'market')`,

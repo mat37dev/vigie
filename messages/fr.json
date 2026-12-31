@@ -254,7 +254,16 @@
     "discardSourceText": "Ce sont les infos à trier de cette source, sur toutes les pages, même celles que la recherche ou les filtres cachent. Une info qui arriverait maintenant resterait à trier. Vous pourrez annuler pendant dix minutes.",
     "discardSourceNone": "Cette source n'a plus aucune info à trier.",
     "discardSourceCancel": "Ne rien écarter",
-    "discardSourceConfirm": "{count, plural, one {Écarter # info} other {Écarter # infos}}"
+    "discardSourceConfirm": "{count, plural, one {Écarter # info} other {Écarter # infos}}",
+    "discardedReason": "Écartée ({reason}) : {title}",
+    "discardedManyReason": "{count, plural, one {# info écartée} other {# infos écartées}} ({reason})"
+  },
+  "DiscardReasons": {
+    "group": "Pourquoi ? (facultatif)",
+    "off-topic": "Hors sujet",
+    "redundant": "Redondante",
+    "shallow": "Superficielle",
+    "outdated": "Dépassée"
   },
   "Shortcuts": {
     "button": "Raccourcis clavier",
@@ -274,6 +283,7 @@
       "selectNext": "Sélectionner, puis étendre à l'info suivante",
       "selectPrevious": "Sélectionner, puis étendre à l'info précédente",
       "discardSelected": "Écarter la sélection",
+      "reason": "Dire pourquoi, juste après avoir écarté (facultatif) : hors sujet, redondante, superficielle, dépassée",
       "undo": "Annuler, quand la barre le propose",
       "help": "Afficher cette aide"
     },
@@ -564,7 +574,26 @@
     "defExpired": "Expirées : les infos sorties de la boîte à trier pendant la période parce que personne ne les a triées en {days} jours, à la date de leur sortie. Personne ne les a jugées : elles ne comptent ni comme écartées, ni dans le taux de rétention.",
     "defRate": "Taux de rétention : les gardées divisées par les gardées et les écartées ; « — » quand rien n'a été décidé.",
     "defLowYield": "Faible rendement : au moins {min} entrées collectées et un taux sous {rate}.",
-    "defRemoved": "Une source retirée n'est plus lue ; son historique reste dans le tableau."
+    "defRemoved": "Une source retirée n'est plus lue ; son historique reste dans le tableau.",
+    "reasonsTitle": "Pourquoi les infos sont écartées",
+    "reasonsIntro": "Les raisons données par les membres sur la période, par source. En donner une est facultatif.",
+    "reasonsCaption": "Raisons des infos écartées de {name} sur les {days} derniers jours, par source",
+    "noDiscards": "Rien n'a été écarté sur cette période.",
+    "noReason": "Sans raison",
+    "termsTitle": "Ce que chaque terme laisse entrer",
+    "termsIntro": "Parmi les infos qu'un terme a fait entrer dans la boîte à trier, celles que les membres ont écartées et gardées sur la période. Les termes qui apportent des infos dont personne ne veut viennent en premier.",
+    "termsCaption": "Termes de {name} sur les {days} derniers jours",
+    "term": "Terme",
+    "termRate": "{count, plural, one {sur # info} other {sur # infos}}",
+    "fewItems": "Peu d'infos",
+    "termRemoved": "Retiré du pack",
+    "termsUnrecorded": "{count, plural, one {# info triée sur la période est passée par les termes avant qu'ils soient enregistrés : elle ne compte pour aucun.} other {# infos triées sur la période sont passées par les termes avant qu'ils soient enregistrés : elles ne comptent pour aucun.}}",
+    "termsUngated": "{count, plural, one {# info triée sur la période ne doit rien aux termes : elle vient d'une source dont tout est gardé, ou d'un ajout manuel.} other {# infos triées sur la période ne doivent rien aux termes : elles viennent de sources dont tout est gardé, ou d'un ajout manuel.}}",
+    "csvUnrecorded": "Infos triées dont les termes n'ont pas été enregistrés",
+    "csvUngated": "Infos triées qu'aucun terme n'a fait entrer",
+    "defReasons": "Raisons : ce que le membre a répondu juste après avoir écarté. La somme des colonnes donne les infos écartées ; une annulation efface la raison.",
+    "defTerms": "Termes : seules comptent les sources filtrées par les termes, à la date de la décision. Une info que plusieurs termes ont fait entrer compte pour chacun : les lignes ne s'additionnent pas. Un terme écrit avec un tiret ou une espace est un seul terme. Le taux est le taux de rétention ci-dessus.",
+    "defFewItems": "Peu d'infos : moins de {min} infos triées. Le taux peut beaucoup changer avec les suivantes : ces termes viennent après les autres."
   },
   "Add": {
     "title": "Ajouter un lien",

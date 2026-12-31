@@ -71,7 +71,7 @@ describe("planRefilter", () => {
     expect(plan.packId).toBe("sf");
     expect(plan.examined).toBe(1);
     expect(plan.becomeNew).toEqual([
-      { id, sourceId: "sf/a", title: "Apex trigger and data model", from: "filtered", to: "new", axesBefore: [], axesAfter: ["data"] },
+      { id, sourceId: "sf/a", title: "Apex trigger and data model", from: "filtered", to: "new", axesBefore: [], axesAfter: ["data"], terms: ["apex"] },
     ]);
     expect(plan.setAside).toEqual([]);
     expect(plan.axesChanged).toEqual([]);
@@ -86,7 +86,7 @@ describe("planRefilter", () => {
 
     // A filtered item keeps the axes found in its text, as the collector stores it.
     expect(plan.setAside).toEqual([
-      { id, sourceId: "sf/a", title: "Apex and a component", from: "new", to: "filtered", axesBefore: ["components"], axesAfter: ["components"] },
+      { id, sourceId: "sf/a", title: "Apex and a component", from: "new", to: "filtered", axesBefore: ["components"], axesAfter: ["components"], terms: [] },
     ]);
     expect(plan.becomeNew).toEqual([]);
     expect(plan.axesChanged).toEqual([]);
@@ -100,7 +100,7 @@ describe("planRefilter", () => {
     const plan = await planRefilter(db, pack);
 
     expect(plan.axesChanged).toEqual([
-      { id, sourceId: "sf/a", title: "LWC and data", from: "new", to: "new", axesBefore: ["components"], axesAfter: ["data"] },
+      { id, sourceId: "sf/a", title: "LWC and data", from: "new", to: "new", axesBefore: ["components"], axesAfter: ["data"], terms: ["lwc"] },
     ]);
     expect(plan.becomeNew).toEqual([]);
     expect(plan.setAside).toEqual([]);
@@ -257,7 +257,7 @@ describe("planRefilter", () => {
     const pack = sfPack();
     await seed(pack);
 
-    expect(await planRefilter(db, pack)).toEqual({ packId: "sf", examined: 0, becomeNew: [], setAside: [], axesChanged: [] });
+    expect(await planRefilter(db, pack)).toEqual({ packId: "sf", examined: 0, becomeNew: [], setAside: [], axesChanged: [], termsChanged: [] });
   });
 });
 
@@ -294,12 +294,13 @@ describe("applyRefilter", () => {
     const after = await allItems();
     expect(after).toHaveLength(before.length);
     const expected = new Map<number, Partial<Item>>();
-    for (const change of [...plan.becomeNew, ...plan.setAside, ...plan.axesChanged]) {
-      expected.set(change.id, { state: change.to, axes: change.axesAfter });
+    for (const change of [...plan.becomeNew, ...plan.setAside, ...plan.axesChanged, ...plan.termsChanged]) {
+      expected.set(change.id, { state: change.to, axes: change.axesAfter, matchedTerms: change.terms });
     }
-    expect(expected.size).toBe(3);
+    // The three changes a member can see, and the steady item, whose terms had never been recorded.
+    expect(expected.size).toBe(4);
     for (const [index, row] of after.entries()) {
-      // Every column but the state and the axes is as it was, among them collected_at, source_id and also_seen_in.
+      // Every column but the state, the axes and the terms found is as it was, among them collected_at, source_id and also_seen_in.
       // Only the item let into the inbox says when it entered it.
       const entered = plan.becomeNew.some((change) => change.id === row.id);
       expect(row).toEqual({ ...before[index], ...expected.get(row.id), inboxSince: entered ? expect.any(Date) : null });
@@ -322,7 +323,30 @@ describe("applyRefilter", () => {
     expect(second.becomeNew).toEqual([]);
     expect(second.setAside).toEqual([]);
     expect(second.axesChanged).toEqual([]);
+    expect(second.termsChanged).toEqual([]);
     expect(second.examined).toBeGreaterThan(0);
+  });
+
+  it("records the terms of the items not sorted yet, and leaves the sorted ones without", async () => {
+    const pack = sfPack();
+    await seed(pack);
+    const both = await put({ sourceKey: "a", state: "new", title: "LWC and Apex", excerpt: "", axes: [] });
+    const outdated = await put({ sourceKey: "a", state: "new", title: "Apex", excerpt: "", axes: [], matchedTerms: ["old term"] });
+    const none = await put({ sourceKey: "a", state: "filtered", title: "Gardening", excerpt: "", axes: [] });
+    const upToDate = await put({ sourceKey: "a", state: "new", title: "LWC", excerpt: "", axes: [], matchedTerms: ["lwc"] });
+    const kept = await put({ sourceKey: "a", state: "retained", title: "LWC", excerpt: "" });
+    const discarded = await put({ sourceKey: "a", state: "discarded", title: "LWC", excerpt: "" });
+
+    const plan = await runRefilter(db, pack, true);
+
+    expect(plan.termsChanged.map((entry) => entry.id)).toEqual([both, outdated, none]);
+    const terms = async (id: number) => (await itemRow(id)).matchedTerms;
+    expect(await terms(both)).toEqual(["lwc", "apex"]);
+    expect(await terms(outdated)).toEqual(["apex"]);
+    expect(await terms(none)).toEqual([]);
+    expect(await terms(upToDate)).toEqual(["lwc"]);
+    expect(await terms(kept)).toBeNull();
+    expect(await terms(discarded)).toBeNull();
   });
 
   it("never undoes the decision of a member on an item that is now excluded", async () => {
@@ -361,11 +385,11 @@ describe("applyRefilter", () => {
 });
 
 function change(overrides: Partial<RefilterChange> = {}): RefilterChange {
-  return { id: 1, sourceId: "sf/a", title: "A title", from: "filtered", to: "new", axesBefore: [], axesAfter: [], ...overrides };
+  return { id: 1, sourceId: "sf/a", title: "A title", from: "filtered", to: "new", axesBefore: [], axesAfter: [], terms: [], ...overrides };
 }
 
 function planOf(overrides: Partial<RefilterPlan> = {}): RefilterPlan {
-  return { packId: "sf", examined: 0, becomeNew: [], setAside: [], axesChanged: [], ...overrides };
+  return { packId: "sf", examined: 0, becomeNew: [], setAside: [], axesChanged: [], termsChanged: [], ...overrides };
 }
 
 describe("renderRefilter", () => {
@@ -394,7 +418,7 @@ describe("renderRefilter", () => {
       "sf/a    LWC    components → components, data",
       "sf/a    Apex   data → -",
       "",
-      "sf: 12 items examined, 1 would become new, 1 would be set aside, 2 would change axes",
+      "sf: 12 items examined, 1 would become new, 1 would be set aside, 2 would change axes, 0 would have only their recorded terms updated",
       "Nothing was written. To write these changes, run: npm run packs:refilter -- sf --apply",
     ]);
   });
@@ -404,7 +428,7 @@ describe("renderRefilter", () => {
 
     const lines = renderRefilter(plan, "applied").split("\n");
 
-    expect(lines.at(-1)).toBe("sf: 5 items examined, 1 became new, 0 were set aside, 1 changed axes");
+    expect(lines.at(-1)).toBe("sf: 5 items examined, 1 became new, 0 were set aside, 1 changed axes, 0 had only their recorded terms updated");
     expect(lines.join("\n")).not.toContain("--apply");
   });
 
@@ -412,7 +436,7 @@ describe("renderRefilter", () => {
     const lines = renderRefilter(planOf({ examined: 3 }), "dry-run").split("\n");
 
     expect(lines.slice(0, 3)).toEqual(["filtered → new (0)", "  none", ""]);
-    expect(lines).toContain("sf: 3 items examined, 0 would become new, 0 would be set aside, 0 would change axes");
+    expect(lines).toContain("sf: 3 items examined, 0 would become new, 0 would be set aside, 0 would change axes, 0 would have only their recorded terms updated");
     expect(renderRefilter(planOf({ examined: 1 }), "dry-run")).toContain("sf: 1 item examined, ");
   });
 

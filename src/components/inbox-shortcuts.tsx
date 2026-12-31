@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useSyncExternalStore } from "react";
-import { moveIndex, SHORTCUTS, SHORTCUTS_STORAGE_KEY, shortcutAction } from "@/inbox/shortcuts";
+import { moveIndex, SHORTCUTS, reasonOfKey, SHORTCUTS_STORAGE_KEY, shortcutAction } from "@/inbox/shortcuts";
+import { type DiscardReason, ReasonQueue } from "@/inbox/reasons";
 import { button, textButton } from "./ui";
 
 // The setting lives in localStorage. Storage can be blocked (private windows, strict settings): the choice is
@@ -68,20 +69,66 @@ function itemRows(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>("[data-item-row]")];
 }
 
+/** The items a form of the inbox discards; null for a form that does something else. */
+function discardedBy(form: HTMLFormElement, submitter: HTMLElement | null): number[] | null {
+  if (form.dataset.batchDiscard !== undefined) {
+    return String(new FormData(form).get("items")).split(",").map(Number);
+  }
+  return submitter?.dataset.shortcut === "discard" ? [Number(new FormData(form).get("item"))] : null;
+}
+
+function pressReason(reason: DiscardReason): void {
+  document.querySelector<HTMLButtonElement>(`[data-discard-reasons] [data-reason=${reason}]`)?.click();
+}
+
 /**
  * The keyboard shortcuts of the inbox, and their help. Each shortcut presses the control of the item that has
  * the focus (its title link, its Keep link, its Discard or read button, its box) or of the page (the selection's
  * and the undo bar's buttons), so it does
  * exactly what a click does and needs no action of its own. j and k move the focus from row to row; the row is
- * outlined and named by its title for screen readers.
+ * outlined and named by its title for screen readers. The digits press the reasons of the undo bar, for the discard just
+ * made: `lastDiscard` is the one the bar offers to undo, so a digit typed before the bar shows it can wait for it.
  */
-export function InboxShortcuts() {
+export function InboxShortcuts({ lastDiscard }: { lastDiscard: { key: string; itemId: number } | null }) {
   const t = useTranslations("Shortcuts");
   const dialogRef = useRef<HTMLDialogElement>(null);
   // The server cannot know the setting: it renders the default, on.
   const enabled = useSyncExternalStore(subscribe, readEnabled, () => true);
   // The last row moved to, and its place: a discard removes the row, and the one now at its place is the next.
   const last = useRef<{ row: HTMLElement | null; index: number }>({ row: null, index: -1 });
+
+  const reasons = useRef(new ReasonQueue());
+  const discardKey = lastDiscard?.key;
+  const discardItemId = lastDiscard?.itemId;
+
+  useEffect(() => {
+    function onSubmit(event: SubmitEvent) {
+      if (!(event.target instanceof HTMLFormElement)) {
+        return;
+      }
+      if (event.target.hasAttribute("data-undo-bar")) {
+        reasons.current.clear();
+        return;
+      }
+      const itemIds = discardedBy(event.target, event.submitter instanceof HTMLElement ? event.submitter : null);
+      if (itemIds) {
+        reasons.current.discarding(itemIds, Date.now());
+      }
+    }
+    document.addEventListener("submit", onSubmit, true);
+    return () => document.removeEventListener("submit", onSubmit, true);
+  }, []);
+
+  // The bar shows another discard: a reason typed for it in the meantime can now be given.
+  useEffect(() => {
+    if (discardKey === undefined || discardItemId === undefined) {
+      return;
+    }
+    const reason = reasons.current.shown(discardItemId, Date.now());
+    if (reason) {
+      pressReason(reason);
+    }
+  }, [discardKey, discardItemId]);
 
   useEffect(() => {
     function focusRow(rows: HTMLElement[], index: number) {
@@ -123,6 +170,7 @@ export function InboxShortcuts() {
           enabled,
           dialogOpen: document.querySelector("dialog[open]") !== null,
           undoShown: document.querySelector("[data-undo-bar]") !== null,
+          reasonAsked: document.querySelector("[data-discard-reasons]") !== null || reasons.current.pending(Date.now()),
           hasSelection: document.querySelector("[data-shortcut=discard-selected]") !== null,
           hasItems: rows.length > 0,
         },
@@ -134,6 +182,13 @@ export function InboxShortcuts() {
 
       if (action === "help") {
         dialogRef.current?.showModal();
+        return;
+      }
+      if (action === "reason") {
+        const reason = reasonOfKey(event);
+        if (reason && reasons.current.give(reason, Date.now())) {
+          pressReason(reason);
+        }
         return;
       }
       if (action === "undo") {

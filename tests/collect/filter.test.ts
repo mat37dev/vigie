@@ -38,13 +38,18 @@ const item = (title: string, excerpt = "") => ({ title, excerpt });
 
 describe("matchItem", () => {
   it("matches an axis keyword", () => {
-    expect(matchItem(item("Agentforce 3 is here"), pack, "terms")).toEqual({ passes: true, axes: ["ia-agents"] });
+    expect(matchItem(item("Agentforce 3 is here"), pack, "terms")).toEqual({
+      passes: true,
+      axes: ["ia-agents"],
+      terms: ["Agentforce"],
+    });
   });
 
   it("ignores case and accents", () => {
     expect(matchItem(item("RESULTATS trimestriels de salesforce"), pack, "terms")).toEqual({
       passes: true,
       axes: ["marche"],
+      terms: ["Salesforce"],
     });
   });
 
@@ -52,15 +57,16 @@ describe("matchItem", () => {
     expect(matchItem(item("New AI agents for sales teams", "by Salesforce"), pack, "terms")).toEqual({
       passes: true,
       axes: ["ia-agents"],
+      terms: ["Salesforce"],
     });
   });
 
   it("rejects non-matching items in terms mode", () => {
-    expect(matchItem(item("Stack overflow tips"), pack, "terms")).toEqual({ passes: false, axes: [] });
+    expect(matchItem(item("Stack overflow tips"), pack, "terms")).toEqual({ passes: false, axes: [], terms: [] });
   });
 
   it("always passes in all mode", () => {
-    expect(matchItem(item("Stack overflow tips"), pack, "all")).toEqual({ passes: true, axes: [] });
+    expect(matchItem(item("Stack overflow tips"), pack, "all")).toEqual({ passes: true, axes: [], terms: [] });
   });
 
   it("matches whole words only", () => {
@@ -127,6 +133,7 @@ describe("matchItem", () => {
     expect(matchItem(item("Flow and earnings and Agentforce and AI agents"), pack, "terms")).toEqual({
       passes: true,
       axes: ["ia-agents", "marche", "plateforme"],
+      terms: ["Agentforce"],
     });
   });
 
@@ -272,6 +279,31 @@ describe("matchItem with exclusions", () => {
     expect(matchItem(item("Agentforce earnings"), excluding(["earnings"]), "terms")).toEqual({
       passes: false,
       axes: ["ia-agents", "marche"],
+      terms: ["Agentforce"],
     });
+  });
+});
+
+describe("the terms found", () => {
+  const found = (terms: string[], title: string, excerpt = "", mode: "terms" | "all" = "terms", exclude: string[] = []) =>
+    matchItem(item(title, excerpt), makePack({ terms, axes: [], exclude }), mode);
+
+  it("are all those of the title and the excerpt, as the pack writes them and in its order", () => {
+    expect(found(["Salesforce", "Data 360", "agent*", "MuleSoft"], "AGENTS on data 360", "by salesforce").terms).toEqual([
+      "Salesforce",
+      "Data 360",
+      "agent*",
+    ]);
+  });
+
+  it("list once a term the pack writes in several ways, under the first", () => {
+    const terms = ["record-triggered flow", "Record triggered flow", "Résumé", "resume"];
+    expect(found(terms, "A record triggered flow and a resume").terms).toEqual(["record-triggered flow", "Résumé"]);
+  });
+
+  it("are given in all mode and for an excluded item too", () => {
+    expect(found(["lwc"], "LWC news", "", "all")).toMatchObject({ passes: true, terms: ["lwc"] });
+    expect(found(["lwc"], "Gardening", "", "all")).toMatchObject({ passes: true, terms: [] });
+    expect(found(["lwc"], "LWC shares", "", "terms", ["shares"])).toMatchObject({ passes: false, terms: ["lwc"] });
   });
 });

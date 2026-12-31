@@ -254,7 +254,16 @@
     "discardSourceText": "These are the items to triage from this source, on every page, even those the search or the filters hide. An item that arrives now would stay to triage. You can undo for ten minutes.",
     "discardSourceNone": "This source has nothing left to triage.",
     "discardSourceCancel": "Discard nothing",
-    "discardSourceConfirm": "{count, plural, one {Discard # item} other {Discard # items}}"
+    "discardSourceConfirm": "{count, plural, one {Discard # item} other {Discard # items}}",
+    "discardedReason": "Discarded ({reason}): {title}",
+    "discardedManyReason": "{count, plural, one {# item discarded} other {# items discarded}} ({reason})"
+  },
+  "DiscardReasons": {
+    "group": "Why? (optional)",
+    "off-topic": "Off-topic",
+    "redundant": "Redundant",
+    "shallow": "Shallow",
+    "outdated": "Outdated"
   },
   "Shortcuts": {
     "button": "Keyboard shortcuts",
@@ -274,6 +283,7 @@
       "selectNext": "Select, and extend to the next item",
       "selectPrevious": "Select, and extend to the previous item",
       "discardSelected": "Discard the selection",
+      "reason": "Say why, right after a discard (optional): off-topic, redundant, shallow, outdated",
       "undo": "Undo, when the bar offers it",
       "help": "Show this help"
     },
@@ -564,7 +574,26 @@
     "defExpired": "Expired: the items that left the inbox during the window because nobody sorted them within {days} days, by the date they left. Nobody judged them, so they count neither as discarded nor in the retention rate.",
     "defRate": "Retention rate: kept divided by kept and discarded; “—” when nothing was decided.",
     "defLowYield": "Low yield: at least {min} entries collected and a rate below {rate}.",
-    "defRemoved": "A removed source is no longer read; its history stays in the table."
+    "defRemoved": "A removed source is no longer read; its history stays in the table.",
+    "reasonsTitle": "Why items were discarded",
+    "reasonsIntro": "The reasons members gave over the window, per source. Giving one is optional.",
+    "reasonsCaption": "Reasons for the discards of {name} over the last {days} days, per source",
+    "noDiscards": "Nothing was discarded in this window.",
+    "noReason": "No reason",
+    "termsTitle": "What each term lets in",
+    "termsIntro": "Of the items a term let into the inbox, those the members discarded and kept over the window. The terms that bring items nobody wants come first.",
+    "termsCaption": "Terms of {name} over the last {days} days",
+    "term": "Term",
+    "termRate": "{count, plural, one {of # item} other {of # items}}",
+    "fewItems": "Few items",
+    "termRemoved": "Left the pack",
+    "termsUnrecorded": "{count, plural, one {# item sorted in the window came through the terms before they were recorded: it counts for none.} other {# items sorted in the window came through the terms before they were recorded: they count for none.}}",
+    "termsUngated": "{count, plural, one {# item sorted in the window owes nothing to the terms: it comes from a source that keeps everything, or was added by hand.} other {# items sorted in the window owe nothing to the terms: they come from sources that keep everything, or were added by hand.}}",
+    "csvUnrecorded": "Sorted items whose terms were not recorded",
+    "csvUngated": "Sorted items no term let in",
+    "defReasons": "Reasons: what the member answered right after discarding. The columns add up to the discarded items; an undo erases the reason.",
+    "defTerms": "Terms: only the sources filtered by the terms count, by the date of the decision. An item that several terms let in counts for each of them, so the lines do not add up. A term written with a hyphen or a space is one term. The rate is the retention rate above.",
+    "defFewItems": "Few items: fewer than {min} items sorted. The rate may change a lot with the next ones, so these terms come after the others."
   },
   "Add": {
     "title": "Add a link",

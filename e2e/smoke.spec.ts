@@ -79,6 +79,11 @@ test("discarding an item removes it, and the undo bar brings it back, the focus 
 
   await expect(page.getByRole("link", { name: first, exact: true })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: discarded(first) })).toBeVisible();
+  // The bar asks why, which one key answers.
+  const reason = page.getByRole("button", { name: fr.DiscardReasons.redundant });
+  await expect(reason).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("2");
+  await expect(reason).toHaveAttribute("aria-pressed", "true");
   // The focus goes to the item that took the discarded one's place, not to the top of the page.
   await expect(rowOf(second)).toBeFocused();
 

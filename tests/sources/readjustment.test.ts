@@ -3,6 +3,8 @@ import { createAuth } from "@/auth/auth";
 import { getSessionUser, type SessionUser } from "@/auth/session";
 import type { Db } from "@/db/client";
 import { sourceStats, type ItemState } from "@/db/schema";
+import type { DiscardReason } from "@/inbox/reasons";
+import { noReasons } from "@/sources/decisions";
 import { csvCell, csvDocument } from "@/sources/csv";
 import { readjustmentCsv, readjustmentCsvFilename, readjustmentCsvResponse, type ReadjustmentCsvTexts } from "@/sources/export";
 import {
@@ -38,6 +40,12 @@ const TEXTS: ReadjustmentCsvTexts = {
   removed: "Removed",
   manual: "Added by hand",
   yes: "Yes",
+  reasons: { "off-topic": "Off-topic", redundant: "Redundant", shallow: "Shallow", outdated: "Outdated", none: "No reason" },
+  term: "Term",
+  fewItems: "Few items",
+  termRemoved: "Left the pack",
+  unrecorded: "Not recorded",
+  ungated: "No term",
 };
 
 let db: Db;
@@ -77,6 +85,7 @@ function row(overrides: Partial<ReadjustmentRow> & { id: string }): Readjustment
     filtered: 0,
     shared: 0,
     discarded: 0,
+    reasons: noReasons(),
     retained: 0,
     expired: 0,
     rate: null,
@@ -142,6 +151,24 @@ describe("listReadjustment", () => {
     expect(rows.find((r) => r.id === `${PACK}/forum`)).toMatchObject({ discarded: 0, expired: 12, rate: null, lowYield: false });
     const wide = await listReadjustment(db, PACK, { days: 90, now: NOW });
     expect(wide.find((r) => r.id === `${PACK}/blog`)).toMatchObject({ expired: 10, rate: 0.5 });
+  });
+
+  it("splits the discarded items by reason, over the same window", async () => {
+    const discard = (discardReason: DiscardReason | null, decidedAt = "2026-12-01T00:00:00Z") =>
+      addItem(db, PACK, { sourceKey: "blog", state: "discarded", decidedBy: "user-1", decidedAt: new Date(decidedAt), discardReason });
+    await discard("off-topic");
+    await discard("off-topic");
+    await discard("outdated");
+    await discard(null);
+    await discard("shallow", "2026-10-01T00:00:00Z"); // before the window
+    await addDecided("blog", "retained", "2026-12-01T00:00:00Z");
+
+    const rows = await listReadjustment(db, PACK, { days: 30, now: NOW });
+
+    const blog = rows.find((r) => r.id === `${PACK}/blog`);
+    expect(blog?.reasons).toEqual({ "off-topic": 2, redundant: 0, shallow: 0, outdated: 1, none: 1 });
+    expect(blog?.discarded).toBe(4);
+    expect(rows.find((r) => r.id === `${PACK}/forum`)?.reasons).toEqual(noReasons());
   });
 
   it("lists every source, removed ones with their history and the source of the items added by hand", async () => {
@@ -294,18 +321,35 @@ describe("CSV", () => {
   it("writes the shown table: names, counts, rate, flags", () => {
     const csv = readjustmentCsv(
       [
-        row({ id: "x/a", name: "=evil, \"feed\"", collected: 20, filtered: 3, shared: 5, discarded: 9, retained: 0, expired: 7, rate: 0, lowYield: true }),
+        row({ id: "x/a", name: "=evil, \"feed\"", collected: 20, filtered: 3, shared: 5, discarded: 9, reasons: { ...noReasons(), "off-topic": 6, none: 3 }, retained: 0, expired: 7, rate: 0, lowYield: true }),
         row({ id: "x/m", name: "manual", manual: true, collected: 2, retained: 1, rate: 1 }),
         row({ id: "x/o", name: "Old", removedAt: new Date("2026-10-01T10:00:00Z") }),
       ],
+      {
+        rows: [
+          { term: "=lwc", discarded: 9, retained: 3, rate: 0.25, fewItems: false, removed: false },
+          { term: "Old, term", discarded: 0, retained: 1, rate: 1, fewItems: true, removed: true },
+          { term: "apex", discarded: 0, retained: 0, rate: null, fewItems: false, removed: false },
+        ],
+        unrecorded: 4,
+        ungated: 5,
+      },
       TEXTS,
       "en",
     );
     expect(csv.split("\r\n")).toEqual([
-      "﻿Source,Collected,Set aside,Shared,Discarded,Kept,Expired,Retention rate,Low yield,Removed",
-      "\"'=evil, \"\"feed\"\"\",20,3,5,9,0,7,0%,Yes,",
-      "Added by hand,2,0,0,0,1,0,100%,,",
-      "Old,0,0,0,0,0,0,—,,2026-10-01",
+      "﻿Source,Collected,Set aside,Shared,Discarded,Kept,Expired,Retention rate,Low yield,Removed,Discarded: Off-topic,Discarded: Redundant,Discarded: Shallow,Discarded: Outdated,Discarded: No reason",
+      "\"'=evil, \"\"feed\"\"\",20,3,5,9,0,7,0%,Yes,,6,0,0,0,3",
+      "Added by hand,2,0,0,0,1,0,100%,,,0,0,0,0,0",
+      "Old,0,0,0,0,0,0,—,,2026-10-01,0,0,0,0,0",
+      "",
+      "Term,Discarded,Kept,Retention rate,Few items,Left the pack",
+      "'=lwc,9,3,25%,,",
+      '"Old, term",0,1,100%,Yes,Yes',
+      "apex,0,0,—,,",
+      "",
+      "Not recorded,4",
+      "No term,5",
       "",
     ]);
   });
@@ -364,6 +408,8 @@ describe("readjustmentCsvResponse", () => {
     const lines = new TextDecoder().decode(bytes).split("\r\n");
     // Sorted by name as asked: Added by hand, Blog, Forum, Old feed.
     expect(lines.slice(1, 5).map((line) => line.split(",")[0])).toEqual(["Added by hand", "Blog", "Forum", "Old feed"]);
-    expect(lines[2]).toBe("Blog,12,0,0,4,0,2,0%,Yes,");
+    expect(lines[2]).toBe("Blog,12,0,0,4,0,2,0%,Yes,,0,0,0,0,4");
+    // The terms of the pack follow, with nothing counted: the items above were sorted without their terms recorded.
+    expect(lines.slice(6, 12)).toEqual(["Term,Discarded,Kept,Retention rate,Few items,Left the pack", "lwc,0,0,—,,", "", "Not recorded,4", "No term,0", ""]);
   });
 });

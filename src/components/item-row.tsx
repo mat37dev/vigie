@@ -66,7 +66,7 @@ export function ItemRow({
       data-item-row={itemId === undefined ? undefined : itemId}
       tabIndex={itemId === undefined ? undefined : -1}
       aria-labelledby={titleId}
-      className={`grid scroll-my-24 max-sm:scroll-mt-28 border-b border-line py-5 focus:outline-3 focus:outline-offset-4 focus:outline-focus ${
+      className={`grid scroll-mt-24 scroll-mb-32 max-sm:scroll-mt-28 max-sm:scroll-mb-48 border-b border-line py-5 focus:outline-3 focus:outline-offset-4 focus:outline-focus ${
         leading
           ? "grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 max-sm:grid-cols-[auto_minmax(0,1fr)]"
           : "grid-cols-[minmax(0,1fr)_auto] gap-x-6 max-sm:grid-cols-1"
