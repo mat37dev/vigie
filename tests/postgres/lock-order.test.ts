@@ -13,7 +13,7 @@ import type { Db } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
 import * as schema from "@/db/schema";
 import { items } from "@/db/schema";
-import { discardItems, setDiscardReason, undoDiscard } from "@/inbox/queries";
+import { discardItems, markShownRead, setDiscardReason, undoDiscard } from "@/inbox/queries";
 import { addPack, addUser } from "../helpers/inbox";
 import { makePack, makeSource } from "../helpers/packs";
 
@@ -250,6 +250,23 @@ describe("writes that touch the same items at the same moment", () => {
       expect(await countWhere(sql`state = 'discarded'`)).toBe(LINKS);
       const hashes = await db.select({ urlHash: items.urlHash }).from(items);
       expect(new Set(hashes.map((row) => row.urlHash))).toEqual(new Set(links.map(urlHash)));
+    });
+  });
+
+  it("the new hashes of stored links and a page marked read", async () => {
+    await rounds(async (flip) => {
+      const ids = await storeLinks({}, formerHash);
+      await together(adopt, async () => expect(await markShownRead(db, ids, byAda)).toHaveLength(LINKS), flip);
+      const hashes = await db.select({ urlHash: items.urlHash }).from(items);
+      expect(new Set(hashes.map((row) => row.urlHash))).toEqual(new Set(links.map(urlHash)));
+    });
+  });
+
+  it("a bulk discard and a page marked read by another member", async () => {
+    await rounds(async (flip) => {
+      const ids = await storeLinks();
+      await together(() => discardItems(db, ids, byAda), () => markShownRead(db, ids, { packId: "sf", userId: "bob" }), flip);
+      expect(await countWhere(sql`state = 'discarded'`)).toBe(LINKS);
     });
   });
 });

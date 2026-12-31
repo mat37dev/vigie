@@ -123,7 +123,7 @@ export async function applyRefilter(db: Db, plan: RefilterPlan): Promise<void> {
   if (changes.length === 0) return;
   await db.transaction(async (tx) => {
     // All of them first: the changes come list by list, not in the order the other writes follow.
-    await lockItems(tx, changes.map((change) => change.id), "no key update");
+    await lockItems(tx, changes.map((change) => change.id));
     for (const change of changes) {
       await tx
         .update(items)
