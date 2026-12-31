@@ -189,10 +189,25 @@ describe("LangSplit", () => {
     expect(out).toMatch(/<ul data-chart-values[^>]*class="sr-only"/);
   });
 
+  it("leaves a gap between the two parts, and keeps a part of 1 % visible", () => {
+    const out = html(
+      createElement(LangSplit, { langs: { collected: { fr: 99, en: 1 }, kept: { fr: 4, en: 0 } }, labels, shareLabel, title: "t" }),
+    );
+    const rects = [...out.matchAll(/<rect x="(\d+)" y="\d+" width="(\d+)"/g)].map((match) => ({ x: Number(match[1]), width: Number(match[2]) }));
+    const [collectedFr, collectedEn, keptFr, keptEn] = rects;
+
+    expect(collectedEn.x).toBeGreaterThan(collectedFr.x + collectedFr.width);
+    expect(collectedEn.width).toBeGreaterThan(0);
+    expect(collectedEn.x + collectedEn.width).toBe(keptFr.x + keptFr.width);
+    expect(keptEn.width).toBe(0);
+  });
+
   it("survives no items at all", () => {
     const out = html(createElement(LangSplit, { langs: { collected: { fr: 0, en: 0 }, kept: { fr: 0, en: 0 } }, labels, shareLabel, title: "t" }));
 
     expect(out).not.toContain("NaN");
+    // An empty track, not a bar that reads as 100 % English.
+    expect(out).not.toMatch(/<rect[^>]*fill="var\(--color-muted\)"/);
   });
 });
 
