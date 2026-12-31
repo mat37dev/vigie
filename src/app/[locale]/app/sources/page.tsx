@@ -5,11 +5,14 @@ import { requireUser } from "@/auth/session";
 import { SPACED_AFTER_FAILURES } from "@/collect/backoff";
 import { getDb } from "@/db/client";
 import { listEvidenceIssues } from "@/decision/queries";
+import { DISPLAY_TIME_ZONE } from "@/i18n/config";
 import { errorPreview, formatDate, formatDateTime, localized } from "@/inbox/format";
 import { listPacks, listSourceHealth, type SourceHealth } from "@/inbox/queries";
+import { RunStrips } from "@/components/charts/run-strips";
 import { pageFrame, pageTitle } from "@/components/ui";
+import { listRecentRuns, type RecentRun } from "@/sources/collection-runs";
 import { DOWN_AFTER_DAYS, givesNothingNew, SILENT_AFTER_DAYS } from "@/sources/health";
-import { getLastCollectionAt, isCollectionLate } from "@/sources/last-collection";
+import { COLLECTION_LATE_AFTER_HOURS, getLastCollectionAt, isCollectionLate } from "@/sources/last-collection";
 import { filterSamplePath } from "@/filter-sample/paths";
 import { reportPath } from "@/report/paths";
 import { readjustmentPath } from "@/sources/readjustment";
@@ -46,6 +49,7 @@ export default async function SourcesPage({ params }: Props) {
   const lastCollectionAt = await getLastCollectionAt(db);
   const now = new Date();
   const collectionLate = isCollectionLate(lastCollectionAt, now);
+  const runs = await listRecentRuns(db);
   const packs = await listPacks(db);
   const sections = await Promise.all(
     packs.map(async (pack) => ({ pack, sources: await listSourceHealth(db, pack.id, now) })),
@@ -96,6 +100,7 @@ export default async function SourcesPage({ params }: Props) {
           <p className="m-0 text-[0.9375rem]">{t("evidenceHelp")}</p>
         </aside>
       ))}
+      {runs.length > 0 ? <CollectionRuns runs={runs} locale={locale} /> : null}
       {anyFlagged ? (
         <p className="mt-6 mb-0 max-w-measure text-[0.9375rem] text-muted">
           {t("legend", { down: DOWN_AFTER_DAYS, silent: SILENT_AFTER_DAYS, failures: SPACED_AFTER_FAILURES })}
@@ -149,6 +154,32 @@ export default async function SourcesPage({ params }: Props) {
         </section>
       ))}
     </main>
+  );
+}
+
+/** The figures of the last collections, side by side: the rest of the page only tells how the last attempts went. */
+async function CollectionRuns({ runs, locale }: { runs: RecentRun[]; locale: string }) {
+  const t = await getTranslations("CollectionRuns");
+  const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: DISPLAY_TIME_ZONE });
+  const hours = COLLECTION_LATE_AFTER_HOURS;
+  const textOf = (run: RecentRun) => {
+    const date = formatDateTime(run.startedAt, locale);
+    const text = run.finished ? t("run", { date, failed: run.failed, ok: run.ok, added: run.added }) : t("unfinished", { date });
+    return run.afterBreak ? t("afterBreak", { run: text, hours }) : text;
+  };
+  return (
+    <section data-chart="collection-runs" aria-labelledby="collection-runs" className="mt-8">
+      <h2 id="collection-runs" className="mt-0 mb-2 text-2xl">
+        {t("title", { count: runs.length })}
+      </h2>
+      <p className="mt-0 mb-4 max-w-measure text-[0.9375rem] text-muted">{t("intro", { count: runs.length })}</p>
+      <RunStrips
+        title={t("chart")}
+        labels={{ failed: t("failed"), ok: t("ok"), added: t("added") }}
+        runs={runs.map((run) => ({ ...run, date: day.format(run.startedAt), text: textOf(run) }))}
+      />
+      {runs.some((run) => run.afterBreak) ? <p className="mt-2 mb-0 max-w-measure text-sm text-muted">{t("breakNote", { hours })}</p> : null}
+    </section>
   );
 }
 
