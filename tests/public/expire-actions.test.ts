@@ -17,7 +17,7 @@ import {
   undo,
   updateSheet,
 } from "@/app/[locale]/app/inbox/actions";
-import { rescue } from "@/app/[locale]/app/sources/filtered/actions";
+import { rescue, reviewWeek } from "@/app/[locale]/app/sources/filtered/actions";
 import { review } from "@/app/[locale]/app/items/[id]/actions";
 import type { Db } from "@/db/client";
 import * as schema from "@/db/schema";
@@ -307,6 +307,7 @@ describe("an action that changes nothing public leaves the cache alone", () => {
       () => discard(form({ item })),
       () => discardMany(form({ pack: PACK, items: item })),
       () => rescue(form({ item })),
+      () => reviewWeek(form({ pack: PACK, week: "2026-12-14" })),
       () => undo(null, form({ kind: "discard", id: "1" })),
       () => addLink(null, form({ pack: PACK, url: "https://example.org/a", title: "A page", sourceLabel: "A site", lang: "en" })),
       () => saveArticle(null, form({ article, title: "First", body: "Corrected.", lang: "en" })),
@@ -320,6 +321,8 @@ describe("an action that changes nothing public leaves the cache alone", () => {
   it("for what only the members see: read marks, previews, reviews and drafts just started", async () => {
     const item = String(await addItem(db, PACK));
     const kept = String(await addKept());
+    await addItem(db, PACK, { state: "filtered" });
+    const { week } = await getFilterSample(db, PACK, new Date());
 
     for (const act of [
       () => markRead(form({ item })),
@@ -329,6 +332,7 @@ describe("an action that changes nothing public leaves the cache alone", () => {
       () => review(null, form({ item: kept, intent: "request", note: "Please check" })),
       () => createArticle(null, form({ pack: PACK, title: "A draft", lang: "en" })),
       () => startDigest(form({ pack: PACK, lang: "en" })),
+      () => reviewWeek(form({ pack: PACK, week })),
     ]) {
       expect((await run(act)).filter((event) => event !== "write")).toEqual([]);
     }

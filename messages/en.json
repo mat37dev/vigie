@@ -646,7 +646,19 @@
     "rescuedBy": "Rescued by {name} on {date}",
     "rescuedUnknown": "Rescued on {date}, by a deleted account",
     "letIn": "Let into the inbox since the draw, without a rescue",
-    "newTab": "(opens in a new tab)"
+    "newTab": "(opens in a new tab)",
+    "reviewHint": "Once you have looked at every item, mark the sample as reviewed: it then counts in the share of misses, for all members. An item can still be rescued afterwards.",
+    "review": "Mark the sample as reviewed",
+    "reviewedBy": "Sample reviewed by {name} on {date}",
+    "reviewedUnknown": "Sample reviewed on {date}, by a deleted account",
+    "shareTitle": "Share of misses",
+    "shareWaiting": "{count, plural, =0 {No sample reviewed yet.} one {# week reviewed so far.} other {# weeks reviewed so far.}} The share of misses shows from {min} reviewed weeks: with fewer, it would mean too little.",
+    "shareFound": "{share} of the items reviewed should have come in: {rescued} of {count}.",
+    "shareMargin": "95% margin: from {low} to {high}.",
+    "shareWhat": "This is a share of the items the terms set aside, not of the good items lost.",
+    "shareWhyMargin": "The samples are small: the real share may be anywhere within the margin, even when no miss was found.",
+    "shareWeeks": "{count} weeks reviewed, from the week of {from} to that of {to}. It is an average of these weeks, by the number of items reviewed ({size} at most each): a week when the terms set a lot aside counts no more than a quiet one.",
+    "shareLetIn": "An item let into the inbox without a rescue before the review is not counted: nobody could judge it any more."
   },
   "Report": {
     "title": "Export for the report",

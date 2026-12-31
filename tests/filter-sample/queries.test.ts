@@ -6,8 +6,15 @@ import { storeItems } from "@/collect/run";
 import { tidyItems, UNSORTED_RETENTION_DAYS } from "@/collect/tidy";
 import type { Db } from "@/db/client";
 import { filterSamples, itemReads, items, type NewItem } from "@/db/schema";
-import { rescueCommand } from "@/filter-sample/commands";
-import { countMissesBySource, getFilterSample, rescueItem, SAMPLE_SIZE } from "@/filter-sample/queries";
+import { rescueCommand, reviewSampleCommand } from "@/filter-sample/commands";
+import {
+  countMissesBySource,
+  countReviewed,
+  getFilterSample,
+  rescueItem,
+  reviewSample,
+  SAMPLE_SIZE,
+} from "@/filter-sample/queries";
 import { discardItem, lastDiscard, listInbox, undoDiscard } from "@/inbox/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack, addUser } from "../helpers/inbox";
@@ -17,6 +24,7 @@ const PACK = "sf";
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A Wednesday: the week starts on Monday 7 December, in Paris.
 const NOW = new Date("2026-12-09T12:00:00Z");
+const WEEK = "2026-12-07";
 const daysBefore = (days: number, from = NOW) => new Date(from.getTime() - days * DAY_MS);
 
 let db: Db;
@@ -109,7 +117,7 @@ describe("getFilterSample", () => {
   });
 
   it("writes nothing when nothing was set aside, and draws once there is something", async () => {
-    expect(await getFilterSample(db, PACK, NOW)).toEqual({ drawnAt: null, items: [] });
+    expect(await getFilterSample(db, PACK, NOW)).toEqual({ week: WEEK, drawnAt: null, review: null, items: [] });
     const ids = await setAside(1);
     expect(await drawn()).toEqual(ids);
   });
@@ -297,5 +305,151 @@ describe("countMissesBySource", () => {
       expect.arrayContaining([[saved, null], [null, null]]),
     );
     expect((await countMissesBySource(db, PACK, new Date(0))).get(`${PACK}/a`)).toBe(1);
+  });
+});
+
+describe("reviewSample", () => {
+  it("marks the sample of the week reviewed, for every member", async () => {
+    await setAside(3);
+    expect((await getFilterSample(db, PACK, NOW)).review).toBeNull();
+
+    expect(await reviewSample(db, { packId: PACK, week: WEEK, userId: "ada" })).toBe(true);
+
+    expect((await getFilterSample(db, PACK, NOW)).review).toEqual({ by: "Member ada", at: expect.any(Date) });
+    expect(await countReviewed(db, PACK)).toEqual({ weeks: 1, reviewed: 3, rescued: 0, firstWeek: WEEK, lastWeek: WEEK });
+  });
+
+  it("keeps the first review when two members press the button, at once or later", async () => {
+    await setAside(20);
+    await getFilterSample(db, PACK, NOW);
+    const done = await Promise.all(["ada", "bob"].map((userId) => reviewSample(db, { packId: PACK, week: WEEK, userId })));
+    const before = await sampleRows();
+
+    expect(done.filter(Boolean)).toHaveLength(1);
+    expect(new Set(before.map((row) => row.reviewedBy)).size).toBe(1);
+    expect(await reviewSample(db, { packId: PACK, week: WEEK, userId: "bob" })).toBe(false);
+    expect(await sampleRows()).toEqual(before);
+    expect(await countReviewed(db, PACK)).toMatchObject({ weeks: 1, reviewed: 20 });
+  });
+
+  it("does nothing for a pack without a sample, another week or another pack", async () => {
+    await setAside(1);
+    await getFilterSample(db, PACK, NOW);
+    for (const [packId, week] of [["other", WEEK], ["unknown", WEEK], [PACK, "2026-11-30"]]) {
+      expect(await reviewSample(db, { packId, week, userId: "ada" })).toBe(false);
+    }
+    expect(await sampleRows()).toMatchObject([{ reviewedAt: null }]);
+    expect(await countReviewed(db, "other")).toEqual({ weeks: 0, reviewed: 0, rescued: 0, firstWeek: null, lastWeek: null });
+  });
+
+  it("takes last week's sample from a page left open over Sunday", async () => {
+    await setAside(1);
+    await getFilterSample(db, PACK, NOW);
+    await setAside(1, { collectedAt: daysBefore(-6) });
+    const next = await getFilterSample(db, PACK, daysBefore(-7));
+    expect(await reviewSample(db, { packId: PACK, week: WEEK, userId: "ada" })).toBe(true);
+    expect((await getFilterSample(db, PACK, daysBefore(-7))).review).toBeNull();
+    expect(next.week).toBe("2026-12-14");
+  });
+
+  it("still says it was reviewed once the member is gone", async () => {
+    await setAside(1);
+    await getFilterSample(db, PACK, NOW);
+    await reviewSample(db, { packId: PACK, week: WEEK, userId: "ada" });
+    await db.execute("delete from \"user\" where id = 'ada'");
+    expect((await getFilterSample(db, PACK, NOW)).review).toEqual({ by: null, at: expect.any(Date) });
+    expect((await countReviewed(db, PACK)).weeks).toBe(1);
+  });
+});
+
+describe("countReviewed", () => {
+  const review = (week = WEEK) => reviewSample(db, { packId: PACK, week, userId: "ada" });
+  const counts = async () => {
+    const { reviewed, rescued: misses } = await countReviewed(db, PACK);
+    return [misses, reviewed];
+  };
+
+  it("leaves out the samples nobody reviewed, with their rescues", async () => {
+    await rescued();
+    expect(await counts()).toEqual([0, 0]);
+    await review();
+    expect(await counts()).toEqual([1, 1]);
+
+    const nextWeek = daysBefore(-7);
+    const [id] = await setAside(4, { collectedAt: daysBefore(-6) });
+    await getFilterSample(db, PACK, nextWeek);
+    await rescueItem(db, id, "ada");
+    expect(await counts()).toEqual([1, 1]);
+    await review("2026-12-14");
+    expect(await countReviewed(db, PACK)).toEqual({ weeks: 2, reviewed: 5, rescued: 2, firstWeek: WEEK, lastWeek: "2026-12-14" });
+  });
+
+  it("counts a rescue made after the review", async () => {
+    const [id] = await setAside(4);
+    await getFilterSample(db, PACK, NOW);
+    await review();
+    expect(await counts()).toEqual([0, 4]);
+    expect(await rescueItem(db, id, "bob")).toBe(true);
+    expect(await counts()).toEqual([1, 4]);
+  });
+
+  it("leaves out an item that new terms let in before the review: nobody could call it a miss", async () => {
+    await setAside(2, { title: "Nothing" });
+    const [letIn] = await setAside(1, { title: "About lwc" });
+    await getFilterSample(db, PACK, NOW);
+    await runRefilter(db, makePack(PACK, [makeSource("a"), makeSource("b")], ["lwc"]), true);
+    expect((await stateOf(letIn)).state).toBe("new");
+
+    await review();
+    expect(await counts()).toEqual([0, 2]);
+  });
+
+  it("has nothing to review when every item was let in", async () => {
+    const [id] = await setAside(1);
+    await getFilterSample(db, PACK, NOW);
+    await db.update(items).set({ state: "new" }).where(eq(items.id, id));
+    expect(await review()).toBe(false);
+    expect((await countReviewed(db, PACK)).weeks).toBe(0);
+  });
+
+  it("does not move once reviewed: terms that change, items purged, links merged", async () => {
+    const saved = await rescued({ url: "https://www.ex.com/a", urlHash: "old-2" });
+    await review();
+    const week2 = daysBefore(-7);
+    const [letIn, left] = [...(await setAside(1, { title: "About lwc", collectedAt: daysBefore(-6) })), ...(await setAside(1, { title: "Else", collectedAt: daysBefore(-6) }))];
+    await setAside(1, { url: "https://ex.com/a", urlHash: "old-1", title: "Older", state: "new" });
+    await getFilterSample(db, PACK, week2);
+    await review("2026-12-14");
+    const before = await countReviewed(db, PACK);
+    expect(before).toMatchObject({ weeks: 2, rescued: 1 });
+
+    await runRefilter(db, makePack(PACK, [makeSource("a"), makeSource("b")], ["lwc"]), true);
+    expect((await stateOf(letIn)).state).toBe("new");
+    expect(await countReviewed(db, PACK)).toEqual(before);
+
+    await runRehash(db, true);
+    expect(await countReviewed(db, PACK)).toEqual(before);
+
+    await tidyItems(db, daysBefore(-120));
+    expect(await stateOf(left)).toBeUndefined();
+    await db.delete(items).where(eq(items.id, saved));
+    expect(await countReviewed(db, PACK)).toEqual(before);
+  });
+});
+
+describe("reviewSampleCommand", () => {
+  const as = (id: string | null) => ({ db, getUser: async () => (id ? { id, email: "", name: id, handle: id } : null) });
+
+  it("needs a session, then a pack and a real week", async () => {
+    await setAside(1);
+    await getFilterSample(db, PACK, NOW);
+    const input = { pack: PACK, week: WEEK };
+    expect(await reviewSampleCommand(as(null), input)).toEqual({ status: "forbidden" });
+    for (const bad of [{ week: WEEK, pack: null }, { ...input, pack: "" }, { ...input, week: "2026-12-08" }, { ...input, week: null }]) {
+      expect(await reviewSampleCommand(as("ada"), bad)).toEqual({ status: "invalid" });
+    }
+    expect((await countReviewed(db, PACK)).weeks).toBe(0);
+    expect(await reviewSampleCommand(as("ada"), input)).toEqual({ status: "done" });
+    expect(await reviewSampleCommand(as("bob"), input)).toEqual({ status: "unchanged" });
   });
 });
