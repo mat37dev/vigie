@@ -28,6 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ loca
           source: t("source"),
           collected: t("collected"),
           filtered: t("filtered"),
+          missed: t("missed"),
           shared: t("shared"),
           discarded: t("discarded"),
           retained: t("retained"),

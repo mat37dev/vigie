@@ -6,6 +6,8 @@ import { button, pageFrame, pageTitle, tab, toggleDivider, toggleGroup, toggleLi
 import { getDb } from "@/db/client";
 import { localized } from "@/inbox/format";
 import { UNSORTED_RETENTION_DAYS } from "@/collect/tidy";
+import { SAMPLE_SIZE } from "@/filter-sample/queries";
+import { filterSamplePath } from "@/filter-sample/paths";
 import { firstValue, pickPack } from "@/inbox/params";
 import { listOwnedPackIds, listPacks } from "@/inbox/queries";
 import { DISCARD_REASONS } from "@/inbox/reasons";
@@ -92,6 +94,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
     { key: "source", name: t("source"), numeric: false },
     { key: "collected", name: t("collected"), numeric: true },
     { key: "filtered", name: t("filtered"), numeric: true },
+    { key: "missed", name: t("missed"), numeric: true },
     { key: "shared", name: t("shared"), numeric: true },
     { key: "discarded", name: t("discarded"), numeric: true },
     { key: "retained", name: t("retained"), numeric: true },
@@ -102,7 +105,10 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
   return (
     <main className={`${pageFrame} flex-1 pt-8 pb-12`}>
       <h1 className={pageTitle}>{t("title")}</h1>
-      <p className="mt-3 mb-6 max-w-measure text-muted">{t("intro")}</p>
+      <p className="mt-3 mb-3 max-w-measure text-muted">{t("intro")}</p>
+      <p className="mt-0 mb-6">
+        <Link href={filterSamplePath(locale, pack.id)}>{t("sampleLink")}</Link>
+      </p>
 
       <nav className="mb-4 flex flex-wrap gap-x-7 border-b border-line" aria-label={t("packs")}>
         {packs.map((candidate) => (
@@ -189,6 +195,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
                   </th>
                   <td className={numCell}>{row.collected}</td>
                   <td className={numCell}>{row.filtered}</td>
+                  <td className={numCell}>{row.missed}</td>
                   <td className={numCell}>{row.shared}</td>
                   <td className={numCell}>{row.discarded}</td>
                   <td className={numCell}>{row.retained}</td>
@@ -312,6 +319,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
           <li>{t("defWindow", { days })}</li>
           <li>{t("defCollected")}</li>
           <li>{t("defFiltered")}</li>
+          <li>{t("defMissed", { size: SAMPLE_SIZE })}</li>
           <li>{t("defShared")}</li>
           <li>{t("defDecisions")}</li>
           <li>{t("defExpired", { days: UNSORTED_RETENTION_DAYS })}</li>

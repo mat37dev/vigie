@@ -13,6 +13,7 @@ export type ReadjustmentCsvTexts = {
   source: string;
   collected: string;
   filtered: string;
+  missed: string;
   shared: string;
   discarded: string;
   retained: string;
@@ -57,6 +58,7 @@ export function readjustmentCsv(
     texts.source,
     texts.collected,
     texts.filtered,
+    texts.missed,
     texts.shared,
     texts.discarded,
     texts.retained,
@@ -71,6 +73,7 @@ export function readjustmentCsv(
       row.manual ? texts.manual : row.name,
       row.collected,
       row.filtered,
+      row.missed,
       row.shared,
       row.discarded,
       row.retained,

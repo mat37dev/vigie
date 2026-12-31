@@ -47,7 +47,7 @@ When the database schema changes, generate the migration with `npm run db:genera
 
 [packs/README.md](packs/README.md) describes every field. When a source brings noise, try an `exclude` list before removing it: at the top of `pack.yml` it applies to every source, on a source in `sources.yml` to that source only. It takes the same kind of terms as `terms` (whole words, case and accents ignored, `*` at the end for a prefix) and always wins, also with `filter: all`.
 
-Before opening the pull request, run `npm run packs:validate`, then `npm run packs:check -- <pack>` to see how many entries of each source would be kept. The items already stored follow only when someone runs `npm run packs:refilter -- <pack>`: it shows the changes, writes them with `--apply`, and never touches an item a member kept, discarded or added.
+Before opening the pull request, run `npm run packs:validate`, then `npm run packs:check -- <pack>` to see how many entries of each source would be kept. The items already stored follow only when someone runs `npm run packs:refilter -- <pack>`: it shows the changes, writes them with `--apply`, and never touches an item a member kept, discarded, added or rescued.
 
 When a pull request adds or removes sources, or changes the terms, say why in `readjustments` of `pack.yml` (its day, its number, a short summary in French and English): the method page of the pack publishes it. The monthly readjustment also updates `readjusted`. See [Readjustments](packs/README.md#readjustments).
 

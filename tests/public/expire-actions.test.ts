@@ -17,12 +17,14 @@ import {
   undo,
   updateSheet,
 } from "@/app/[locale]/app/inbox/actions";
+import { rescue } from "@/app/[locale]/app/sources/filtered/actions";
 import { review } from "@/app/[locale]/app/items/[id]/actions";
 import type { Db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { listShowcase } from "@/public/showcase";
 import { getPublicItem, listPublicItems } from "@/public/queries";
 import { listPublishedArticles, getPublishedArticle } from "@/articles/queries";
+import { getFilterSample } from "@/filter-sample/queries";
 import { getPublishedDigest } from "@/digests/queries";
 import { getSiteTotals } from "@/stats/queries";
 import { lastDiscard } from "@/inbox/queries";
@@ -211,6 +213,15 @@ const CHANGES: Record<string, Case> = {
     seen: inFeed,
     after: 1,
   },
+  "rescue an item the filter set aside": {
+    prepare: async () => {
+      const item = String(await addItem(db, PACK, { state: "filtered" }));
+      await getFilterSample(db, PACK, new Date());
+      return () => rescue(form({ item }));
+    },
+    seen: inFeed,
+    after: 1,
+  },
   "add an item by hand": {
     prepare: async () => () =>
       addLink(null, form({ pack: PACK, url: "https://example.org/a", title: "A page", sourceLabel: "A site", lang: "en" })),
@@ -295,6 +306,7 @@ describe("an action that changes nothing public leaves the cache alone", () => {
       () => returnToInbox(form({ item })),
       () => discard(form({ item })),
       () => discardMany(form({ pack: PACK, items: item })),
+      () => rescue(form({ item })),
       () => undo(null, form({ kind: "discard", id: "1" })),
       () => addLink(null, form({ pack: PACK, url: "https://example.org/a", title: "A page", sourceLabel: "A site", lang: "en" })),
       () => saveArticle(null, form({ article, title: "First", body: "Corrected.", lang: "en" })),

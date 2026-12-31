@@ -10,6 +10,7 @@ import { listPacks, listSourceHealth, type SourceHealth } from "@/inbox/queries"
 import { pageFrame, pageTitle } from "@/components/ui";
 import { DOWN_AFTER_DAYS, givesNothingNew, SILENT_AFTER_DAYS } from "@/sources/health";
 import { getLastCollectionAt, isCollectionLate } from "@/sources/last-collection";
+import { filterSamplePath } from "@/filter-sample/paths";
 import { reportPath } from "@/report/paths";
 import { readjustmentPath } from "@/sources/readjustment";
 
@@ -62,6 +63,9 @@ export default async function SourcesPage({ params }: Props) {
       </p>
       <p className="mt-3 mb-0">
         <Link href={readjustmentPath(locale)}>{readjustment("link")}</Link>
+      </p>
+      <p className="mt-2 mb-0">
+        <Link href={filterSamplePath(locale)}>{readjustment("sampleLink")}</Link>
       </p>
       <p className="mt-2 mb-0">
         <Link href={reportPath(locale)}>{report("link")}</Link>

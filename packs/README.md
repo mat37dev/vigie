@@ -337,6 +337,7 @@ The collector writes on each item the pack `terms` found in its title or excerpt
 | From a source with `filter: all` | The terms found, possibly none. They did not decide anything, so the item counts for no term on the readjustment page. |
 | Rejected by an `exclude` list | The terms found: the exclusion won over them. |
 | Added by hand | Nothing (null): nobody compared it with the terms, even when it brings back an item set aside. |
+| Rescued by a member from the weekly sample | Unchanged: often none. A member let it in, so the item counts for no term on the readjustment page. |
 | Promoted from `filtered` to `new` by a later fetch | Those of the copy that lets it in. |
 | Already in the inbox or decided, seen again | Unchanged. |
 | Stored before the terms were recorded | Nothing (null), until `packs:refilter` fills it for the items not sorted yet. |
@@ -389,7 +390,7 @@ Of an item the collector keeps the title, the link, the date, the source and thi
 | Size of a feed | 5 MiB; a larger one is an error (`body larger than 5 MB`). A SEC submissions index may weigh 20 MiB, as those of large companies exceed 4 MiB. |
 | Age | An entry is ignored when it was published more than 14 days before the previous successful run of its source, or before now on the source's first run. Exactly 14 days is kept. Entries with no date are never too old. Ignored entries are not stored. |
 | Duplicates | An entry whose canonical URL is already stored in the pack is not stored again, whichever source it comes from (see below). It is a *duplicate* when another source of the pack stored it first, and is counted once for each source that gives it afterwards. It is *known* when the same source gave it before, when another source gives it again at a later run, or when it repeats inside the batch. |
-| Filtered items | Deleted 90 days after they were collected. The daily counts of each source stay. |
+| Filtered items | Deleted 90 days after they were collected, unless a member rescued them. The daily counts of each source and the misses of the filter stay. |
 | Unsorted items | They expire 60 days after they were collected, or last put back in the inbox: they leave it and their excerpt is deleted. |
 | Discarded items | Their excerpt is deleted 90 days after the discard. The items stay. |
 | Schedule | The scheduled workflow runs four times a day (at 08:17, 12:17, 16:17 and 20:17 UTC), so a new source or term takes effect at the next run. |
@@ -432,7 +433,7 @@ Nothing was written. To write these changes, run: npm run items:rehash -- --appl
 - The item kept is the oldest of those worth the same. Before age come, in this order: a retained item; one still to sort or discarded with a sheet, a review, a citation in an article or a digest, or that a member added by hand; a discarded one; one still to sort; an expired one; and last a filtered one.
 - What a member did is never deleted: a retained item, one with a sheet, a review or a citation, one added by hand, or a discard while the item kept is still to sort. When such an item is not the one kept, it stays as it is and is listed as left apart: new entries go to the item kept, and the members can sort out the other.
 - An expired item does not bring a link back, nor take away one that is still to sort.
-- The item kept gets the other sources of those removed ("Also seen in") and their read marks. If one of those removed was put back in the inbox, the item kept waits from that day. Its address, its text and its other dates do not change, nor do the daily statistics of the sources.
+- The item kept gets the other sources of those removed ("Also seen in") and their read marks. If one of those removed was rescued from the weekly sample, the item kept counts as rescued. If one of those removed was put back in the inbox, the item kept waits from that day. Its address, its text and its other dates do not change, nor do the daily statistics of the sources.
 - When a discarded item is merged into a retained or another discarded one, the trace of that discard goes with it.
 - Run it after the new version is in place, not before: a collection by the old version would store the links again under their old fingerprint. If that happened, run it again, which merges them.
 - A collection by the new version can run before it. The collector looks for a link under its former fingerprints too, so nothing already stored comes back as new. While `--apply` writes, collections and members wait for it, a few seconds at most.
@@ -527,7 +528,7 @@ home-gardening: 212 items examined, 1 would become new, 0 would be set aside, 1 
 Nothing was written. To write these changes, run: npm run packs:refilter -- home-gardening --apply
 ```
 
-- It examines only the items of the pack in state `new` or `filtered`. An item a member decided on (`retained` or `discarded`) and an item added by hand are never touched: a member chose them.
+- It examines only the items of the pack in state `new` or `filtered`. An item a member decided on (`retained` or `discarded`), an item added by hand and an item rescued from the weekly sample are never touched: a member chose them.
 - Each item is matched like the collector does, on its stored title and excerpt, with the `filter` mode of its source: the one in the pack files, or, for a source that was removed from them, the one stored when it was last synced. With `filter: all` an item passes unless it is excluded.
 - The `exclude` list of the pack applies to every item examined, that of a source to the items of this source. The list of a source is only in the pack files: once the source is removed from them, its list no longer applies, and the items it had set aside can become `new` again. To keep such items out, move the terms to the `exclude` list of the pack before you apply.
 - A `filtered` item that now passes becomes `new`, with its axes. A `new` item that no longer passes becomes `filtered`; as for any filtered item, it keeps the axes its text matches. When the state stays the same but the axes found are not the same set as the stored ones, the axes are updated.
