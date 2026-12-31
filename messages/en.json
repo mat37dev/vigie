@@ -213,7 +213,20 @@
     "formatFilter": "Format",
     "allFormats": "All",
     "formatOption": "{label} ({count})",
-    "noFormat": "No item of this format in this view."
+    "noFormat": "No item of this format in this view.",
+    "discardedMany": "{count, plural, one {# item discarded} other {# items discarded}}",
+    "selectItem": "Select: {title}",
+    "selectPage": "Select all on this page",
+    "selectedCount": "{count, plural, =0 {No item selected} one {# item selected} other {# items selected}}",
+    "discardSelected": "Discard selected",
+    "clearSelection": "Clear selection",
+    "discardSource": "Discard all from this source",
+    "discardSourceItem": "Discard all from this source: {source}",
+    "discardSourceTitle": "{count, plural, =0 {Nothing to discard} one {Discard # item from “{source}”?} other {Discard # items from “{source}”?}}",
+    "discardSourceText": "These are the items to triage from this source, on every page, even those the search or the filters hide. An item that arrives now would stay to triage. You can undo for ten minutes.",
+    "discardSourceNone": "This source has nothing left to triage.",
+    "discardSourceCancel": "Discard nothing",
+    "discardSourceConfirm": "{count, plural, one {Discard # item} other {Discard # items}}"
   },
   "Shortcuts": {
     "button": "Keyboard shortcuts",
@@ -221,6 +234,7 @@
     "intro": "On a computer, sort the inbox from the keyboard. The shortcuts do nothing while you type in a field.",
     "or": "or",
     "enter": "Enter",
+    "shifted": "Shift + {key}",
     "actions": {
       "next": "Next item",
       "previous": "Previous item",
@@ -228,6 +242,10 @@
       "keep": "Keep: open its sheet",
       "discard": "Discard",
       "toggleRead": "Mark as read or unread",
+      "select": "Select or unselect",
+      "selectNext": "Select, and extend to the next item",
+      "selectPrevious": "Select, and extend to the previous item",
+      "discardSelected": "Discard the selection",
       "undo": "Undo, when the bar offers it",
       "help": "Show this help"
     },

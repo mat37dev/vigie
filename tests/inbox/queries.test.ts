@@ -10,8 +10,8 @@ import {
   listSourceHealth,
   markRead,
   markUnread,
-  restoreItem,
   listPacks,
+  undoDiscard,
 } from "@/inbox/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack, addUser } from "../helpers/inbox";
@@ -31,6 +31,12 @@ beforeEach(async () => {
 afterEach(async () => {
   await closeTestDb(db);
 });
+
+/** Undoes the member's last discard in the pack. */
+async function undoLast(userId: string): Promise<number> {
+  const last = await lastDiscard(db, { packId: PACK, userId, since: new Date(Date.now() - 60_000) });
+  return undoDiscard(db, last?.id ?? 0, userId);
+}
 
 async function stateOf(id: number) {
   const [row] = await db.select().from(items).where(eq(items.id, id));
@@ -160,7 +166,7 @@ describe("listInbox", () => {
   });
 });
 
-describe("discardItem and restoreItem", () => {
+describe("discardItem and undoDiscard", () => {
   it("discard records who and when, and removes the item from the inbox", async () => {
     const id = await addItem(db, PACK);
     const before = Date.now();
@@ -200,7 +206,7 @@ describe("discardItem and restoreItem", () => {
     const id = await addItem(db, PACK);
     await discardItem(db, id, "user-1");
 
-    expect(await restoreItem(db, id)).toBe(true);
+    expect(await undoLast("user-1")).toBe(1);
 
     const row = await stateOf(id);
     expect(row.state).toBe("new");
@@ -209,13 +215,11 @@ describe("discardItem and restoreItem", () => {
     expect((await listInbox(db, { packId: PACK, page: 1 })).total).toBe(1);
   });
 
-  it("restoring an item that is not discarded returns false and changes nothing", async () => {
-    const fresh = await addItem(db, PACK);
-    const retained = await addItem(db, PACK, { state: "retained", decidedBy: "user-9", decidedAt: daysAgo(2) });
+  it("an undo does not touch an item that is not discarded", async () => {
+    const retained = await addItem(db, PACK, { state: "retained", decidedBy: "user-1", decidedAt: daysAgo(2) });
     const before = await stateOf(retained);
 
-    expect(await restoreItem(db, fresh)).toBe(false);
-    expect(await restoreItem(db, retained)).toBe(false);
+    expect(await undoDiscard(db, daysAgo(2).getTime() * 1000, "user-1")).toBe(0);
 
     expect(await stateOf(retained)).toEqual(before);
   });
@@ -320,8 +324,10 @@ describe("lastDiscard", () => {
     await discardItem(db, later, "user-1");
 
     expect(await lastDiscard(db, { packId: PACK, userId: "user-1", since: daysAgo(1) })).toEqual({
-      id: later,
+      id: expect.any(Number),
+      itemId: later,
       title: "Later",
+      count: 1,
       at: (await stateOf(later)).decidedAt,
     });
   });
@@ -341,7 +347,7 @@ describe("lastDiscard", () => {
     await discardItem(db, theirs, "user-2");
     await discardItem(db, elsewhere, "user-1");
     await discardItem(db, restored, "user-1");
-    await restoreItem(db, restored);
+    await undoLast("user-1");
     await discardItem(db, stale, "user-1");
     await db.update(items).set({ decidedAt: new Date(Date.now() - 11 * 60 * 1000) }).where(eq(items.id, stale));
 
@@ -444,7 +450,7 @@ describe("read status", () => {
 
     await discardItem(db, itemId, alice);
     expect((await listInbox(db, { packId: PACK, page: 1, readerId: alice })).items).toEqual([]);
-    await restoreItem(db, itemId);
+    await undoLast(alice);
 
     const { items: rows } = await listInbox(db, { packId: PACK, page: 1, readerId: alice });
     expect(rows.map((item) => item.read)).toEqual([true]);

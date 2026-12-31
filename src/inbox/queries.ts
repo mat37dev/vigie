@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gte, inArray, isNull, not, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNull, ne, not, sql, type SQL } from "drizzle-orm";
 import type { ItemFormat } from "@/collect/format";
 import type { Db } from "@/db/client";
 import { itemReads, items, packs, readBatches, sources, type SourceStatus } from "@/db/schema";
@@ -6,6 +6,9 @@ import type { PackConfig, SourceConfig } from "@/packs/schema";
 import { matchesSearch } from "./search";
 
 export const INBOX_PAGE_SIZE = 50;
+
+/** The most items one bulk discard may name. A source with more is sorted in several times. */
+export const MAX_BATCH_ITEMS = 10_000;
 
 export type InboxItem = {
   id: number;
@@ -16,6 +19,9 @@ export type InboxItem = {
   publishedAt: Date | null;
   collectedAt: Date;
   sourceName: string;
+  sourceId: string;
+  /** Whether the item was added by hand: its source then holds links from anywhere. */
+  manual: boolean;
   axes: string[];
   /** Whether the reader of the inbox has read the item; always false when there is no reader. */
   read: boolean;
@@ -148,6 +154,8 @@ export async function listInbox(
         publishedAt: items.publishedAt,
         collectedAt: items.collectedAt,
         sourceName: sourceName(),
+        sourceId: items.sourceId,
+        manual: sql<boolean>`${sources.type} = 'manual'`,
         axes: items.axes,
         read: sql<boolean>`${readByReader}`,
         alsoSeenIn: alsoSeenInNames(),
@@ -217,14 +225,88 @@ export async function discardItem(db: Db, itemId: number, userId: string): Promi
   return changed.length > 0;
 }
 
-/** Puts a discarded item back in the inbox and clears who and when. False when it is not discarded. */
-export async function restoreItem(db: Db, itemId: number): Promise<boolean> {
+/** The items a bulk discard may touch: the ones named, of the pack and, when it is given, of the source. */
+export type DiscardScope = { packId: string; sourceId?: string; userId: string };
+
+/**
+ * Discards the named items that are still new in the scope, all at the same moment, which is what `undoDiscard`
+ * recognises them by. Returns how many were discarded.
+ */
+export async function discardItems(db: Db, itemIds: readonly number[], scope: DiscardScope): Promise<number> {
+  if (itemIds.length === 0) {
+    return 0;
+  }
+  // The rows are locked in the order of their ids, so two members sorting the same items cannot deadlock.
+  const discardable = db
+    .select({ id: items.id })
+    .from(items)
+    .where(
+      and(
+        inArray(items.id, [...itemIds]),
+        eq(items.packId, scope.packId),
+        eq(items.state, "new"),
+        scope.sourceId === undefined ? undefined : eq(items.sourceId, scope.sourceId),
+      ),
+    )
+    .orderBy(asc(items.id))
+    .for("update");
+  const changed = await db
+    .update(items)
+    .set({ state: "discarded", decidedBy: scope.userId, decidedAt: sql`now()` })
+    .where(and(inArray(items.id, discardable), eq(items.state, "new")))
+    .returning({ id: items.id });
+  return changed.length;
+}
+
+/**
+ * The ids of the items of a source still to triage, `MAX_BATCH_ITEMS` at most: what a member confirms before
+ * discarding them all. Null for a source the pack does not have, and for the one of the items added by hand, which
+ * gathers links from anywhere.
+ */
+export async function listSourceUnsorted(
+  db: Db,
+  opts: { packId: string; sourceId: string },
+): Promise<number[] | null> {
+  const [source] = await db
+    .select({ id: sources.id })
+    .from(sources)
+    .where(and(eq(sources.id, opts.sourceId), eq(sources.packId, opts.packId), ne(sources.type, "manual")));
+  if (!source) {
+    return null;
+  }
+  const rows = await db
+    .select({ id: items.id })
+    .from(items)
+    .where(and(eq(items.packId, opts.packId), eq(items.sourceId, opts.sourceId), eq(items.state, "new")))
+    .orderBy(asc(items.id))
+    .limit(MAX_BATCH_ITEMS);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Undoes a discard of the member, of one item or of many: puts back in the inbox the items they discarded at that
+ * moment, and clears who and when. An item put back or decided again since carries another moment or another
+ * member, so it is left alone. Returns how many items came back.
+ */
+export async function undoDiscard(db: Db, discardId: number, userId: string): Promise<number> {
+  const undoable = db
+    .select({ id: items.id })
+    .from(items)
+    .where(
+      and(
+        eq(items.decidedBy, userId),
+        eq(items.decidedAt, sql`'epoch'::timestamptz + ${discardId}::float8 * interval '1 microsecond'`),
+        eq(items.state, "discarded"),
+      ),
+    )
+    .orderBy(asc(items.id))
+    .for("update");
   const changed = await db
     .update(items)
     .set({ state: "new", decidedBy: null, decidedAt: null })
-    .where(and(eq(items.id, itemId), eq(items.state, "discarded")))
+    .where(and(inArray(items.id, undoable), eq(items.state, "discarded")))
     .returning({ id: items.id });
-  return changed.length > 0;
+  return changed.length;
 }
 
 /** How long after a discard the member is still offered an undo. */
@@ -235,13 +317,32 @@ export function undoWindowStart(): Date {
   return new Date(Date.now() - UNDO_WINDOW_MS);
 }
 
-/** The item this member discarded last in the pack since `since`, if it is still discarded. */
+/** A discard that can be undone, of one item or of many. */
+export type LastDiscard = {
+  /** The moment of the discard in microseconds since 1970, which its items share: `undoDiscard` takes it. */
+  id: number;
+  /** The item of the discard that comes first in the inbox, and its title. */
+  itemId: number;
+  title: string;
+  /** How many items are still discarded by it. */
+  count: number;
+  at: Date;
+};
+
+/** The last discard of this member in the pack since `since`, with the items of it that are still discarded. */
 export async function lastDiscard(
   db: Db,
   opts: { packId: string; userId: string; since: Date },
-): Promise<{ id: number; title: string; at: Date } | null> {
+): Promise<LastDiscard | null> {
   const [row] = await db
-    .select({ id: items.id, title: items.title, at: sql<Date>`${items.decidedAt}`.mapWith(items.decidedAt) })
+    .select({
+      id: sql<number>`(extract(epoch from ${items.decidedAt}) * 1000000)::bigint`.mapWith(Number),
+      itemId: items.id,
+      title: items.title,
+      // Written out by hand, as in `listSourceHealth`: the query builder drops the table names it would need.
+      count: sql<number>`(select count(*)::int from items as batch where batch.decided_by = "items"."decided_by" and batch.decided_at = "items"."decided_at" and batch.pack_id = "items"."pack_id" and batch.state = 'discarded')`,
+      at: sql<Date>`${items.decidedAt}`.mapWith(items.decidedAt),
+    })
     .from(items)
     .where(
       and(
@@ -251,7 +352,7 @@ export async function lastDiscard(
         gte(items.decidedAt, opts.since),
       ),
     )
-    .orderBy(desc(items.decidedAt), desc(items.id))
+    .orderBy(desc(items.decidedAt), desc(sql`coalesce(${items.publishedAt}, ${items.collectedAt})`), desc(items.id))
     .limit(1);
   return row ?? null;
 }

@@ -70,7 +70,8 @@ function itemRows(): HTMLElement[] {
 
 /**
  * The keyboard shortcuts of the inbox, and their help. Each shortcut presses the control of the item that has
- * the focus (its title link, its Keep link, its Discard or read button, the undo bar's button), so it does
+ * the focus (its title link, its Keep link, its Discard or read button, its box) or of the page (the selection's
+ * and the undo bar's buttons), so it does
  * exactly what a click does and needs no action of its own. j and k move the focus from row to row; the row is
  * outlined and named by its title for screen readers.
  */
@@ -112,11 +113,17 @@ export function InboxShortcuts() {
       const rows = itemRows();
       const action = shortcutAction(
         event,
-        { tagName: target.tagName, isContentEditable: target.isContentEditable, isItemRow: target.hasAttribute("data-item-row") },
+        {
+          tagName: target.tagName,
+          inputType: target instanceof HTMLInputElement ? target.type : undefined,
+          isContentEditable: target.isContentEditable,
+          isItemRow: target.hasAttribute("data-item-row"),
+        },
         {
           enabled,
-          helpOpen: dialogRef.current?.open ?? false,
+          dialogOpen: document.querySelector("dialog[open]") !== null,
           undoShown: document.querySelector("[data-undo-bar]") !== null,
+          hasSelection: document.querySelector("[data-shortcut=discard-selected]") !== null,
           hasItems: rows.length > 0,
         },
       );
@@ -133,7 +140,23 @@ export function InboxShortcuts() {
         document.querySelector<HTMLButtonElement>("[data-undo-bar] button[type=submit]")?.click();
         return;
       }
+      if (action === "discardSelected") {
+        document.querySelector<HTMLButtonElement>("[data-shortcut=discard-selected]")?.click();
+        return;
+      }
       const index = currentIndex(rows);
+      if (index >= 0 && (action === "selectNext" || action === "selectPrevious")) {
+        // Selects this row and the one moved to, and never unselects: going over a row again changes nothing.
+        const to = moveIndex(index, rows.length, action === "selectNext" ? "next" : "previous");
+        for (const row of [rows[index], rows[to]]) {
+          const box = row.querySelector<HTMLInputElement>("[data-shortcut=select]");
+          if (box && !box.checked) {
+            box.click();
+          }
+        }
+        focusRow(rows, to);
+        return;
+      }
       if (action === "next" || action === "previous") {
         // The row moved to last is gone (discarded, or read in the unread view): start from its place.
         const from = index >= 0 ? index : last.current.index < 0 ? -1 : action === "next" ? last.current.index - 1 : last.current.index;
@@ -145,11 +168,15 @@ export function InboxShortcuts() {
         focusRow(rows, 0);
         return;
       }
+      if (action === "selectNext" || action === "selectPrevious") {
+        return;
+      }
       const control = {
         open: "[data-item-title-link]",
         keep: "[data-shortcut=keep]",
         discard: "[data-shortcut=discard]",
         toggleRead: "[data-shortcut=read]",
+        select: "[data-shortcut=select]",
       }[action];
       rows[index].querySelector<HTMLElement>(control)?.click();
     }
@@ -187,7 +214,7 @@ export function InboxShortcuts() {
                   <span key={key} className="inline-flex items-center gap-1.5">
                     {index > 0 ? <span className="text-muted">{t("or")}</span> : null}
                     <kbd className="inline-flex min-w-7 justify-center rounded border border-line-strong bg-surface px-1.5 font-sans text-sm font-bold">
-                      {key === "Enter" ? t("enter") : key}
+                      {key === "Enter" ? t("enter") : /^[A-Z]$/.test(key) ? t("shifted", { key }) : key}
                     </kbd>
                   </span>
                 ))}

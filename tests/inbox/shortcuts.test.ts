@@ -8,7 +8,7 @@ import { InboxShortcuts, trapFocus } from "@/components/inbox-shortcuts";
 import { ItemRow } from "@/components/item-row";
 import { moveIndex, SHORTCUTS, type ShortcutState, shortcutAction } from "@/inbox/shortcuts";
 
-const READY: ShortcutState = { enabled: true, helpOpen: false, undoShown: false, hasItems: true };
+const READY: ShortcutState = { enabled: true, dialogOpen: false, undoShown: false, hasSelection: false, hasItems: true };
 const BODY = { tagName: "BODY" };
 const ROW = { tagName: "LI", isItemRow: true };
 
@@ -46,24 +46,51 @@ describe("shortcutAction", () => {
     expect(shortcutAction({ key: "j", altKey: true }, BODY, READY)).toBeNull();
   });
 
-  it("does nothing once turned off, or while the help is open", () => {
+  it("does nothing once turned off, or while a dialog is open", () => {
     expect(shortcutAction({ key: "j" }, BODY, { ...READY, enabled: false })).toBeNull();
     expect(shortcutAction({ key: "?" }, BODY, { ...READY, enabled: false })).toBeNull();
-    expect(shortcutAction({ key: "j" }, BODY, { ...READY, helpOpen: true })).toBeNull();
+    expect(shortcutAction({ key: "j" }, BODY, { ...READY, dialogOpen: true })).toBeNull();
   });
 
   it("only undoes when the bar is shown, and only acts on items when there are some", () => {
     expect(shortcutAction({ key: "u" }, BODY, READY)).toBeNull();
     const empty = { ...READY, hasItems: false };
-    for (const key of ["j", "k", "o", "g", "x", "m"]) {
+    for (const key of ["j", "k", "o", "g", "x", "m", "s"]) {
       expect(shortcutAction({ key }, BODY, empty), key).toBeNull();
     }
     expect(shortcutAction({ key: "?" }, BODY, empty)).toBe("help");
     expect(shortcutAction({ key: "u" }, BODY, { ...empty, undoShown: true })).toBe("undo");
   });
 
-  it("ignores any other key, capitals included", () => {
-    for (const key of ["a", "J", "X", " ", "Escape", "ArrowDown", "Tab"]) {
+  it("selects with s, extends with Shift and j or k, and discards the selection with Shift and x", () => {
+    expect(shortcutAction({ key: "s" }, BODY, READY)).toBe("select");
+    expect(shortcutAction({ key: "J", shiftKey: true }, ROW, READY)).toBe("selectNext");
+    expect(shortcutAction({ key: "K", shiftKey: true }, ROW, READY)).toBe("selectPrevious");
+    expect(shortcutAction({ key: "X", shiftKey: true }, ROW, READY)).toBeNull();
+    expect(shortcutAction({ key: "X", shiftKey: true }, ROW, { ...READY, hasSelection: true })).toBe("discardSelected");
+    expect(shortcutAction({ key: "J", shiftKey: true }, ROW, { ...READY, hasItems: false })).toBeNull();
+  });
+
+  it("ignores the capitals of Caps Lock, typed without Shift", () => {
+    for (const key of ["J", "K", "X", "S"]) {
+      expect(shortcutAction({ key }, ROW, { ...READY, hasSelection: true }), key).toBeNull();
+    }
+  });
+
+  it("works from the box of an item, where nothing is typed, but not from any other field", () => {
+    const box = { tagName: "INPUT", inputType: "checkbox" };
+    expect(shortcutAction({ key: "j" }, box, READY)).toBe("next");
+    expect(shortcutAction({ key: "J", shiftKey: true }, box, READY)).toBe("selectNext");
+    for (const target of [{ tagName: "INPUT", inputType: "search" }, { tagName: "INPUT", inputType: "text" }, { tagName: "TEXTAREA" }]) {
+      for (const key of ["s", "J", "K", "X"]) {
+        const press = { key, shiftKey: key !== "s" };
+        expect(shortcutAction(press, target, { ...READY, hasSelection: true }), key).toBeNull();
+      }
+    }
+  });
+
+  it("ignores any other key", () => {
+    for (const key of ["a", " ", "Escape", "ArrowDown", "Tab"]) {
       expect(shortcutAction({ key }, BODY, READY), key).toBeNull();
     }
   });
@@ -103,7 +130,7 @@ describe("InboxShortcuts", () => {
   it("lists every shortcut with its keys", () => {
     for (const { keys } of SHORTCUTS) {
       for (const key of keys) {
-        expect(markup).toContain(`>${key}</kbd>`);
+        expect(markup).toContain(/^[A-Z]$/.test(key) ? `>Shift + ${key}</kbd>` : `>${key}</kbd>`);
       }
     }
     expect(markup.match(/<dt/g)).toHaveLength(SHORTCUTS.length);

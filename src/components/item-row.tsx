@@ -27,6 +27,8 @@ export type ItemRowProps = {
    * title for screen readers) and the shortcuts find its controls.
    */
   itemId?: number;
+  /** Shown before the content, such as the box that selects the item. */
+  leading?: ReactNode;
   /** Controls shown beside the item (under it on phones), such as the discard button. */
   children?: ReactNode;
 };
@@ -52,6 +54,7 @@ export function ItemRow({
   unreadLabel,
   onOpen,
   itemId,
+  leading,
   children,
 }: ItemRowProps) {
   const href = safeHttpUrl(url);
@@ -63,8 +66,13 @@ export function ItemRow({
       data-item-row={itemId === undefined ? undefined : itemId}
       tabIndex={itemId === undefined ? undefined : -1}
       aria-labelledby={titleId}
-      className="grid scroll-my-24 grid-cols-[minmax(0,1fr)_auto] gap-x-6 border-b border-line py-5 focus:outline-3 focus:outline-offset-4 focus:outline-focus max-sm:grid-cols-1"
+      className={`grid scroll-my-24 max-sm:scroll-mt-28 border-b border-line py-5 focus:outline-3 focus:outline-offset-4 focus:outline-focus ${
+        leading
+          ? "grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 max-sm:grid-cols-[auto_minmax(0,1fr)]"
+          : "grid-cols-[minmax(0,1fr)_auto] gap-x-6 max-sm:grid-cols-1"
+      }`}
     >
+      {leading}
       <div className="min-w-0">
         <h2
           id={titleId}
@@ -114,7 +122,7 @@ export function ItemRow({
           </ul>
         ) : null}
       </div>
-      {children ? <div className="self-start max-sm:mt-3.5">{children}</div> : null}
+      {children ? <div className={`self-start max-sm:mt-3.5 ${leading ? "ml-3 max-sm:col-start-2 max-sm:ml-0" : ""}`}>{children}</div> : null}
     </li>
   );
 }

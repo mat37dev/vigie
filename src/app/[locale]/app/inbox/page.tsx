@@ -4,7 +4,9 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { requireUser } from "@/auth/session";
 import { SignOutFailed } from "@/components/sign-out-failed";
+import { DiscardSource } from "@/components/discard-source";
 import { InboxFocus } from "@/components/inbox-focus";
+import { InboxSelection, SelectItem } from "@/components/inbox-selection";
 import { InboxShortcuts } from "@/components/inbox-shortcuts";
 import { ItemRow } from "@/components/item-row";
 import { LastPageLink, Pagination } from "@/components/pagination";
@@ -125,7 +127,10 @@ export default async function InboxPage({ params, searchParams }: Props) {
     message:
       undoable.kind === "read"
         ? t("markedShownRead", { count: undoable.count })
-        : t("discarded", { title: undoable.title }),
+        : undoable.count > 1
+          ? t("discardedMany", { count: undoable.count })
+          : t("discarded", { title: undoable.title }),
+    itemId: undoable.kind === "discard" ? undoable.itemId : undefined,
   };
   const anyUnreadShown = items.some((item) => !item.read);
   // The pages follow what is shown: every item to triage or only the unread ones, within the search if any.
@@ -283,66 +288,79 @@ export default async function InboxPage({ params, searchParams }: Props) {
       ) : null}
 
       {items.length > 0 ? (
-        <ul className="m-0 list-none p-0">
-          {items.map((item) => (
-            <ItemRow
-              key={item.id}
-              title={item.title}
-              url={item.url}
-              sourceName={item.sourceName}
-              format={{ kind: item.format, label: formatWord(item.format) }}
-              dateLabel={formatDate(item.publishedAt ?? item.collectedAt, locale)}
-              excerpt={item.excerpt}
-              axes={item.axes.map((axis) => axisNames.get(axis) ?? axis)}
-              alsoSeenIn={
-                item.alsoSeenIn.length > 0
-                  ? t("alsoSeenIn", { sources: formatList(item.alsoSeenIn, locale) })
-                  : undefined
-              }
-              read={item.read}
-              unreadLabel={t("unreadLabel")}
-              onOpen={{ action: markRead, itemId: item.id, locale }}
-              itemId={item.id}
-            >
-              <div className="flex flex-col items-end gap-1 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:gap-x-4">
-                <div className="flex gap-2">
-                  <Link
-                    href={sheetPath(locale, item.id, here)}
-                    data-shortcut="keep"
-                    className={buttonPrimary}
-                    aria-label={t("keepItem", { title: item.title })}
-                  >
-                    {t("keep")}
-                  </Link>
-                  <form action={discard} className="m-0">
+        // The key ties the selection to this page of this view: another one starts from an empty selection.
+        <InboxSelection key={here} locale={locale} packId={pack.id} itemIds={items.map((item) => item.id)}>
+          <ul className="m-0 list-none p-0">
+            {items.map((item) => (
+              <ItemRow
+                key={item.id}
+                title={item.title}
+                url={item.url}
+                sourceName={item.sourceName}
+                format={{ kind: item.format, label: formatWord(item.format) }}
+                dateLabel={formatDate(item.publishedAt ?? item.collectedAt, locale)}
+                excerpt={item.excerpt}
+                axes={item.axes.map((axis) => axisNames.get(axis) ?? axis)}
+                alsoSeenIn={
+                  item.alsoSeenIn.length > 0
+                    ? t("alsoSeenIn", { sources: formatList(item.alsoSeenIn, locale) })
+                    : undefined
+                }
+                read={item.read}
+                unreadLabel={t("unreadLabel")}
+                onOpen={{ action: markRead, itemId: item.id, locale }}
+                itemId={item.id}
+                leading={<SelectItem itemId={item.id} label={t("selectItem", { title: item.title })} />}
+              >
+                <div className="flex flex-col items-end gap-1 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:gap-x-4">
+                  <div className="flex gap-2">
+                    <Link
+                      href={sheetPath(locale, item.id, here)}
+                      data-shortcut="keep"
+                      className={buttonPrimary}
+                      aria-label={t("keepItem", { title: item.title })}
+                    >
+                      {t("keep")}
+                    </Link>
+                    <form action={discard} className="m-0">
+                      <input type="hidden" name="locale" value={locale} />
+                      <input type="hidden" name="item" value={item.id} />
+                      <button
+                        type="submit"
+                        data-shortcut="discard"
+                        className={button}
+                        aria-label={t("discardItem", { title: item.title })}
+                      >
+                        {t("discard")}
+                      </button>
+                    </form>
+                  </div>
+                  <form action={item.read ? markUnread : markRead} className="m-0">
                     <input type="hidden" name="locale" value={locale} />
                     <input type="hidden" name="item" value={item.id} />
                     <button
                       type="submit"
-                      data-shortcut="discard"
-                      className={button}
-                      aria-label={t("discardItem", { title: item.title })}
+                      data-shortcut="read"
+                      className={textButton}
+                      aria-label={t(item.read ? "markUnreadItem" : "markReadItem", { title: item.title })}
                     >
-                      {t("discard")}
+                      {t(item.read ? "markUnread" : "markRead")}
                     </button>
                   </form>
+                  {item.manual ? null : (
+                    <DiscardSource
+                      locale={locale}
+                      packId={pack.id}
+                      sourceId={item.sourceId}
+                      sourceName={item.sourceName}
+                      itemId={item.id}
+                    />
+                  )}
                 </div>
-                <form action={item.read ? markUnread : markRead} className="m-0">
-                  <input type="hidden" name="locale" value={locale} />
-                  <input type="hidden" name="item" value={item.id} />
-                  <button
-                    type="submit"
-                    data-shortcut="read"
-                    className={textButton}
-                    aria-label={t(item.read ? "markUnreadItem" : "markReadItem", { title: item.title })}
-                  >
-                    {t(item.read ? "markUnread" : "markRead")}
-                  </button>
-                </form>
-              </div>
-            </ItemRow>
-          ))}
-        </ul>
+              </ItemRow>
+            ))}
+          </ul>
+        </InboxSelection>
       ) : shown > 0 ? (
         <LastPageLink locale={locale} href={inboxPath(locale, { ...view, page: lastPage })} />
       ) : format && total > 0 && !search ? (
