@@ -1,19 +1,11 @@
 import { localized } from "@/inbox/format";
 import { DISCARD_REASONS } from "@/inbox/reasons";
 import { todayIn } from "@/public/calendar";
-import { formatRate, readjustmentEntries } from "@/public/method";
-import { csvDocument } from "@/sources/csv";
+import { readjustmentEntries } from "@/public/method";
+import { csvDocument, csvPercentage } from "@/sources/csv";
 import { axisNames } from "./document";
 import type { Report } from "./queries";
 import type { ReportWords } from "./words";
-
-/** The separator Excel expects where the decimal mark is a comma, as in France; the other tools detect it. */
-const SEPARATOR = ";";
-
-/** The percentage the pages show, as a plain number a spreadsheet can compute with; empty without a rate. */
-function percentage(rate: number | null): number | "" {
-  return rate === null ? "" : Number.parseInt(formatRate(rate, "en"), 10);
-}
 
 /**
  * The report as a CSV document: one table after the other, each under its name and after an empty line, with every
@@ -76,7 +68,7 @@ export function reportCsv(report: Report, { locale, words }: { locale: string; w
         row.discarded,
         row.retained,
         row.expired,
-        percentage(row.rate),
+        csvPercentage(row.rate),
         yes(row.lowYield),
         row.removedAt ? todayIn(row.removedAt) : "",
         ...reasonKeys.map((reason) => row.reasons[reason]),
@@ -137,13 +129,12 @@ export function reportCsv(report: Report, { locale, words }: { locale: string; w
         row.term,
         row.discarded,
         row.retained,
-        percentage(row.rate),
+        csvPercentage(row.rate),
         yes(row.fewItems),
         yes(row.removed),
       ]),
       [readjustment("csvUnrecorded"), terms.unrecorded],
       [readjustment("csvUngated"), terms.ungated],
     ],
-    SEPARATOR,
   );
 }

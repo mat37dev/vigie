@@ -626,6 +626,7 @@
     "termRemoved": "Left the pack",
     "termsUnrecorded": "{count, plural, one {# item sorted in the window came through the terms before they were recorded: it counts for none.} other {# items sorted in the window came through the terms before they were recorded: they count for none.}}",
     "termsUngated": "{count, plural, one {# item sorted in the window owes nothing to the terms: it comes from a source that keeps everything, was added by hand or was rescued.} other {# items sorted in the window owe nothing to the terms: they come from sources that keep everything, were added by hand or were rescued.}}",
+    "csvRate": "Retention rate (%)",
     "csvUnrecorded": "Sorted items whose terms were not recorded",
     "csvUngated": "Sorted items no term let in",
     "defReasons": "Reasons: what the member answered right after discarding. The columns add up to the discarded items; an undo erases the reason.",

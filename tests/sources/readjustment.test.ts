@@ -5,7 +5,7 @@ import type { Db } from "@/db/client";
 import { filterSamples, sourceStats, type ItemState } from "@/db/schema";
 import type { DiscardReason } from "@/inbox/reasons";
 import { noReasons } from "@/sources/decisions";
-import { csvCell, csvDocument } from "@/sources/csv";
+import { csvCell, csvDocument, csvPercentage } from "@/sources/csv";
 import { readjustmentCsv, readjustmentCsvFilename, readjustmentCsvResponse, type ReadjustmentCsvTexts } from "@/sources/export";
 import {
   isLowYield,
@@ -36,7 +36,7 @@ const TEXTS: ReadjustmentCsvTexts = {
   discarded: "Discarded",
   retained: "Kept",
   expired: "Expired",
-  rate: "Retention rate",
+  rate: "Retention rate (%)",
   lowYield: "Low yield",
   removed: "Removed",
   manual: "Added by hand",
@@ -318,10 +318,11 @@ describe("parameters and paths", () => {
 });
 
 describe("CSV", () => {
-  it("quotes commas, quotes and line breaks", () => {
+  it("quotes separators, quotes and line breaks", () => {
     expect(csvCell("plain")).toBe("plain");
     expect(csvCell(12)).toBe("12");
     expect(csvCell("a, b")).toBe('"a, b"');
+    expect(csvCell("a ; b")).toBe('"a ; b"');
     expect(csvCell('say "hi"')).toBe('"say ""hi"""');
     expect(csvCell("two\nlines")).toBe('"two\nlines"');
     expect(csvCell("cr\rhere")).toBe('"cr\rhere"');
@@ -338,8 +339,15 @@ describe("CSV", () => {
     expect(csvCell("a=b")).toBe("a=b");
   });
 
-  it("starts with a byte order mark and ends lines with CRLF", () => {
-    expect(csvDocument(["A", "B"], [["1", 2]])).toBe("﻿A,B\r\n1,2\r\n");
+  it("starts with a byte order mark, separates cells with semicolons and ends lines with CRLF", () => {
+    expect(csvDocument(["A", "B"], [["1", 2]])).toBe("﻿A;B\r\n1;2\r\n");
+  });
+
+  it("writes a rate as a whole number, without the sign and the space that make it a text in a French Excel", () => {
+    expect(csvPercentage(0.254)).toBe(25);
+    expect(csvPercentage(0)).toBe(0);
+    expect(csvPercentage(1)).toBe(100);
+    expect(csvPercentage(null)).toBe("");
   });
 
   it("writes the shown table: names, counts, rate, flags", () => {
@@ -359,21 +367,20 @@ describe("CSV", () => {
         ungated: 5,
       },
       TEXTS,
-      "en",
     );
     expect(csv.split("\r\n")).toEqual([
-      "﻿Source,Collected,Set aside,Missed,Shared,Discarded,Kept,Expired,Retention rate,Low yield,Removed,Discarded: Off-topic,Discarded: Redundant,Discarded: Shallow,Discarded: Outdated,Discarded: No reason",
-      "\"'=evil, \"\"feed\"\"\",20,3,2,5,9,0,7,0%,Yes,,6,0,0,0,3",
-      "Added by hand,2,0,0,0,0,1,0,100%,,,0,0,0,0,0",
-      "Old,0,0,0,0,0,0,0,—,,2026-10-01,0,0,0,0,0",
+      "﻿Source;Collected;Set aside;Missed;Shared;Discarded;Kept;Expired;Retention rate (%);Low yield;Removed;Discarded: Off-topic;Discarded: Redundant;Discarded: Shallow;Discarded: Outdated;Discarded: No reason",
+      "\"'=evil, \"\"feed\"\"\";20;3;2;5;9;0;7;0;Yes;;6;0;0;0;3",
+      "Added by hand;2;0;0;0;0;1;0;100;;;0;0;0;0;0",
+      "Old;0;0;0;0;0;0;0;;;2026-10-01;0;0;0;0;0",
       "",
-      "Term,Discarded,Kept,Retention rate,Few items,Left the pack",
-      "'=lwc,9,3,25%,,",
-      '"Old, term",0,1,100%,Yes,Yes',
-      "apex,0,0,—,,",
+      "Term;Discarded;Kept;Retention rate (%);Few items;Left the pack",
+      "'=lwc;9;3;25;;",
+      '"Old, term";0;1;100;Yes;Yes',
+      "apex;0;0;;;",
       "",
-      "Not recorded,4",
-      "No term,5",
+      "Not recorded;4",
+      "No term;5",
       "",
     ]);
   });
@@ -431,9 +438,9 @@ describe("readjustmentCsvResponse", () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     const lines = new TextDecoder().decode(bytes).split("\r\n");
     // Sorted by name as asked: Added by hand, Blog, Forum, Old feed.
-    expect(lines.slice(1, 5).map((line) => line.split(",")[0])).toEqual(["Added by hand", "Blog", "Forum", "Old feed"]);
-    expect(lines[2]).toBe("Blog,12,0,0,0,4,0,2,0%,Yes,,0,0,0,0,4");
+    expect(lines.slice(1, 5).map((line) => line.split(";")[0])).toEqual(["Added by hand", "Blog", "Forum", "Old feed"]);
+    expect(lines[2]).toBe("Blog;12;0;0;0;4;0;2;0;Yes;;0;0;0;0;4");
     // The terms of the pack follow, with nothing counted: the items above were sorted without their terms recorded.
-    expect(lines.slice(6, 12)).toEqual(["Term,Discarded,Kept,Retention rate,Few items,Left the pack", "lwc,0,0,—,,", "", "Not recorded,4", "No term,0", ""]);
+    expect(lines.slice(6, 12)).toEqual(["Term;Discarded;Kept;Retention rate (%);Few items;Left the pack", "lwc;0;0;;;", "", "Not recorded;4", "No term;0", ""]);
   });
 });

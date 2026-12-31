@@ -1,7 +1,12 @@
+import { formatRate } from "@/public/method";
+
 /*
- * CSV for spreadsheets: comma-separated unless another separator is given, CRLF line ends (RFC 4180), and a byte
- * order mark so Excel reads the file as UTF-8 and keeps the accents.
+ * CSV for spreadsheets: separated by semicolons, CRLF line ends (RFC 4180), and a byte order mark so Excel reads
+ * the file as UTF-8 and keeps the accents.
  */
+
+/** The separator Excel expects where the decimal mark is a comma, as in France; the other tools detect it. */
+const SEPARATOR = ";";
 
 const BOM = "﻿";
 
@@ -18,11 +23,15 @@ export function csvCell(value: string | number): string {
   return /[",;\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+/**
+ * The percentage the pages show, as a plain number a spreadsheet can compute with; empty without a rate. "25 %" as
+ * French writes it, with a no-break space, is a text for Excel. The header of the column gives the unit.
+ */
+export function csvPercentage(rate: number | null): number | "" {
+  return rate === null ? "" : Number.parseInt(formatRate(rate, "en"), 10);
+}
+
 /** A whole file: a header row, then one row per record, every cell escaped. An empty row leaves an empty line, between two tables. */
-export function csvDocument(
-  header: readonly string[],
-  rows: ReadonlyArray<ReadonlyArray<string | number>>,
-  separator: "," | ";" = ",",
-): string {
-  return BOM + [header, ...rows].map((row) => row.map(csvCell).join(separator)).join("\r\n") + "\r\n";
+export function csvDocument(header: readonly string[], rows: ReadonlyArray<ReadonlyArray<string | number>>): string {
+  return BOM + [header, ...rows].map((row) => row.map(csvCell).join(SEPARATOR)).join("\r\n") + "\r\n";
 }
