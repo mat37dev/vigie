@@ -69,6 +69,7 @@
     "period": "Kept",
     "periods": {
       "all": "Any time",
+      "90d": "90 days",
       "30d": "30 days",
       "7d": "7 days"
     },
@@ -1093,8 +1094,12 @@
     "langCollected": "Collected",
     "langKept": "Kept",
     "share": "{lang} {percent}%",
+    "shareRow": "{label}: {shares}",
     "notEnough": "Not enough data yet: charts need at least {days} days of collection.",
-    "window": "last {days} days"
+    "window": "last {days} days",
+    "barValue": "{label}: {count, plural, =0 {no item} one {# item} other {# items}}",
+    "axisLink": "{label}: {count, plural, =0 {no item} one {# item} other {# items}} past the filter. See those the team kept",
+    "axesNote": "The bars count the items past the filter. An axis opens the selection, which has only the items the team kept: often fewer, sometimes none."
   },
   "PackTabs": {
     "label": "Sections of {name}",
@@ -1123,7 +1128,10 @@
     "metaTitle": "Trends · {name} · Vigie",
     "metaDescription": "What the {name} watch collects, sorts and keeps, as charts computed at each visit.",
     "title": "Trends",
-    "intro": "Charts computed from the collected items: what is rising, the volume per day, the axes, and what the team keeps. French and English, and the funnel, cover the last 90 days, how long the set-aside items are kept."
+    "intro": "Charts computed from the collected items: what is rising, the volume per day, the axes, and what the team keeps. The period you pick applies to all of them, except what is rising, which always compares this week with the one before. It stops at 90 days, how long the set-aside items are kept.",
+    "window": "Period",
+    "windowDays": "{days} days",
+    "partial": "This watch only has {days} days of data: the charts go no further back."
   },
   "Method": {
     "metaTitle": "Method · Vigie",

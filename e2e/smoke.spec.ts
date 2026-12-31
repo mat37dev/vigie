@@ -331,6 +331,12 @@ test("a visitor reads a pack's news, with the official feed, then its selection 
   await page.locator('[data-tab="trends"]:visible').click();
   await expect(page).toHaveURL(/\/fr\/packs\/smoke\/trends$/);
   await expect(page.getByRole("heading", { level: 1, name: fr.PublicTrends.title })).toBeVisible();
+
+  const periods = page.getByRole("navigation", { name: fr.PublicTrends.window });
+  await expect(periods.locator('[aria-current="true"]')).toHaveText(fr.PublicTrends.windowDays.replace("{days}", "30"));
+  await periods.getByRole("link", { name: fr.PublicTrends.windowDays.replace("{days}", "7") }).click();
+  await expect(page).toHaveURL(/\/fr\/packs\/smoke\/trends\?window=7$/);
+  await expect(periods.locator('[aria-current="true"]')).toHaveText(fr.PublicTrends.windowDays.replace("{days}", "7"));
 });
 
 test("the decision tab leads from the question to a draft decision, without the evidence that is not public", async () => {

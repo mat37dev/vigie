@@ -15,6 +15,9 @@ import {
   tabCurrent,
   publicTrendsPath,
   selectionRedirect,
+  DEFAULT_TRENDS_WINDOW,
+  parseTrendsWindow,
+  TRENDS_WINDOWS,
 } from "@/public/params";
 import { makePack } from "../helpers/packs";
 
@@ -54,6 +57,19 @@ describe("parsePublicFilters", () => {
   });
 });
 
+describe("the periods of the selection", () => {
+  it("has one for each period of the charts, 90 days included", () => {
+    for (const days of TRENDS_WINDOWS) {
+      const path = publicSelectionPath("en", "salesforce", { axis: "security", period: `${days}d` });
+      const query = Object.fromEntries(new URL(path, "https://vigie.example").searchParams);
+
+      expect(path).toBe(`/en/packs/salesforce/selection?axis=security&period=${days}d`);
+      expect(parsePublicFilters(query, AXES)).toEqual({ axis: "security", period: `${days}d` });
+    }
+    expect(parsePublicFilters({ period: "8d" }, AXES)).toEqual({});
+  });
+});
+
 describe("hasPublicFilters", () => {
   it("says whether any filter is set", () => {
     expect(hasPublicFilters({})).toBe(false);
@@ -87,6 +103,26 @@ describe("publicPackPath", () => {
 describe("publicTrendsPath", () => {
   it("is the trends page of the pack", () => {
     expect(publicTrendsPath("fr", "salesforce")).toBe("/fr/packs/salesforce/trends");
+  });
+
+  it("carries the period of the charts, except the default one, so that one view has one address", () => {
+    expect(publicTrendsPath("en", "salesforce", { window: 7 })).toBe("/en/packs/salesforce/trends?window=7");
+    expect(publicTrendsPath("en", "salesforce", { window: 90 })).toBe("/en/packs/salesforce/trends?window=90");
+    expect(publicTrendsPath("en", "salesforce", { window: DEFAULT_TRENDS_WINDOW })).toBe("/en/packs/salesforce/trends");
+  });
+});
+
+describe("parseTrendsWindow", () => {
+  it("reads the three periods of the charts", () => {
+    expect(TRENDS_WINDOWS.map((days) => parseTrendsWindow(String(days)))).toEqual([7, 30, 90]);
+  });
+
+  it("falls back on 30 days for anything else", () => {
+    for (const bad of [undefined, "", "0", "8", "365", "-7", "07", "7.0", " 7", "7d", "1e1", "constructor", "9".repeat(400)]) {
+      expect(parseTrendsWindow(bad), String(bad)).toBe(30);
+    }
+    expect(parseTrendsWindow(["7", "90"])).toBe(7);
+    expect(parseTrendsWindow(["x", "90"])).toBe(30);
   });
 });
 

@@ -69,6 +69,7 @@
     "period": "Gardée",
     "periods": {
       "all": "Tout",
+      "90d": "90 jours",
       "30d": "30 jours",
       "7d": "7 jours"
     },
@@ -1093,8 +1094,12 @@
     "langCollected": "Collectées",
     "langKept": "Retenues",
     "share": "{lang} {percent} %",
+    "shareRow": "{label} : {shares}",
     "notEnough": "Pas encore assez de données : il faut au moins {days} jours de collecte.",
-    "window": "{days} derniers jours"
+    "window": "{days} derniers jours",
+    "barValue": "{label} : {count, plural, =0 {aucune info} one {# info} other {# infos}}",
+    "axisLink": "{label} : {count, plural, =0 {aucune info passée par le filtre} one {# info passée par le filtre} other {# infos passées par le filtre}}. Voir celles que l'équipe a gardées",
+    "axesNote": "Les barres comptent les infos passées par le filtre. Un axe ouvre la Sélection, où figurent seulement les infos que l'équipe a gardées : souvent moins, parfois aucune."
   },
   "PackTabs": {
     "label": "Rubriques de {name}",
@@ -1123,7 +1128,10 @@
     "metaTitle": "Tendances · {name} · Vigie",
     "metaDescription": "Ce que la veille {name} collecte, trie et garde, en graphiques calculés à chaque visite.",
     "title": "Tendances",
-    "intro": "Des graphiques calculés à partir des infos collectées : ce qui monte, le volume par jour, les axes, et ce que l'équipe garde. Le français et l'anglais, et l'entonnoir, portent sur les 90 derniers jours, la durée pendant laquelle les infos écartées sont conservées."
+    "intro": "Des graphiques calculés à partir des infos collectées : ce qui monte, le volume par jour, les axes, et ce que l'équipe garde. La période choisie vaut pour tous, sauf ce qui monte, qui compare toujours cette semaine à la précédente. Elle s'arrête à 90 jours, la durée pendant laquelle les infos écartées sont conservées.",
+    "window": "Période",
+    "windowDays": "{days} jours",
+    "partial": "Cette veille n'a que {days} jours de données : les graphiques ne remontent pas plus loin."
   },
   "Method": {
     "metaTitle": "Méthode · Vigie",

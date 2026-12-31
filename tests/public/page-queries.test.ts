@@ -198,6 +198,7 @@ const PUBLIC_ADDRESSES: Array<[name: string, text: string, open: () => Promise<{
   ["the articles", "crm article", () => visit(ArticlesPage(packProps()))],
   ["an article", "crm article", () => visit(ArticlePage(packProps({}, { slug: "first" })))],
   ["the trends", 'data-chart="langs"', () => visit(TrendsPage(packProps()))],
+  ["the trends over 90 days", 'data-chart="langs"', () => visit(TrendsPage(packProps({ window: "90" })))],
   ["the method of a pack", "Source feed", () => visit(MethodPage(packProps()))],
   ["the decision", "crm kept 3", () => visit(DecisionPage(packProps()))],
   ["an item", "crm kept 3", () => visit(ItemPage(packProps({}, { id: String(keptId) })))],
@@ -229,8 +230,8 @@ describe("the statements of a public page", () => {
     expectWithin(sent, NEWS_BUDGET);
   });
 
-  it("the trends of a pack", async () => {
-    const { html, sent } = await visit(TrendsPage(packProps()));
+  it.each([[{}], [{ window: "7" }], [{ window: "90" }]])("the trends of a pack, %o", async (query) => {
+    const { html, sent } = await visit(TrendsPage(packProps(query)));
 
     expect(html).toContain('data-chart="langs"');
     expectWithin(sent, TRENDS_BUDGET);
@@ -330,6 +331,7 @@ describe("the cache of the public pages", () => {
     ["unknown axes and formats", [{ axis: "x1" }, { format: "x2" }, { axis: "x3", format: "x4" }], (query) => visit(PackNewsPage(packProps(query)))],
     ["tags no sheet has", [{ tag: "t1" }, { tag: "t2" }, { tag: "t3", lang: "en" }], (query) => visit(SelectionPage(packProps(query)))],
     ["pages of a list past the last one", [{ page: "2" }, { page: "3" }], (query) => visit(ArticlesPage(packProps(query)))],
+    ["periods the charts do not have", [{ window: "8" }, { window: "365" }, { window: "x" }, { window: "030" }], (query) => visit(TrendsPage(packProps(query)))],
   ])("free values in an address add nothing: %s", async (_name, queries, open) => {
     await open({});
     const known = (await cacheEntries()).length;
@@ -351,5 +353,58 @@ describe("the cache of the public pages", () => {
       expect(sent.length).toBeGreaterThan(0);
     }
     expect((await cacheEntries()).length).toBe(known);
+  });
+});
+
+describe("the period of the trends", () => {
+  const bars = (html: string, chart: string) => {
+    const section = html.match(new RegExp(`<section data-chart="${chart}"[\\s\\S]*?</section>`))?.[0] ?? "";
+    return [...section.matchAll(/<rect data-value="(\d+)"/g)].map((match) => Number(match[1]));
+  };
+  const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0);
+  const current = (html: string) => html.match(/<nav[^>]*aria-labelledby="trends-window"[\s\S]*?<\/nav>/)?.[0].match(/<a[^>]*aria-current="true"[^>]*>([^<]*)</)?.[1];
+
+  it("applies to every chart, is marked in the switch and has a cache entry of its own", async () => {
+    const week = await visit(TrendsPage(packProps({ window: "7" })));
+    const month = await visit(TrendsPage(packProps()));
+    const quarter = await visit(TrendsPage(packProps({ window: "90" })));
+
+    expect([week, month, quarter].map(({ html }) => current(html))).toEqual(["7 days", "30 days", "90 days"]);
+    // The items go 20 days back: the days before the first one are not drawn as days without any.
+    expect(bars(week.html, "daily")).toHaveLength(7);
+    for (const { html } of [month, quarter]) expect([21, 22]).toContain(bars(html, "daily").length);
+    // 29 items over 21 days: the week holds a part of them, the other two all.
+    expect(total(bars(week.html, "daily"))).toBeLessThan(29);
+    for (const { html } of [month, quarter]) expect(total(bars(html, "daily"))).toBe(29);
+    expect(bars(week.html, "funnel")[0]).toBe(total(bars(week.html, "daily")));
+    expect(bars(month.html, "funnel")[0]).toBe(29);
+    expect((await cacheEntries()).filter(({ key }) => key.startsWith("cachedTrends")).map(({ key }) => key.match(/,(\d+)\]/)?.[1])).toEqual(["7", "30", "90"]);
+  });
+
+  it("leads from each axis to the selection of that axis over the same period, and says the selection only has kept items", async () => {
+    for (const [window, period] of [["7", "7d"], ["", "30d"], ["90", "90d"]]) {
+      const { html } = await visit(TrendsPage(packProps({ window })));
+      const section = html.match(/<section data-chart="axes"[\s\S]*?<\/section>/)?.[0] ?? "";
+
+      expect(section).toContain(`href="/en/packs/crm/selection?axis=components&amp;period=${period}"`);
+      expect(section).toContain("past the filter. See those the team kept");
+      expect(section).toContain("only the items the team kept");
+    }
+  });
+
+  it("says since when the pack has data when the period goes further back", async () => {
+    const note = "data-partial";
+    expect((await visit(TrendsPage(packProps({ window: "7" })))).html).not.toContain(note);
+    expect((await visit(TrendsPage(packProps({ window: "90" })))).html).toContain(note);
+  });
+});
+
+describe("the selection over 90 days", () => {
+  it("is read from the cache like the shorter periods, and marked in its filter", async () => {
+    const { html } = await visit(SelectionPage(packProps({ period: "90d" })));
+
+    expect(html).toContain("crm kept 3");
+    expect(html).toMatch(/aria-current="true"[^>]*>90 days</);
+    expect((await visit(SelectionPage(packProps({ period: "90d" })))).sent).toEqual([]);
   });
 });
