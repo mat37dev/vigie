@@ -41,7 +41,7 @@ import { listShowcase, SHOWCASE_PAGE_SIZE } from "./showcase";
  * - each function first waits for a request (`connection`), so the build never reads the database, and nothing the
  *   cache holds is written into a page built ahead, where expiring a tag would not reach it on every host;
  * - an address cannot fill the cache: what it names is looked up in lists already there, and what it may ask freely
- *   (combined filters, far pages) is read from the database without being kept;
+ *   (combined filters, a search, far pages) is read from the database without being kept;
  * - within a request each thing is read once (React's `cache`), by the metadata and the page alike.
  */
 
@@ -119,7 +119,7 @@ export async function requestShowcase(packId: string, view: { page: number; axis
 
 const PERIOD_DAYS: Record<PublicPeriod, number> = { "7d": 7, "30d": 30, "90d": 90 };
 
-/** The filters of a selection as single ones: none, one, or several to combine. */
+/** The filters of a selection as single ones: none, one, or several to combine. The search is not one: see below. */
 function selectionFilters(filters: PublicFilters, today: string): Array<NonNullable<SelectionFilter>> {
   return [
     ...(filters.axis ? [{ axis: filters.axis }] : []),
@@ -136,7 +136,7 @@ export async function requestSelection(packId: string, filters: PublicFilters, p
   const tags = await cachedTags(packId);
   const direct = (wanted: number) => {
     const { since, ...others }: { since?: string } = Object.assign({}, ...asked);
-    return listPublicItems(getDb(), { packId, page: wanted, ...others, since: since ? startOfDay(since) : undefined });
+    return listPublicItems(getDb(), { packId, page: wanted, ...others, since: since ? startOfDay(since) : undefined, search: filters.q });
   };
 
   // A tag is typed freely in an address: one that no sheet has matches nothing.
@@ -144,8 +144,8 @@ export async function requestSelection(packId: string, filters: PublicFilters, p
     const { packTotal } = await cachedSelection(packId, 1, null);
     return { items: [], total: 0, packTotal, tags };
   }
-  // Every combination of filters would be an entry of its own, seldom read twice.
-  if (asked.length > 1) {
+  // Every combination of filters, and every text searched, would be an entry of its own, seldom read twice.
+  if (asked.length > 1 || filters.q !== undefined) {
     return { ...(await direct(page)), tags };
   }
   const list = await pageOf(page, PUBLIC_PAGE_SIZE, {

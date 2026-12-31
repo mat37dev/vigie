@@ -4,11 +4,13 @@ import { user } from "@/db/auth-schema";
 import type { Db } from "@/db/client";
 import { items, itemSheets, packs, sources, type Impact, type SheetLang } from "@/db/schema";
 import { sourceName } from "@/inbox/queries";
+import { foldedSql, likePattern } from "@/inbox/search";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
 import type { SourceLang } from "@/retained/params";
 import { sourceLang } from "@/retained/queries";
 import { sheetScore, type Criterion } from "@/sheets/fields";
 import { firstName } from "./members";
+import { HYPHENS, publicSearchWords } from "./search";
 import { countDecisionsBySource } from "@/sources/decisions";
 
 /*
@@ -60,6 +62,8 @@ export type PublicItemsQuery = {
   lang?: SourceLang;
   /** Keeps the items kept at or after this date. */
   since?: Date;
+  /** Words to find, all of them, in what the list shows of an item. */
+  search?: string;
   /** Items per page, `PUBLIC_PAGE_SIZE` unless given. */
   limit?: number;
 };
@@ -78,9 +82,36 @@ export async function getPublicPack(db: Db, packId: string): Promise<PublicPack 
 }
 
 /**
+ * Between two fields searched as one text. A search never holds it (`parseSearch` drops the control characters), so
+ * nothing typed can match across two fields.
+ */
+const FIELD_BREAK = "\u0001";
+
+/**
+ * The condition of a visitor's search: every word appears in what the list shows of the item (its title, its summary,
+ * its tags or the name of its source), ignoring case, accents and hyphens. Undefined without a word to find.
+ *
+ * The fields are named here rather than given by the caller, unlike in the search of the member area, which reads the
+ * excerpt. The excerpt is private: an item found by a word of it alone would tell that the word is there. The same
+ * goes for the terms and the axes the collector found in it.
+ *
+ * The fields are folded once per item as a single text, however many words are typed.
+ */
+export function matchesPublicSearch(search: string | undefined): SQL | undefined {
+  const words = search === undefined ? [] : publicSearchWords(search);
+  if (words.length === 0) {
+    return undefined;
+  }
+  const text = sql`concat_ws(${FIELD_BREAK}::text, ${items.title}, ${itemSheets.summary}, array_to_string(${itemSheets.tags}, ${FIELD_BREAK}::text), ${sourceName()})`;
+  const spaced = sql`translate(${text}, ${HYPHENS}, ${" ".repeat(HYPHENS.length)})`;
+  // The backslash of `likePattern` is the default escape character, which `like all` cannot name.
+  return sql`${foldedSql(spaced)} like all (array[${sql.join(words.map((word) => sql`${likePattern(word)}`), sql`, `)}]::text[])`;
+}
+
+/**
  * The retained items of a pack with their sheet, the decision most recently made first, 20 per page. The
- * filters combine: the sheet's axis, one of its tags, the language of the item's source and the earliest
- * decision date.
+ * filters combine: the sheet's axis, one of its tags, the language of the item's source, the earliest
+ * decision date and the words of a search.
  *
  * `total` counts the items that match the filters, before pagination; `packTotal` counts every retained item
  * of the pack, so the page can tell an empty pack from filters that match nothing. Without a filter they are the
@@ -92,7 +123,7 @@ export async function listPublicItems(
 ): Promise<{ items: PublicItem[]; total: number; packTotal: number }> {
   const page = normalizePage(opts.page);
   const limit = opts.limit ?? PUBLIC_PAGE_SIZE;
-  const filtered = [opts.axis, opts.tag, opts.lang, opts.since].some((filter) => filter !== undefined);
+  const filtered = [opts.axis, opts.tag, opts.lang, opts.since, opts.search].some((filter) => filter !== undefined);
   const retained = and(eq(items.packId, opts.packId), eq(items.state, "retained"));
   const matching = and(
     retained,
@@ -100,6 +131,7 @@ export async function listPublicItems(
     opts.tag === undefined ? undefined : arrayContains(itemSheets.tags, [opts.tag]),
     opts.lang === undefined ? undefined : eq(sourceLang(), opts.lang),
     opts.since === undefined ? undefined : gte(items.decidedAt, opts.since),
+    matchesPublicSearch(opts.search),
   );
 
   const count = (where: SQL | undefined) =>

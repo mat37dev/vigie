@@ -47,6 +47,8 @@ type PublicMetadataInput = {
   type: "website" | "article";
   /** An RSS feed to announce with `<link rel="alternate">`, by its path and title. */
   feed?: { path: string; title: string };
+  /** False for a page search engines should leave out. */
+  index?: boolean;
   origin?: string;
 };
 
@@ -61,6 +63,7 @@ export function publicMetadata({
   description,
   type,
   feed,
+  index = true,
   origin = siteOrigin(),
 }: PublicMetadataInput): Metadata {
   const url = (target: string) => `${origin}${pathFor(target)}`;
@@ -69,6 +72,7 @@ export function publicMetadata({
   return {
     title,
     description: text,
+    ...(index ? {} : { robots: { index: false } }),
     alternates: {
       canonical: url(locale),
       languages: localeAddresses(pathFor, origin),

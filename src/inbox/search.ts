@@ -17,12 +17,20 @@ export const SEARCH_MAX_LENGTH = 100;
 const ACCENTED = "ÀÁÂÃÄÅàáâãäåÇçÈÉÊËèéêëÌÍÎÏìíîïÑñÒÓÔÕÖòóôõöÙÚÛÜùúûüÝŸýÿ‘’ʼ`";
 const PLAIN = "aaaaaaaaaaaacceeeeeeeeiiiiiiiinnoooooooooouuuuuuuuyyyy''''";
 
-/** The search of a query string: trimmed, inner spaces collapsed, cut to the maximum; undefined when empty. */
+/**
+ * The search of a query string: trimmed, inner spaces collapsed, cut to the maximum; undefined when empty. Control
+ * characters count as spaces, and half of a character left by the cut goes: Postgres refuses a text with a NUL.
+ */
 export function parseSearch(value: unknown): string | undefined {
   if (typeof value !== "string") {
     return undefined;
   }
-  const search = value.replace(/\s+/g, " ").trim().slice(0, SEARCH_MAX_LENGTH).trim();
+  const search = value
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .trim()
+    .slice(0, SEARCH_MAX_LENGTH)
+    .replace(/\p{Cs}/gu, "")
+    .trim();
   return search === "" ? undefined : search;
 }
 
