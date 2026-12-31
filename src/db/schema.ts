@@ -208,6 +208,38 @@ export const readBatches = pgTable(
 );
 
 /**
+ * The items drawn each week among those the filter set aside, for the members to look at. One row per item drawn,
+ * written once and kept for good: the row of a rescued item is a miss of the filter, and all the rows of a week say
+ * how many items were looked at. It outlives the item, which is deleted after a while when nobody rescued it.
+ */
+export const filterSamples = pgTable(
+  "filter_samples",
+  {
+    id: serial("id").primaryKey(),
+    packId: text("pack_id")
+      .notNull()
+      .references(() => packs.id),
+    /** The Monday of the week of the sample, in Paris time (ISO weeks). */
+    week: date("week").notNull(),
+    /** Drawn once at most. Null once the item is deleted. */
+    itemId: integer("item_id").references(() => items.id, { onDelete: "set null" }),
+    /** The source of the item when it was drawn: the one the miss counts for, even if the item moves to another. */
+    sourceId: text("source_id")
+      .notNull()
+      .references(() => sources.id),
+    drawnAt: timestamptz("drawn_at").notNull().defaultNow(),
+    /** The member who rescued the item; null when nobody did, or once the account is deleted. */
+    rescuedBy: text("rescued_by").references(() => user.id, { onDelete: "set null" }),
+    /** When the item was rescued: what makes the row a miss. */
+    rescuedAt: timestamptz("rescued_at"),
+  },
+  (table) => [
+    unique("filter_samples_item_id_unique").on(table.itemId),
+    index("filter_samples_pack_id_week_idx").on(table.packId, table.week),
+  ],
+);
+
+/**
  * The qualification sheet of a kept item, one per item. It outlives a return to the inbox, so keeping the
  * item again starts from it. The score out of 6 is the number of criteria met: it is computed, not stored.
  */

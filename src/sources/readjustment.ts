@@ -1,6 +1,7 @@
 import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items, type Source, sources, sourceStats } from "@/db/schema";
+import { countMissesBySource } from "@/filter-sample/queries";
 import { type DayPeriod, periodBounds } from "@/stats/period";
 import { countDecisionsBySource, countReasonsBySource, noReasons, type ReasonCounts, retentionRate } from "./decisions";
 
@@ -14,7 +15,7 @@ export const READJUSTMENT_WINDOWS = [30, 90] as const;
 export type ReadjustmentWindow = (typeof READJUSTMENT_WINDOWS)[number];
 
 /** The columns the table can be sorted by. */
-export const READJUSTMENT_SORTS = ["source", "collected", "filtered", "shared", "discarded", "retained", "expired", "rate"] as const;
+export const READJUSTMENT_SORTS = ["source", "collected", "filtered", "missed", "shared", "discarded", "retained", "expired", "rate"] as const;
 export type ReadjustmentSort = (typeof READJUSTMENT_SORTS)[number];
 export type SortDirection = "asc" | "desc";
 
@@ -45,6 +46,8 @@ export type ReadjustmentRow = {
   collected: number;
   /** Entries the pack's terms set aside in the window. */
   filtered: number;
+  /** Items a member rescued in the window from the weekly sample of those set aside: the misses found of the filter. */
+  missed: number;
   /**
    * Links of the window that the source brought and that another source of the pack brought too, whichever came
    * first. Close to the collected count, the source adds little of its own.
@@ -118,7 +121,7 @@ export function isLowYield(row: Pick<ReadjustmentRow, "collected" | "rate">): bo
  * Every source of a pack, removed ones and the source of the items added by hand included, with its counts
  * over the span. The collected and set-aside counts come from the daily statistics, which the
  * collector writes at each run and the form "Add a link" at each link added; the decisions come from the items,
- * by the date they were made.
+ * by the date they were made, and the misses of the filter from its weekly samples, by the date of the rescue.
  */
 export async function listReadjustment(
   db: Db,
@@ -126,7 +129,7 @@ export async function listReadjustment(
   span: ReadjustmentSpan,
 ): Promise<ReadjustmentRow[]> {
   const { since, until, firstDay, lastDay } = spanBounds(span);
-  const [rows, stats, decisions, shared, reasons] = await Promise.all([
+  const [rows, stats, decisions, shared, reasons, misses] = await Promise.all([
     db
       .select({
         id: sources.id,
@@ -154,6 +157,7 @@ export async function listReadjustment(
     countDecisionsBySource(db, packId, { since, until }),
     countSharedBySource(db, packId, since, until),
     countReasonsBySource(db, packId, since, until),
+    countMissesBySource(db, packId, since, until),
   ]);
 
   const statsById = new Map(stats.map((row) => [row.sourceId, row]));
@@ -163,6 +167,7 @@ export async function listReadjustment(
     const counts = {
       collected,
       filtered,
+      missed: misses.get(source.id) ?? 0,
       shared: shared.get(source.id) ?? 0,
       discarded,
       reasons: reasons.get(source.id) ?? noReasons(),

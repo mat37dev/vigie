@@ -1,7 +1,8 @@
-import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, not, sql } from "drizzle-orm";
 import { termKey } from "@/collect/filter";
 import type { Db } from "@/db/client";
 import { items, sources } from "@/db/schema";
+import { wasRescued } from "@/filter-sample/rescued";
 import type { PackConfig } from "@/packs/schema";
 import { retentionRate } from "./decisions";
 import { type ReadjustmentSpan, spanBounds } from "./readjustment";
@@ -33,7 +34,7 @@ export type TermReadjustment = {
   rows: TermRow[];
   /** Items sorted in the window that came through the terms before these were recorded: no term is counted for them. */
   unrecorded: number;
-  /** Items sorted in the window that no term let in: from a source that keeps everything, or added by hand. */
+  /** Items sorted in the window that no term let in: from a source that keeps everything, added by hand, or rescued. */
   ungated: number;
 };
 
@@ -42,7 +43,9 @@ export type TermReadjustment = {
  * that left the pack, when they have some. An item that several terms let in counts for each of them.
  *
  * Only the sources filtered by the terms count, as their setting stands now: on the others an item enters whatever
- * the terms say. The terms with the lowest rates come first, those with few items after them, those with none last.
+ * the terms say. An item a member rescued from the filter counts for none either, even when an exclusion had set it
+ * aside in spite of the terms found in it. The terms with the lowest rates come first, those with few items after
+ * them, those with none last.
  */
 export async function listTermReadjustment(
   db: Db,
@@ -66,13 +69,13 @@ export async function listTermReadjustment(
       .from(items)
       .innerJoin(sources, eq(items.sourceId, sources.id))
       .innerJoin(sql`lateral unnest(${items.matchedTerms}) as matched(term)`, sql`true`)
-      .where(and(sorted, eq(sources.filter, "terms")))
+      .where(and(sorted, eq(sources.filter, "terms"), not(wasRescued())))
       .groupBy(sql`matched.term`)
       .orderBy(sql`matched.term`),
     db
       .select({
-        unrecorded: sql<number>`count(*) filter (where ${sources.filter} = 'terms' and ${items.matchedTerms} is null)::int`,
-        ungated: sql<number>`count(*) filter (where ${sources.filter} = 'all' or cardinality(${items.matchedTerms}) = 0)::int`,
+        unrecorded: sql<number>`count(*) filter (where ${sources.filter} = 'terms' and ${items.matchedTerms} is null and not ${wasRescued()})::int`,
+        ungated: sql<number>`count(*) filter (where ${sources.filter} = 'all' or cardinality(${items.matchedTerms}) = 0 or ${wasRescued()})::int`,
       })
       .from(items)
       .innerJoin(sources, eq(items.sourceId, sources.id))

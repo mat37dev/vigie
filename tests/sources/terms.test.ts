@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import type { NewItem } from "@/db/schema";
+import { filterSamples, type NewItem } from "@/db/schema";
 import { listTermReadjustment, TERM_MIN_SORTED } from "@/sources/terms";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack } from "../helpers/inbox";
@@ -73,6 +73,19 @@ describe("listTermReadjustment", () => {
 
     expect(rows[0]).toMatchObject({ retained: 0, discarded: 0, rate: null });
     expect([unrecorded, ungated]).toEqual([0, 5]);
+  });
+
+  it("counts a rescued item for no term, even one an exclusion set aside in spite of its terms", async () => {
+    await sorted("retained", ["Salesforce"], 2);
+    for (const matchedTerms of [["Salesforce"], [], null]) {
+      const itemId = await addItem(db, PACK, { sourceKey: "blog", state: "retained", decidedAt: IN_WINDOW, matchedTerms });
+      await db.insert(filterSamples).values({ packId: PACK, week: "2026-11-30", itemId, sourceId: `${PACK}/blog`, rescuedAt: IN_WINDOW });
+    }
+    // Drawn, never rescued, then let in by the terms.
+    const letIn = await addItem(db, PACK, { sourceKey: "blog", state: "discarded", decidedAt: IN_WINDOW, matchedTerms: ["Salesforce"] });
+    await db.insert(filterSamples).values({ packId: PACK, week: "2026-11-30", itemId: letIn, sourceId: `${PACK}/blog` });
+
+    expect(await read(["Salesforce"])).toMatchObject({ rows: [{ retained: 2, discarded: 1 }], unrecorded: 0, ungated: 3 });
   });
 
   it("counts a term written with a hyphen, a space or capitals once, as the pack writes it now", async () => {

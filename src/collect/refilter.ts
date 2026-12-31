@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, not, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items, sources as sourcesTable, type ItemState } from "@/db/schema";
+import { wasRescued } from "@/filter-sample/rescued";
 import type { Pack } from "@/packs/schema";
 import { matchItem } from "./filter";
 import { REPORT_MAX_ROWS, shortTitle, table } from "./text-table";
@@ -25,7 +26,7 @@ export type RefilterChange = {
 
 /**
  * What re-applying the terms, exclusions and axes of a pack would change. `examined` counts the items looked at:
- * those of the pack in state `new` or `filtered`, not added by hand. `axesChanged` lists only the items whose
+ * those of the pack in state `new` or `filtered`, neither added by hand nor rescued. `axesChanged` lists only the items whose
  * state stays, and `termsChanged` those whose state and axes stay: only the terms recorded on them differ, or none
  * were recorded.
  */
@@ -48,8 +49,8 @@ function sameSet(a: string[], b: string[]): boolean {
 
 /**
  * Re-evaluate the stored `new` and `filtered` items of a pack against the terms, exclusions and axes of `pack`,
- * and list what would change. Nothing is written. An item a member decided on, one that expired, or one added by hand
- * (it has an author, or belongs to the manual source) is left out. The filter mode is the one of the item's
+ * and list what would change. Nothing is written. An item a member decided on, one that expired, one added by hand
+ * (it has an author, or belongs to the manual source) or one a member rescued from the filter is left out. The filter mode is the one of the item's
  * source in the pack files, else the one stored with the source; the exclusions of a source are only in the
  * files, so those of a source removed from them no longer apply. The item's own title and excerpt are matched,
  * with the same function as the collector. Like the collector, a filtered item keeps the axes and the terms found in
@@ -76,6 +77,7 @@ export async function planRefilter(db: Db, pack: Pack): Promise<RefilterPlan> {
         inArray(items.state, ["new", "filtered"]),
         isNull(items.addedBy),
         ne(sourcesTable.type, "manual"),
+        not(wasRescued()),
       ),
     )
     .orderBy(asc(items.id));

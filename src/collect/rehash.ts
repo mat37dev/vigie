@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { articleItems, digestItems, items, itemSheets, sheetReviews, type ItemState } from "@/db/schema";
+import { articleItems, digestItems, filterSamples, items, itemSheets, sheetReviews, type ItemState } from "@/db/schema";
 import { MANUAL_SOURCE_KEY } from "@/packs/schema";
 import { sha256, urlHash } from "./normalize";
 import { REPORT_MAX_ROWS, shortTitle, table } from "./text-table";
@@ -192,6 +192,23 @@ function mergedInboxSince({ kept, removed }: RehashGroup): Date | null {
   return dates.length > 0 ? new Date(Math.max(...dates.map(Number))) : null;
 }
 
+/**
+ * An item that was drawn in a sample, or rescued from the filter, is so for its link. An item has one line at most:
+ * a rescue goes before a mere draw, and the other lines stay for the counts, without their item.
+ */
+async function moveSample(tx: Db, keptId: number, removedIds: number[]): Promise<void> {
+  const lines = await tx
+    .update(filterSamples)
+    .set({ itemId: null })
+    .where(inArray(filterSamples.itemId, [keptId, ...removedIds]))
+    .returning({ id: filterSamples.id, rescuedAt: filterSamples.rescuedAt });
+  lines.sort((a, b) => a.id - b.id);
+  const line = lines.find(({ rescuedAt }) => rescuedAt !== null) ?? lines[0];
+  if (line) {
+    await tx.update(filterSamples).set({ itemId: keptId }).where(eq(filterSamples.id, line.id));
+  }
+}
+
 async function writePlan(tx: Db, plan: RehashPlan): Promise<void> {
   for (const group of plan.groups.filter(({ removed }) => removed.length > 0)) {
     const removedIds = group.removed.map((item) => item.id);
@@ -206,6 +223,7 @@ async function writePlan(tx: Db, plan: RehashPlan): Promise<void> {
       .update(items)
       .set({ alsoSeenIn: mergedSources(group), inboxSince: mergedInboxSince(group) })
       .where(eq(items.id, group.kept.id));
+    await moveSample(tx, group.kept.id, removedIds);
     await tx.delete(items).where(inArray(items.id, removedIds));
   }
   await setHashes(tx, plan.hashes);
