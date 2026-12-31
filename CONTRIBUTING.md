@@ -62,3 +62,5 @@ Styles use [Tailwind CSS](https://tailwindcss.com/) v4, as utility classes in th
 ## Translations
 
 Every string shown in the interface exists in `messages/fr.json` and `messages/en.json`. A test checks that both files have the same keys and no empty value.
+
+The browser does not receive all of them. A component that runs there (`"use client"`, or imported by one that does) finds only the namespaces listed on the `ClientMessages` of the nearest layout: `src/app/[locale]/layout.tsx` for the public pages, `src/app/[locale]/app/layout.tsx` for the member area. A test follows the imports and fails when a namespace is missing from a list, or no longer needed there; it says which one, and where.

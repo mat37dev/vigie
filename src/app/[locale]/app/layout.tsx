@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireUser } from "@/auth/session";
+import { ClientMessages } from "@/components/client-messages";
 import { NavCount } from "@/components/nav-count";
 import { NavLink } from "@/components/nav-link";
 import { SignOutForm } from "@/components/sign-out-form";
@@ -56,8 +57,27 @@ export default async function AppLayout({ children, params }: Props) {
   const { locale } = await params;
 
   return (
-    <Suspense fallback={null}>
-      <Shell locale={locale}>{children}</Shell>
-    </Suspense>
+    // For the whole area at once, not page by page: they are sent on the first page, and not again when moving around.
+    <ClientMessages
+      namespaces={[
+        "Account",
+        "Add",
+        "ArticleForm",
+        "Articles",
+        "CitedItems",
+        "DigestForm",
+        "Drafts",
+        "ErrorPage",
+        "Inbox",
+        "MarkdownField",
+        "Review",
+        "Sheet",
+        "Shortcuts",
+      ]}
+    >
+      <Suspense fallback={null}>
+        <Shell locale={locale}>{children}</Shell>
+      </Suspense>
+    </ClientMessages>
   );
 }
