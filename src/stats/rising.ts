@@ -1,4 +1,4 @@
-import { compileTerm, fold } from "@/collect/filter";
+import { compileTerm, fold, termKey } from "@/collect/filter";
 import type { PackConfig } from "@/packs/schema";
 
 /*
@@ -19,13 +19,16 @@ const WEEK_MS = 7 * DAY_MS;
 /** A term of the pack with the number of titles holding it this week and the week before. */
 export type RisingTerm = { term: string; current: number; previous: number };
 
-/** The pack terms then the axis keywords (French then English), once each, compared without accents or case. */
+/**
+ * The pack terms then the axis keywords (French then English), once each, compared as they match: without accents
+ * or case, a hyphen like a space.
+ */
 export function packVocabulary(config: PackConfig): string[] {
   const seen = new Set<string>();
   const words: string[] = [];
   const all = [...config.terms, ...config.axes.flatMap((axis) => [...axis.keywords.fr, ...axis.keywords.en])];
   for (const word of all) {
-    const key = fold(word).trim();
+    const key = termKey(word);
     if (key !== "" && !seen.has(key)) {
       seen.add(key);
       words.push(word);

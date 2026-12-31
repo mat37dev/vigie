@@ -47,6 +47,10 @@ describe("parseSearch and searchWords", () => {
   it("folds the words like the pack terms, each once", () => {
     expect(searchWords("Été  ÉTÉ l’API")).toEqual(["ete", "l'api"]);
   });
+
+  it("keeps a hyphenated word whole, unlike the pack terms", () => {
+    expect(searchWords("e-mail record-triggered")).toEqual(["e-mail", "record-triggered"]);
+  });
 });
 
 describe("likePattern", () => {
