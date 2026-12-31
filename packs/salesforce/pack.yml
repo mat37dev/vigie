@@ -9,6 +9,27 @@ question:
   fr: Où investir son temps de formation et de développement Salesforce ?
   en: Where should Salesforce learning and development time go?
 readjusted: 2026-12-15
+readjustments:
+  - date: 2026-12-15
+    pr: 127
+    summary:
+      fr: "Trois chaînes YouTube officielles de plus : Salesforce France, Architects et Support. Choix des sources du fil officiel."
+      en: "Three more official YouTube channels: Salesforce France, Architects and Support. Choice of the sources of the official feed."
+  - date: 2026-12-15
+    pr: 113
+    summary:
+      fr: "Premier réajustement, sur six jours de données. Retrait des versions de la CLI et des extensions VS Code : des numéros de version et des builds internes, rien de gardé. L'alerte Google en anglais passe par les termes du pack. Mots-clés revus : AIforce, serveurs MCP, Headless 360, rachats liés à Salesforce."
+      en: "First readjustment, on six days of data. The CLI and VS Code extension releases are removed: bare version numbers and internal builds, none kept. The English Google alert now goes through the pack terms. Keywords revised: AIforce, MCP servers, Headless 360, deals tied to Salesforce."
+  - date: 2026-12-11
+    pr: 108
+    summary:
+      fr: "Mots-clés français de Flow ajoutés à l'axe Plateforme : flux d'écran, flux planifié, orchestration de flux."
+      en: "French keywords for Flow added to the Platform axis: screen flow, scheduled flow, flow orchestration."
+  - date: 2026-12-11
+    pr: 91
+    summary:
+      fr: "Deux alertes Google, une en anglais et une en français, ouvrent la catégorie des recherches."
+      en: "Two Google alerts, one in English and one in French, open the search category."
 terms:
   - Salesforce
   - Agentforce

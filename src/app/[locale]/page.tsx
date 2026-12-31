@@ -16,13 +16,18 @@ import { getHomeCards, type HomeCard } from "@/public/home";
 import { requestPublicPacks } from "@/public/request-packs";
 import { keptLabel } from "@/public/members";
 import { publicMetadata } from "@/public/metadata";
-import { packQuestion, publicHomePath, publicItemPath, publicPackPath, publicSiteMethodPath } from "@/public/params";
+import {
+  packQuestion,
+  publicHomePath,
+  publicItemPath,
+  publicPackPath,
+  publicSiteMethodPath,
+  REPOSITORY,
+} from "@/public/params";
 import { getPackStats, getSiteTotals, MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
 import { RISING_MIN_DAYS } from "@/stats/rising";
 
 type Props = { params: Promise<{ locale: string }> };
-
-const REPOSITORY = "https://github.com/mat37dev/vigie";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
