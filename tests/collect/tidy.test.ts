@@ -5,9 +5,15 @@ import { canonicalUrl, urlHash } from "@/collect/normalize";
 import { runRefilter } from "@/collect/refilter";
 import { runCollect } from "@/collect/run";
 import { syncPacks } from "@/collect/sync";
-import { expiresWithin, FILTERED_RETENTION_DAYS, tidyItems, UNSORTED_RETENTION_DAYS } from "@/collect/tidy";
+import {
+  DISCARDED_EXCERPT_RETENTION_DAYS,
+  expiresWithin,
+  FILTERED_RETENTION_DAYS,
+  tidyItems,
+  UNSORTED_RETENTION_DAYS,
+} from "@/collect/tidy";
 import type { Db } from "@/db/client";
-import { ITEM_STATES, items, packs, sources, type Item, type NewItem } from "@/db/schema";
+import { articleItems, articles, ITEM_STATES, items, itemSheets, packs, sources, type Item, type NewItem } from "@/db/schema";
 import { discardItem, discardItems, lastDiscard, listInbox, undoDiscard } from "@/inbox/queries";
 import { returnToInbox } from "@/sheets/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
@@ -54,7 +60,7 @@ describe("the expiry of the unsorted items", () => {
     const exact = await put({ collectedAt: before(60) });
     const under = await put({ collectedAt: before(60, -1) });
 
-    expect(await tidyItems(db, NOW)).toEqual({ filteredDeleted: 0, expired: 1 });
+    expect(await tidyItems(db, NOW)).toEqual({ filteredDeleted: 0, expired: 1, excerptsBlanked: 0 });
 
     expect((await rowOf(over)).state).toBe("expired");
     expect((await rowOf(exact)).state).toBe("new");
@@ -95,7 +101,7 @@ describe("the expiry of the unsorted items", () => {
     const purged = [...was.values()].filter((row) => row.state === "filtered" && row.collectedAt < before(FILTERED_RETENTION_DAYS));
     expect(due).toHaveLength(3);
     expect(purged).toHaveLength(1);
-    expect(tidied).toEqual({ filteredDeleted: 1, expired: 3 });
+    expect(tidied).toEqual({ filteredDeleted: 1, expired: 3, excerptsBlanked: 0 });
     for (const row of due) was.set(row.id, { ...row, state: "expired", excerpt: "", decidedAt: NOW });
     for (const row of purged) was.delete(row.id);
     expect(is).toEqual(was);
@@ -123,6 +129,109 @@ describe("the expiry of the unsorted items", () => {
     const rows = await db.select({ id: items.id }).from(items).where(expiresWithin(NOW, 7)).orderBy(items.id);
 
     expect(rows.map((row) => row.id)).toEqual([soon, late]);
+  });
+});
+
+describe("the excerpt of the discarded items", () => {
+  const discarded = (decidedAt: Date | null, overrides: Partial<NewItem> = {}) =>
+    put({ state: "discarded", decidedBy: "alice", decidedAt, collectedAt: before(400), ...overrides });
+
+  it("is kept for 90 days", () => {
+    expect(DISCARDED_EXCERPT_RETENTION_DAYS).toBe(90);
+  });
+
+  it("goes by the minute from the discard, whatever the date of the collection", async () => {
+    const over = await discarded(before(90, 1));
+    const exact = await discarded(before(90));
+    const under = await discarded(before(90, -1));
+
+    expect(await tidyItems(db, NOW)).toEqual({ filteredDeleted: 0, expired: 0, excerptsBlanked: 1 });
+
+    expect((await rowOf(over)).excerpt).toBe("");
+    expect((await rowOf(exact)).excerpt).toBe("An excerpt");
+    expect((await rowOf(under)).excerpt).toBe("An excerpt");
+  });
+
+  it("is all that changes: the row stays, with who discarded it, when and why", async () => {
+    const id = await discarded(before(91), {
+      axes: ["components"],
+      alsoSeenIn: ["sf/b"],
+      publishedAt: before(401),
+      matchedTerms: ["LWC"],
+      discardReason: "redundant",
+    });
+    const was = await rowOf(id);
+
+    await tidyItems(db, NOW);
+
+    expect(await rowOf(id)).toEqual({ ...was, excerpt: "" });
+  });
+
+  it("is blanked in no other state, however old the decision", async () => {
+    for (const state of ITEM_STATES.filter((state) => state !== "discarded")) {
+      await put({ state, collectedAt: before(10), decidedBy: "alice", decidedAt: before(400) });
+    }
+    const was = await everything();
+
+    expect((await tidyItems(db, NOW)).excerptsBlanked).toBe(0);
+    expect(await everything()).toEqual(was);
+  });
+
+  it("goes by the last arrival in the inbox when the discard has no date", async () => {
+    const old = await discarded(null, { collectedAt: before(90, 1) });
+    const recent = await discarded(null, { collectedAt: before(90) });
+    const back = await discarded(null, { collectedAt: before(400), inboxSince: before(90) });
+    const backLongAgo = await discarded(null, { collectedAt: before(400), inboxSince: before(90, 1) });
+
+    expect((await tidyItems(db, NOW)).excerptsBlanked).toBe(2);
+
+    expect((await rowOf(old)).excerpt).toBe("");
+    expect((await rowOf(backLongAgo)).excerpt).toBe("");
+    expect((await rowOf(recent)).excerpt).toBe("An excerpt");
+    expect((await rowOf(back)).excerpt).toBe("An excerpt");
+  });
+
+  it("is written once: the rows already blank are left alone", async () => {
+    await discarded(before(91));
+    await discarded(before(200), { excerpt: "" });
+    const versions = async () =>
+      ((await db.execute(sql`select id, xmin::text, ctid::text from items order by id`)) as unknown as { rows: unknown[] }).rows;
+
+    expect((await tidyItems(db, NOW)).excerptsBlanked).toBe(1);
+    const was = await versions();
+    expect((await tidyItems(db, new Date(NOW.getTime() + DAY))).excerptsBlanked).toBe(0);
+    expect(await versions()).toEqual(was);
+  });
+
+  it("goes even when an article cites the item, whose sheet and citation stay", async () => {
+    // Kept, cited, put back in the inbox, then discarded.
+    const id = await discarded(before(91));
+    await db.insert(itemSheets).values({
+      itemId: id,
+      summary: "What we made of it",
+      summaryLang: "en",
+      authorIdentity: true,
+      intention: true,
+      freshness: true,
+      evidence: true,
+      crossChecked: true,
+      relevance: true,
+      impact: "low",
+      impactNote: "A note",
+      axis: "components",
+    });
+    const [article] = await db
+      .insert(articles)
+      .values({ packId: "sf", slug: "an-article", lang: "en", title: "An article", body: "Text", authorId: "alice" })
+      .returning({ id: articles.id });
+    await db.insert(articleItems).values({ articleId: article.id, itemId: id, position: 0 });
+    const work = async () => [await db.select().from(itemSheets), await db.select().from(articleItems)];
+    const was = await work();
+
+    expect((await tidyItems(db, NOW)).excerptsBlanked).toBe(1);
+
+    expect((await rowOf(id)).excerpt).toBe("");
+    expect(await work()).toEqual(was);
   });
 });
 
@@ -210,7 +319,7 @@ describe("a collection", () => {
 
     const report = await collect(null);
 
-    expect(report.tidied).toEqual({ filteredDeleted: 0, expired: 1 });
+    expect(report.tidied).toEqual({ filteredDeleted: 0, expired: 1, excerptsBlanked: 0 });
     expect((await rowOf(id)).state).toBe("expired");
   });
 

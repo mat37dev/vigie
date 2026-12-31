@@ -68,7 +68,7 @@ npm run collect
 
 It prints one line per source (entries read, new items, links another source of the pack had already given (duplicates), entries already known, entries dropped because they cannot be used, errors) and exits with an error only when the run itself failed or every source failed; a source that is down is reported and does not stop the others. Running it twice in a row inserts nothing the second time. Entries published more than 14 days before the previous successful run of their source (before now, on a first run) are ignored.
 
-Each run also tidies the database: items the terms set aside are deleted after 90 days, and so are the sessions past their expiry and the sign-in counters left untouched for a day. An item nobody sorted within 60 days expires: it leaves the inbox and its excerpt is deleted for good. Its link stays known, so a source giving it again does not bring it back. An item put back in the inbox has 60 days again.
+Each run also tidies the database: items the terms set aside are deleted after 90 days, and so are the sessions past their expiry and the sign-in counters left untouched for a day. An item nobody sorted within 60 days expires: it leaves the inbox and its excerpt is deleted for good. Its link stays known, so a source giving it again does not bring it back. An item put back in the inbox has 60 days again. The excerpt of an item a member discarded is deleted for good 90 days after the discard; the item itself stays, for the counts and so that its link stays known. The excerpt of a kept item is not touched.
 
 Two related commands need no database: `npm run packs:validate` checks the pack files, and `npm run packs:check -- <pack>` queries every source of a pack live and shows what a first collection would store.
 
