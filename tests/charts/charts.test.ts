@@ -78,6 +78,55 @@ describe("BarChart", () => {
   });
 });
 
+describe("BarChart over a month", () => {
+  const month = Array.from({ length: 30 }, (_, index) => ({
+    label: index % 5 === 0 || index === 29 ? `Dec ${index + 1}` : "",
+    srLabel: `Dec ${index + 1}`,
+    value: index % 7 === 0 ? 0 : index * 12,
+  }));
+  const out = html(createElement(BarChart, { bars: month, orientation: "vertical", title: "Items per day, December" }));
+  const drawings = [...out.matchAll(/<svg[^>]*>.*?<\/svg>/g)].map((match) => match[0]);
+  const narrow = drawings.find((svg) => svg.includes('data-drawing="rows"')) ?? "";
+  const wide = drawings.find((svg) => !svg.includes('data-drawing="rows"')) ?? "";
+  const written = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((match) => match[1]).filter(Boolean);
+
+  it("has a drawing for narrow screens whose text is not scaled down and is at least 11 px high", () => {
+    expect(drawings).toHaveLength(2);
+    expect(narrow).not.toContain("viewBox");
+    const sizes = [...narrow.matchAll(/font-size="(\d+)"/g)].map((match) => Number(match[1]));
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11);
+  });
+
+  it("breaks the narrow drawing into rows of ten bars, all on the same scale", () => {
+    const rects = [...narrow.matchAll(/<rect data-value="(\d+)" x="([\d.]+)%" y="(\d+)" width="[\d.]+%" height="(\d+)"/g)];
+    expect(rects).toHaveLength(30);
+    expect(new Set(rects.map((rect) => rect[2])).size).toBe(10);
+    expect(new Set(rects.map((rect) => Number(rect[3]) + Number(rect[4]))).size).toBe(3);
+    const heights = new Map(rects.map((rect) => [Number(rect[1]), Number(rect[4])]));
+    expect(heights.get(29 * 12)! / heights.get(15 * 12)!).toBeCloseTo(29 / 15, 1);
+  });
+
+  it("writes the same labels and values in both drawings, and shows one at a time", () => {
+    expect(written(narrow)).toEqual(written(wide));
+    for (const svg of drawings) expect(svg).toContain("<title>Items per day, December</title>");
+    expect(narrow).toMatch(/class="[^"]*min-\[60rem\]:hidden/);
+    expect(wide).toMatch(/class="[^"]*max-\[60rem\]:hidden/);
+  });
+
+  it("gives screen readers the values once, one per day", () => {
+    expect(out.match(/data-chart-values/g)).toHaveLength(1);
+    const read = [...out.matchAll(/<li>([^<]*)<\/li>/g)].map((match) => match[1]);
+    expect(read).toEqual(month.map((bar) => `${bar.srLabel}: ${bar.value}`));
+  });
+
+  it("keeps a single drawing for a chart that fits in one row", () => {
+    const week = html(createElement(BarChart, { bars: month.slice(0, 7), orientation: "vertical", title: "t" }));
+    expect(week.match(/<svg/g)).toHaveLength(1);
+    expect(week).not.toContain("hidden");
+  });
+});
+
 describe("FunnelChart", () => {
   const labels = { collected: "Collected", passed: "Past the filter", sorted: "Sorted", kept: "Kept" };
 
