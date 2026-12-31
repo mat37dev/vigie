@@ -1,7 +1,18 @@
 import type { SessionUser } from "@/auth/session";
 import type { Db } from "@/db/client";
-import { parseItemId, parseMine } from "./params";
-import { discardItem, INBOX_PAGE_SIZE, markRead, markShownRead, markUnread, restoreItem, undoReadBatch } from "./queries";
+import { parseDiscardId, parseItemId, parseItemIds, parseMine } from "./params";
+import {
+  discardItem,
+  discardItems,
+  INBOX_PAGE_SIZE,
+  listSourceUnsorted,
+  markRead,
+  markShownRead,
+  markUnread,
+  MAX_BATCH_ITEMS,
+  undoDiscard,
+  undoReadBatch,
+} from "./queries";
 
 /** What a command needs from its environment, so it can run against a test database. */
 export type CommandDeps = { db: Db; getUser: () => Promise<SessionUser | null> };
@@ -40,11 +51,6 @@ export function discardCommand(deps: CommandDeps, input: CommandInput): Promise<
   return runItemCommand(deps, input, (itemId, user) => discardItem(deps.db, itemId, user.id));
 }
 
-/** Puts a discarded item back in the inbox for a signed-in member. */
-export function restoreCommand(deps: CommandDeps, input: CommandInput): Promise<CommandResult> {
-  return runItemCommand(deps, input, (itemId) => restoreItem(deps.db, itemId));
-}
-
 /** Marks an item read for the signed-in member only. */
 export function markReadCommand(deps: CommandDeps, input: CommandInput): Promise<CommandResult> {
   return runItemCommand(deps, input, (itemId, user) => markRead(deps.db, itemId, user.id));
@@ -61,9 +67,9 @@ export type MarkShownInput = { pack: unknown; mine: unknown; items: unknown[] };
 export type BatchCommandResult =
   | { status: "forbidden" }
   | { status: "invalid" }
-  /** Some items became read, or the batch was undone. */
+  /** Some items became read or were discarded, or the batch was undone. */
   | { status: "done"; count: number }
-  /** Nothing to change: the items were read already, or the batch is gone. */
+  /** Nothing to change: the items were read or decided already, or the batch is gone. */
   | { status: "unchanged" };
 
 /** The ids of a submitted page: one to a page's worth of valid ids, each once; null for anything else. */
@@ -97,6 +103,54 @@ export async function markShownReadCommand(deps: CommandDeps, input: MarkShownIn
   return marked.length > 0 ? { status: "done", count: marked.length } : { status: "unchanged" };
 }
 
+/** Raw values of a bulk discard: the pack shown, the ids joined by commas, and the source when it is about one. */
+export type DiscardManyInput = { pack: unknown; items: unknown; source?: unknown };
+
+function isName(value: unknown): value is string {
+  return typeof value === "string" && value !== "";
+}
+
+/**
+ * Discards several items at once for a signed-in member: the ones they selected, or the ones of a source they were
+ * shown the number of (`previewSourceCommand`). Only the ids sent are touched, so an item that arrived since stays
+ * in the inbox, and only the ones still to triage in the pack (and the source, when there is one).
+ */
+export async function discardManyCommand(deps: CommandDeps, input: DiscardManyInput): Promise<BatchCommandResult> {
+  const user = await deps.getUser();
+  if (!user) {
+    return { status: "forbidden" };
+  }
+  const itemIds = parseItemIds(input.items, MAX_BATCH_ITEMS);
+  const source = input.source ?? undefined;
+  if (!isName(input.pack) || itemIds === null || (source !== undefined && !isName(source))) {
+    return { status: "invalid" };
+  }
+  const count = await discardItems(deps.db, itemIds, { packId: input.pack, sourceId: source, userId: user.id });
+  return count > 0 ? { status: "done", count } : { status: "unchanged" };
+}
+
+export type SourcePreviewResult =
+  | { status: "forbidden" | "invalid" }
+  /** No such source in the pack, or not one that can be discarded at once. */
+  | { status: "unchanged" }
+  /** The items of the source still to triage, possibly none. */
+  | { status: "done"; itemIds: number[] };
+
+/** Lists what "Discard all from this source" would discard, for the member to confirm. Changes nothing. */
+export async function previewSourceCommand(
+  deps: CommandDeps,
+  input: { pack: unknown; source: unknown },
+): Promise<SourcePreviewResult> {
+  if (!(await deps.getUser())) {
+    return { status: "forbidden" };
+  }
+  if (!isName(input.pack) || !isName(input.source)) {
+    return { status: "invalid" };
+  }
+  const itemIds = await listSourceUnsorted(deps.db, { packId: input.pack, sourceId: input.source });
+  return itemIds ? { status: "done", itemIds } : { status: "unchanged" };
+}
+
 /** Undoes the member's last "Mark these as read": exactly the items it marked become unread again. */
 export async function undoReadBatchCommand(deps: CommandDeps, input: { batch: unknown }): Promise<BatchCommandResult> {
   const user = await deps.getUser();
@@ -111,21 +165,28 @@ export async function undoReadBatchCommand(deps: CommandDeps, input: { batch: un
   return (await undoReadBatch(deps.db, batchId, user.id)) ? { status: "done", count: 0 } : { status: "unchanged" };
 }
 
-/** Raw values of the undo bar: what it undoes (`discard` or `read`) and the id of the item or the batch. */
+/** Raw values of the undo bar: what it undoes (`discard` or `read`) and the id of the discard or the batch. */
 export type UndoInput = { kind: unknown; id: unknown };
 
 /**
- * Undoes what the undo bar offers: puts the discarded item back, or makes the items of the last "Mark these as
- * read" unread again. "unchanged" means there was nothing left to undo: the item changed state meanwhile
- * (restored, kept or discarded again elsewhere), or the batch was already undone.
+ * Undoes what the undo bar offers: puts back every item of the member's discard, or makes the items of the last
+ * "Mark these as read" unread again. "unchanged" means there was nothing left to undo: the items changed state
+ * meanwhile (restored, kept or discarded again elsewhere), or the batch was already undone.
  */
 export async function undoCommand(
   deps: CommandDeps,
   input: UndoInput,
 ): Promise<{ status: "forbidden" | "invalid" | "done" | "unchanged" }> {
   if (input.kind === "discard") {
-    const result = await restoreCommand(deps, { item: input.id });
-    return { status: result.status };
+    const user = await deps.getUser();
+    if (!user) {
+      return { status: "forbidden" };
+    }
+    const discardId = parseDiscardId(input.id);
+    if (discardId === null) {
+      return { status: "invalid" };
+    }
+    return { status: (await undoDiscard(deps.db, discardId, user.id)) > 0 ? "done" : "unchanged" };
   }
   if (input.kind === "read") {
     const result = await undoReadBatchCommand(deps, { batch: input.id });

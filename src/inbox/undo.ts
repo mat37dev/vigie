@@ -22,9 +22,9 @@ export function addClosedKey(value: string | undefined, key: string): string {
   return [...keys, key].slice(-CLOSED_KEYS_KEPT).join(".");
 }
 
-/** What can be undone: the last discard, or the last "Mark these as read". */
+/** What can be undone: the last discard, of one item or of many, or the last "Mark these as read". */
 export type Undoable =
-  | { kind: "discard"; id: number; title: string; at: Date }
+  | { kind: "discard"; id: number; itemId: number; title: string; count: number; at: Date }
   | { kind: "read"; id: number; count: number; at: Date };
 
 /** One key per undoable action: a new discard of the same item later gets a new key. */
@@ -61,6 +61,15 @@ export type PendingFocus =
   | { after: "discard"; index: number }
   | { after: "undo"; itemId: number | null }
   | { after: "row"; itemId: number; index: number };
+
+/**
+ * The place the focus should aim for after a bulk discard: how many of the rows shown before the anchor will stay.
+ * The anchor is the row the member acted from or, without one, the first row that goes.
+ */
+export function batchDiscardIndex(rows: readonly number[], discarded: ReadonlySet<number>, anchor: number | null): number {
+  const from = anchor !== null && rows.includes(anchor) ? rows.indexOf(anchor) : rows.findIndex((id) => discarded.has(id));
+  return rows.slice(0, Math.max(0, from)).filter((id) => !discarded.has(id)).length;
+}
 
 /**
  * The element to focus once the list changed, among the rows now shown (their item ids, in order): after a

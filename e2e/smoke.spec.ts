@@ -122,6 +122,55 @@ test("an undo that finds nothing left to undo says so", async () => {
   await expect(page.getByRole("link", { name: second, exact: true })).toBeVisible();
 });
 
+test("a selection made with a box and the keyboard is discarded at once, and one undo brings it back", async () => {
+  const selected = (count: number) =>
+    page.getByRole("status").filter({ hasText: count === 1 ? /^1 info sélectionnée$/ : new RegExp(`^${count} infos sélectionnées$`) });
+  await page.getByRole("checkbox", { name: fr.Inbox.selectItem.replace("{title}", second) }).check();
+  await expect(selected(1)).toBeVisible();
+  // From the box, Shift and j selects the next item too.
+  await page.keyboard.press("Shift+J");
+  await expect(selected(2)).toBeVisible();
+  await expect(rowOf(third)).toBeFocused();
+
+  await page.keyboard.press("Shift+X");
+
+  // Nothing is left in the list: the focus goes to the undo button.
+  await expect(page.getByRole("status").filter({ hasText: "2 infos écartées" })).toBeVisible();
+  await expect(rowOf(second)).toHaveCount(0);
+  await expect(rowOf(third)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: fr.Inbox.undo })).toBeFocused();
+
+  await page.keyboard.press("Enter");
+
+  await expect(rowOf(second)).toBeFocused();
+  await expect(rowOf(third)).toBeVisible();
+  await expect(rowOf(first)).toHaveCount(0);
+});
+
+test("discarding all from a source says how many first, and one undo brings them back", async () => {
+  const ask = rowOf(third).getByRole("button", { name: fr.Inbox.discardSourceItem.replace("{source}", "Smoke feed") });
+  const dialog = page.getByRole("dialog", { name: "Écarter 2 infos de « Smoke feed » ?" });
+  await ask.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: fr.Inbox.discardSourceCancel })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(ask).toBeFocused();
+  await expect(rowOf(second)).toBeVisible();
+
+  await ask.click();
+  await dialog.getByRole("button", { name: "Écarter 2 infos" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "2 infos écartées" })).toBeVisible();
+  await expect(rowOf(second)).toHaveCount(0);
+  await expect(rowOf(third)).toHaveCount(0);
+
+  await page.getByRole("button", { name: fr.Inbox.undo }).click();
+  await expect(rowOf(second)).toBeVisible();
+  await expect(rowOf(third)).toBeVisible();
+  await expect(rowOf(first)).toHaveCount(0);
+});
+
 test("the sources page lists the fixture source as ok, with the last collection", async () => {
   await page
     .getByRole("navigation", { name: fr.App.navigation })

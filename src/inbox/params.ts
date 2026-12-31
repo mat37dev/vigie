@@ -21,6 +21,25 @@ export function parseItemId(value: unknown): number | null {
   return id <= MAX_ITEM_ID ? id : null;
 }
 
+/** Item ids joined by commas, each kept once: from one to `max` valid ids, or null for anything else. */
+export function parseItemIds(value: unknown, max: number): number[] | null {
+  // Eleven characters hold the longest id and its comma: a huge value is refused before it is split.
+  if (typeof value !== "string" || value.length > max * 11) {
+    return null;
+  }
+  const ids = value.split(",").map(parseItemId);
+  return ids.length > max || ids.includes(null) ? null : [...new Set(ids as number[])];
+}
+
+/** The id of a discard, its moment in microseconds since 1970: a positive safe integer in plain digits, or null. */
+export function parseDiscardId(value: unknown): number | null {
+  if (typeof value !== "string" || !/^[1-9]\d{0,15}$/.test(value)) {
+    return null;
+  }
+  const id = Number(value);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
 /** A page number from the query string; anything but a plain positive integer is page 1. */
 export function parsePage(value: unknown): number {
   const page = parseItemId(value);

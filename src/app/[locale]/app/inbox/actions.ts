@@ -10,9 +10,11 @@ import {
   type CommandInput,
   type CommandResult,
   discardCommand,
+  discardManyCommand,
   markReadCommand,
   markShownReadCommand,
   markUnreadCommand,
+  previewSourceCommand,
   undoCommand,
 } from "@/inbox/commands";
 import { parseLocale } from "@/inbox/params";
@@ -88,6 +90,25 @@ async function finishSheet(
 /** Discards an item of the inbox. */
 export async function discard(formData: FormData): Promise<void> {
   await finish(discardCommand, formData);
+}
+
+/** Discards the items a form lists: the selection, or the items of a source the member was shown the number of. */
+export async function discardMany(formData: FormData): Promise<void> {
+  const locale = parseLocale(formData.get("locale"));
+  const input = { pack: formData.get("pack"), items: formData.get("items"), source: formData.get("source") };
+  settle(await discardManyCommand(deps(), input), locale);
+}
+
+/** The items of a source still to triage, for the member to confirm that they go. */
+export type SourcePreview = { itemIds: number[] };
+
+/** Asks what "Discard all from this source" would discard. Changes nothing. Shaped for `useActionState`. */
+export async function previewSource(_previous: SourcePreview | null, formData: FormData): Promise<SourcePreview> {
+  const result = await previewSourceCommand(deps(), { pack: formData.get("pack"), source: formData.get("source") });
+  if (result.status === "forbidden") {
+    redirect(loginPath(parseLocale(formData.get("locale"))));
+  }
+  return { itemIds: result.status === "done" ? result.itemIds : [] };
 }
 
 /** Marks an item read for the signed-in member: sent by the read button, and when the member opens the item. */

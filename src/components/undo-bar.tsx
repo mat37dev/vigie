@@ -5,8 +5,11 @@ import { undo } from "@/app/[locale]/app/inbox/actions";
 import { addClosedKey, UNDO_DISMISSED_COOKIE, type UndoAnswer, undoBarView } from "@/inbox/undo";
 import { buttonPrimary } from "./ui";
 
-/** What the page offers to undo: the kind and id sent back to the action, its key, and the sentence shown. */
-export type UndoOffer = { kind: "discard" | "read"; id: number; key: string; message: string };
+/**
+ * What the page offers to undo: the kind and id sent back to the action, its key, the sentence shown, and the item
+ * that takes the focus once a discard is undone.
+ */
+export type UndoOffer = { kind: "discard" | "read"; id: number; key: string; message: string; itemId?: number };
 
 type Props = {
   locale: string;
@@ -85,7 +88,7 @@ export function UndoBar({ locale, offer, closedKeys, labels }: Props) {
     return null;
   }
   return (
-    <form action={action} data-undo-bar data-undo-item={offer.kind === "discard" ? offer.id : undefined} className={bar}>
+    <form action={action} data-undo-bar data-undo-item={offer.itemId} className={bar}>
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="kind" value={offer.kind} />
       <input type="hidden" name="id" value={offer.id} />

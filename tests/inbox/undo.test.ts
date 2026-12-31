@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addClosedKey, focusTarget, parseClosedKeys, undoBarView, undoKey } from "@/inbox/undo";
+import { addClosedKey, batchDiscardIndex, focusTarget, parseClosedKeys, undoBarView, undoKey } from "@/inbox/undo";
 
 const AT = new Date("2026-12-11T10:00:00Z");
 
@@ -88,5 +88,24 @@ describe("focusTarget", () => {
     expect(focusTarget({ after: "row", itemId: 12, index: 1 }, [10, 12, 13])).toEqual({ row: 12 });
     expect(focusTarget({ after: "row", itemId: 12, index: 1 }, [10, 13])).toEqual({ row: 13 });
     expect(focusTarget({ after: "row", itemId: 12, index: 0 }, [])).toBeNull();
+  });
+});
+
+describe("batchDiscardIndex", () => {
+  const rows = [10, 11, 12, 13, 14];
+
+  it("aims for the place of the first row that goes", () => {
+    expect(batchDiscardIndex(rows, new Set([11, 13]), null)).toBe(1);
+    expect(batchDiscardIndex(rows, new Set([10, 11, 12, 13, 14]), null)).toBe(0);
+  });
+
+  it("counts only the rows that stay before the row acted from", () => {
+    expect(batchDiscardIndex(rows, new Set([10, 12, 13]), 13)).toBe(1);
+    expect(batchDiscardIndex(rows, new Set([13]), 13)).toBe(3);
+  });
+
+  it("falls back to the first row that goes, then to the top", () => {
+    expect(batchDiscardIndex(rows, new Set([12]), 99)).toBe(2);
+    expect(batchDiscardIndex(rows, new Set([99]), null)).toBe(0);
   });
 });

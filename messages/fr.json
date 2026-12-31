@@ -213,7 +213,20 @@
     "formatFilter": "Format",
     "allFormats": "Tous",
     "formatOption": "{label} ({count})",
-    "noFormat": "Aucune info de ce format dans cette vue."
+    "noFormat": "Aucune info de ce format dans cette vue.",
+    "discardedMany": "{count, plural, one {# info écartée} other {# infos écartées}}",
+    "selectItem": "Sélectionner : {title}",
+    "selectPage": "Tout sélectionner sur cette page",
+    "selectedCount": "{count, plural, =0 {Aucune info sélectionnée} one {# info sélectionnée} other {# infos sélectionnées}}",
+    "discardSelected": "Écarter la sélection",
+    "clearSelection": "Désélectionner",
+    "discardSource": "Tout écarter de cette source",
+    "discardSourceItem": "Tout écarter de cette source : {source}",
+    "discardSourceTitle": "{count, plural, =0 {Rien à écarter} one {Écarter # info de « {source} » ?} other {Écarter # infos de « {source} » ?}}",
+    "discardSourceText": "Ce sont les infos à trier de cette source, sur toutes les pages, même celles que la recherche ou les filtres cachent. Une info qui arriverait maintenant resterait à trier. Vous pourrez annuler pendant dix minutes.",
+    "discardSourceNone": "Cette source n'a plus aucune info à trier.",
+    "discardSourceCancel": "Ne rien écarter",
+    "discardSourceConfirm": "{count, plural, one {Écarter # info} other {Écarter # infos}}"
   },
   "Shortcuts": {
     "button": "Raccourcis clavier",
@@ -221,6 +234,7 @@
     "intro": "Sur ordinateur, triez la boîte au clavier. Les raccourcis ne font rien pendant que vous écrivez dans un champ.",
     "or": "ou",
     "enter": "Entrée",
+    "shifted": "Maj + {key}",
     "actions": {
       "next": "Info suivante",
       "previous": "Info précédente",
@@ -228,6 +242,10 @@
       "keep": "Garder : ouvrir sa fiche",
       "discard": "Écarter",
       "toggleRead": "Marquer comme lu ou non lu",
+      "select": "Sélectionner ou désélectionner",
+      "selectNext": "Sélectionner, puis étendre à l'info suivante",
+      "selectPrevious": "Sélectionner, puis étendre à l'info précédente",
+      "discardSelected": "Écarter la sélection",
       "undo": "Annuler, quand la barre le propose",
       "help": "Afficher cette aide"
     },

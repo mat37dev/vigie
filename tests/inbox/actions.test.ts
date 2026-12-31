@@ -9,7 +9,6 @@ import {
   discardCommand,
   markReadCommand,
   markUnreadCommand,
-  restoreCommand,
 } from "@/inbox/commands";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack, addUser } from "../helpers/inbox";
@@ -55,19 +54,6 @@ describe("inbox commands", () => {
     expect(await rowOf(itemId)).toEqual(before);
   });
 
-  it("the restore action refuses a caller without a session", async () => {
-    await db.update(items).set({ state: "discarded", decidedBy: "user-9" }).where(eq(items.id, itemId));
-    const before = await rowOf(itemId);
-
-    const result = await restoreCommand(
-      { db, getUser: async () => null },
-      { item: String(itemId) },
-    );
-
-    expect(result).toEqual({ status: "forbidden" });
-    expect(await rowOf(itemId)).toEqual(before);
-  });
-
   it("a signed-in member discards an item and the decision carries their id", async () => {
     const result = await discardCommand(signedIn, { item: String(itemId) });
 
@@ -75,15 +61,6 @@ describe("inbox commands", () => {
     const row = await rowOf(itemId);
     expect(row.state).toBe("discarded");
     expect(row.decidedBy).toBe(MEMBER.id);
-  });
-
-  it("a signed-in member restores a discarded item", async () => {
-    await discardCommand(signedIn, { item: String(itemId) });
-
-    const result = await restoreCommand(signedIn, { item: String(itemId) });
-
-    expect(result).toEqual({ status: "done", itemId });
-    expect((await rowOf(itemId)).state).toBe("new");
   });
 
   it("an item that is no longer new is reported as unchanged", async () => {

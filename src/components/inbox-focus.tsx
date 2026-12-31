@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { focusTarget, type PendingFocus } from "@/inbox/undo";
+import { batchDiscardIndex, focusTarget, type PendingFocus } from "@/inbox/undo";
 
 /** How long a sent form may wait for the page to be drawn again before its focus no longer applies. */
 const PENDING_MS = 10_000;
@@ -15,6 +15,12 @@ function pendingFor(form: HTMLFormElement, submitter: HTMLElement | null): Pendi
   if (form.hasAttribute("data-undo-bar")) {
     const itemId = Number(form.dataset.undoItem);
     return { after: "undo", itemId: Number.isInteger(itemId) && itemId > 0 ? itemId : null };
+  }
+  if (form.dataset.batchDiscard !== undefined) {
+    const rows = [...document.querySelectorAll("[data-item-row]")].map((row) => Number(row.getAttribute("data-item-row")));
+    const discarded = new Set(String(new FormData(form).get("items")).split(",").map(Number));
+    const anchor = Number(form.dataset.batchDiscard) || null;
+    return { after: "discard", index: batchDiscardIndex(rows, discarded, anchor) };
   }
   const row = form.closest("[data-item-row]");
   const shortcut = submitter?.dataset.shortcut;
@@ -37,7 +43,7 @@ function focusLost(pending: PendingFocus): boolean {
 }
 
 /**
- * Keeps the keyboard focus in the list when a discard, a change of read status or an undo redraws it: on the
+ * Keeps the keyboard focus in the list when a discard (of one item or of many), a change of read status or an undo redraws it: on the
  * row that took the discarded one's place, on the item brought back, or on the undo button when the list is
  * empty. Without it the focus falls back to the top of the page. Renders nothing.
  */
