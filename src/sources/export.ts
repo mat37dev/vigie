@@ -3,8 +3,10 @@ import type { CommandDeps } from "@/inbox/commands";
 import { listPacks } from "@/inbox/queries";
 import { DISPLAY_TIME_ZONE } from "@/i18n/config";
 import { formatRate } from "@/public/method";
+import { DISCARD_REASONS, type DiscardReason } from "@/inbox/reasons";
 import { csvDocument } from "./csv";
 import { listReadjustment, parseDirection, parseSort, parseWindow, type ReadjustmentRow, sortReadjustment } from "./readjustment";
+import { listTermReadjustment, type TermReadjustment } from "./terms";
 
 /** The words of the file, in the locale of the address. */
 export type ReadjustmentCsvTexts = {
@@ -21,6 +23,13 @@ export type ReadjustmentCsvTexts = {
   /** The name of the source of the items added by hand. */
   manual: string;
   yes: string;
+  reasons: Record<DiscardReason | "none", string>;
+  term: string;
+  fewItems: string;
+  termRemoved: string;
+  /** Names of the last two lines: the sorted items that count for no term, and why. */
+  unrecorded: string;
+  ungated: string;
 };
 
 /** A day as `YYYY-MM-DD`, in the display time zone. */
@@ -33,8 +42,17 @@ export function readjustmentCsvFilename(packId: string, days: number, now: Date)
   return `vigie-${packId}-readjustment-${days}d-${isoDay(now)}.csv`;
 }
 
-/** The table as a CSV document, in the order given: the same columns and values as the page. */
-export function readjustmentCsv(rows: readonly ReadjustmentRow[], texts: ReadjustmentCsvTexts, locale: string): string {
+/**
+ * The page as a CSV document, with the same values: the sources in the order given with the split of their discard
+ * reasons, then, after an empty line, the terms, then the sorted items that no term counts.
+ */
+export function readjustmentCsv(
+  rows: readonly ReadjustmentRow[],
+  terms: TermReadjustment,
+  texts: ReadjustmentCsvTexts,
+  locale: string,
+): string {
+  const reasons = [...DISCARD_REASONS, "none"] as const;
   const header = [
     texts.source,
     texts.collected,
@@ -46,10 +64,10 @@ export function readjustmentCsv(rows: readonly ReadjustmentRow[], texts: Readjus
     texts.rate,
     texts.lowYield,
     texts.removed,
+    ...reasons.map((reason) => `${texts.discarded}: ${texts.reasons[reason]}`),
   ];
-  return csvDocument(
-    header,
-    rows.map((row) => [
+  return csvDocument(header, [
+    ...rows.map((row) => [
       row.manual ? texts.manual : row.name,
       row.collected,
       row.filtered,
@@ -60,8 +78,22 @@ export function readjustmentCsv(rows: readonly ReadjustmentRow[], texts: Readjus
       formatRate(row.rate, locale),
       row.lowYield ? texts.yes : "",
       row.removedAt ? isoDay(row.removedAt) : "",
+      ...reasons.map((reason) => row.reasons[reason]),
     ]),
-  );
+    [],
+    [texts.term, texts.discarded, texts.retained, texts.rate, texts.fewItems, texts.termRemoved],
+    ...terms.rows.map((row) => [
+      row.term,
+      row.discarded,
+      row.retained,
+      formatRate(row.rate, locale),
+      row.fewItems ? texts.yes : "",
+      row.removed ? texts.yes : "",
+    ]),
+    [],
+    [texts.unrecorded, terms.unrecorded],
+    [texts.ungated, terms.ungated],
+  ]);
 }
 
 /**
@@ -89,11 +121,13 @@ export async function readjustmentCsvResponse(
   const days = parseWindow(query.get("window"));
   const sort = parseSort(query.get("sort"));
   const dir = parseDirection(query.get("dir"), sort);
-  const words = await texts();
-  const rows = sortReadjustment(await listReadjustment(deps.db, pack.id, { days, now }), sort, dir, (row) =>
-    row.manual ? words.manual : row.name,
-  );
-  return new Response(readjustmentCsv(rows, words, locale), {
+  const [words, sources, terms] = await Promise.all([
+    texts(),
+    listReadjustment(deps.db, pack.id, { days, now }),
+    listTermReadjustment(deps.db, pack, { days, now }),
+  ]);
+  const rows = sortReadjustment(sources, sort, dir, (row) => (row.manual ? words.manual : row.name));
+  return new Response(readjustmentCsv(rows, terms, words, locale), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${readjustmentCsvFilename(pack.id, days, now)}"`,

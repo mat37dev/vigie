@@ -8,6 +8,7 @@ import { localized } from "@/inbox/format";
 import { UNSORTED_RETENTION_DAYS } from "@/collect/tidy";
 import { firstValue, pickPack } from "@/inbox/params";
 import { listOwnedPackIds, listPacks } from "@/inbox/queries";
+import { DISCARD_REASONS } from "@/inbox/reasons";
 import { formatRate } from "@/public/method";
 import {
   defaultDirection,
@@ -23,12 +24,14 @@ import {
   readjustmentPath,
   sortReadjustment,
 } from "@/sources/readjustment";
+import { listTermReadjustment, TERM_MIN_SORTED } from "@/sources/terms";
 
 // Same table look as the source health page, tighter on phones so the rate stays in view.
 const cellBase = "border-b border-line px-2 py-2.5 align-top first:pl-0 sm:px-3";
 const cell = `${cellBase} text-left`;
 const numCell = `${cellBase} text-right tabular-nums`;
 const headBase = "border-b-2 border-ink px-2 py-2.5 align-bottom text-[0.8125rem] font-bold text-muted first:pl-0 sm:px-3 sm:whitespace-nowrap";
+const tableTitle = "mt-10 mb-1 text-[1.625rem]";
 const label = "inline-block rounded px-1.5 py-px text-[0.8125rem] whitespace-nowrap";
 
 type Props = {
@@ -45,6 +48,7 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 /**
  * The readjustment table of a pack: per source, over the last 30 or 90 days, what was collected, set aside,
  * discarded, kept and expired, and the retention rate. The lowest rates come first, so the sources to replace are on top.
+ * Two tables follow over the same window: why items were discarded, per source, and the retention rate of each term.
  */
 export default async function ReadjustmentPage({ params, searchParams }: Props) {
   const { locale } = await params;
@@ -73,7 +77,15 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
   const sort = parseSort(firstValue(query.sort));
   const dir = parseDirection(firstValue(query.dir), sort);
   const nameOf = (row: { manual: boolean; name: string }) => (row.manual ? t("manual") : row.name);
-  const rows = sortReadjustment(await listReadjustment(db, pack.id, { days, now: new Date() }), sort, dir, nameOf);
+  const now = new Date();
+  const [sourceRows, terms] = await Promise.all([
+    listReadjustment(db, pack.id, { days, now }),
+    listTermReadjustment(db, pack, { days, now }),
+  ]);
+  const rows = sortReadjustment(sourceRows, sort, dir, nameOf);
+  const discardedRows = rows.filter((row) => row.discarded > 0).sort((a, b) => b.discarded - a.discarded);
+  const reasonWord = await getTranslations({ locale, namespace: "DiscardReasons" });
+  const packName = localized(pack.config.name, locale);
   const view = { pack: pack.id, window: days, sort, dir };
 
   const columns: Array<{ key: ReadjustmentSort; name: string; numeric: boolean }> = [
@@ -136,7 +148,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[0.9375rem]">
-            <caption className="sr-only">{t("caption", { name: localized(pack.config.name, locale), days })}</caption>
+            <caption className="sr-only">{t("caption", { name: packName, days })}</caption>
             <thead>
               <tr>
                 {columns.map((column) => {
@@ -189,7 +201,112 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
         </div>
       )}
 
-      <section className="mt-8 max-w-measure text-[0.9375rem]">
+      <section aria-labelledby="readjustment-reasons">
+        <h2 id="readjustment-reasons" className={tableTitle}>
+          {t("reasonsTitle")}
+        </h2>
+        <p className="mt-0 mb-3 max-w-measure text-muted">{t("reasonsIntro")}</p>
+        {discardedRows.length === 0 ? (
+          <p>{t("noDiscards")}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table data-discard-split className="w-full border-collapse text-[0.9375rem]">
+              <caption className="sr-only">{t("reasonsCaption", { name: packName, days })}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={`${headBase} text-left`}>
+                    {t("source")}
+                  </th>
+                  <th scope="col" className={`${headBase} text-right`}>
+                    {t("discarded")}
+                  </th>
+                  {DISCARD_REASONS.map((reason) => (
+                    <th key={reason} scope="col" className={`${headBase} text-right`}>
+                      {reasonWord(reason)}
+                    </th>
+                  ))}
+                  <th scope="col" className={`${headBase} text-right`}>
+                    {t("noReason")}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {discardedRows.map((row) => (
+                  <tr key={row.id}>
+                    <th scope="row" className={`${cell} min-w-32 font-bold wrap-anywhere sm:min-w-44`}>
+                      {nameOf(row)}
+                    </th>
+                    <td className={numCell}>{row.discarded}</td>
+                    {DISCARD_REASONS.map((reason) => (
+                      <td key={reason} className={numCell}>
+                        {row.reasons[reason]}
+                      </td>
+                    ))}
+                    <td className={numCell}>{row.reasons.none}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section aria-labelledby="readjustment-terms">
+        <h2 id="readjustment-terms" className={tableTitle}>
+          {t("termsTitle")}
+        </h2>
+        <p className="mt-0 mb-3 max-w-measure text-muted">{t("termsIntro")}</p>
+        <div className="overflow-x-auto">
+          <table data-term-rates className="w-full border-collapse text-[0.9375rem]">
+            <caption className="sr-only">{t("termsCaption", { name: packName, days })}</caption>
+            <thead>
+              <tr>
+                <th scope="col" className={`${headBase} text-left`}>
+                  {t("term")}
+                </th>
+                {[t("discarded"), t("retained"), t("rate")].map((name) => (
+                  <th key={name} scope="col" className={`${headBase} text-right`}>
+                    {name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {terms.rows.map((row) => (
+                <tr key={row.term}>
+                  <th scope="row" className={`${cell} font-bold wrap-anywhere`}>
+                    {row.term}
+                    {row.fewItems || row.removed ? (
+                      <span className="mt-1 flex flex-wrap gap-1.5 font-normal">
+                        {row.fewItems ? <span className={`${label} bg-chip text-ink`}>{t("fewItems")}</span> : null}
+                        {row.removed ? <span className={`${label} bg-chip text-ink`}>{t("termRemoved")}</span> : null}
+                      </span>
+                    ) : null}
+                  </th>
+                  <td className={numCell}>{row.discarded}</td>
+                  <td className={numCell}>{row.retained}</td>
+                  <td className={numCell}>
+                    {formatRate(row.rate, locale)}
+                    {row.rate === null ? null : (
+                      <span className="block text-[0.8125rem] whitespace-nowrap text-muted">
+                        {t("termRate", { count: row.retained + row.discarded })}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {terms.unrecorded > 0 || terms.ungated > 0 ? (
+          <ul data-terms-outside className="mt-3 mb-0 flex max-w-measure list-none flex-col gap-1.5 p-0 text-[0.9375rem]">
+            {terms.unrecorded > 0 ? <li>{t("termsUnrecorded", { count: terms.unrecorded })}</li> : null}
+            {terms.ungated > 0 ? <li>{t("termsUngated", { count: terms.ungated })}</li> : null}
+          </ul>
+        ) : null}
+      </section>
+
+      <section className="mt-10 max-w-measure text-[0.9375rem]">
         <h2 className="mt-0 mb-2 text-xl text-muted">{t("definitions")}</h2>
         <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5">
           <li>{t("defWindow", { days })}</li>
@@ -201,6 +318,9 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
           <li>{t("defRate")}</li>
           <li>{t("defLowYield", { min: LOW_YIELD_MIN_COLLECTED, rate: formatRate(LOW_YIELD_MAX_RATE, locale) })}</li>
           <li>{t("defRemoved")}</li>
+          <li>{t("defReasons")}</li>
+          <li>{t("defTerms")}</li>
+          <li>{t("defFewItems", { min: TERM_MIN_SORTED })}</li>
         </ul>
       </section>
     </main>

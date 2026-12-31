@@ -1,6 +1,7 @@
 import type { SessionUser } from "@/auth/session";
 import type { Db } from "@/db/client";
 import { parseDiscardId, parseItemId, parseItemIds, parseMine } from "./params";
+import { parseDiscardReason } from "./reasons";
 import {
   discardItem,
   discardItems,
@@ -10,6 +11,7 @@ import {
   markShownRead,
   markUnread,
   MAX_BATCH_ITEMS,
+  setDiscardReason,
   undoDiscard,
   undoReadBatch,
 } from "./queries";
@@ -67,7 +69,7 @@ export type MarkShownInput = { pack: unknown; mine: unknown; items: unknown[] };
 export type BatchCommandResult =
   | { status: "forbidden" }
   | { status: "invalid" }
-  /** Some items became read or were discarded, or the batch was undone. */
+  /** Some items became read or were discarded, a discard got its reason, or the batch was undone. */
   | { status: "done"; count: number }
   /** Nothing to change: the items were read or decided already, or the batch is gone. */
   | { status: "unchanged" };
@@ -163,6 +165,27 @@ export async function undoReadBatchCommand(deps: CommandDeps, input: { batch: un
     return { status: "invalid" };
   }
   return (await undoReadBatch(deps.db, batchId, user.id)) ? { status: "done", count: 0 } : { status: "unchanged" };
+}
+
+/**
+ * Says why the signed-in member made one of their discards: an empty reason takes it back. "unchanged" means there is
+ * no such discard any more, or it is another member's.
+ */
+export async function discardReasonCommand(
+  deps: CommandDeps,
+  input: { id: unknown; reason: unknown },
+): Promise<BatchCommandResult> {
+  const user = await deps.getUser();
+  if (!user) {
+    return { status: "forbidden" };
+  }
+  const discardId = parseDiscardId(input.id);
+  const reason = parseDiscardReason(input.reason);
+  if (discardId === null || reason === undefined) {
+    return { status: "invalid" };
+  }
+  const count = await setDiscardReason(deps.db, discardId, user.id, reason);
+  return count > 0 ? { status: "done", count } : { status: "unchanged" };
 }
 
 /** Raw values of the undo bar: what it undoes (`discard` or `read`) and the id of the discard or the batch. */

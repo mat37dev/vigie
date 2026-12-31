@@ -4,6 +4,7 @@ import type { Db } from "@/db/client";
 import { itemReads, items, packs, readBatches, sources, type SourceStatus } from "@/db/schema";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
 import { listSourceRecords, type SourceState, sourceState } from "@/sources/health";
+import type { DiscardReason } from "./reasons";
 import { matchesSearch } from "./search";
 
 export const INBOX_PAGE_SIZE = 50;
@@ -295,11 +296,22 @@ export async function listSourceUnsorted(
 
 /**
  * Undoes a discard of the member, of one item or of many: puts back in the inbox the items they discarded at that
- * moment, clears who and when, and starts their wait in the inbox again. An item put back or decided again since carries another moment or another
+ * moment, clears who, when and why, and starts their wait in the inbox again. An item put back or decided again since carries another moment or another
  * member, so it is left alone. Returns how many items came back.
  */
 export async function undoDiscard(db: Db, discardId: number, userId: string): Promise<number> {
-  const undoable = db
+  const undoable = itemsOfDiscard(db, discardId, userId);
+  const changed = await db
+    .update(items)
+    .set({ state: "new", decidedBy: null, decidedAt: null, discardReason: null, inboxSince: sql`now()` })
+    .where(and(inArray(items.id, undoable), eq(items.state, "discarded")))
+    .returning({ id: items.id });
+  return changed.length;
+}
+
+/** The items the member discarded at that moment and that still are, locked in the order of their ids. */
+function itemsOfDiscard(db: Db, discardId: number, userId: string) {
+  return db
     .select({ id: items.id })
     .from(items)
     .where(
@@ -311,10 +323,23 @@ export async function undoDiscard(db: Db, discardId: number, userId: string): Pr
     )
     .orderBy(asc(items.id))
     .for("update");
+}
+
+/**
+ * Says why the member made a discard, of one item or of many, or takes the reason back with null. It goes on every
+ * item of the discard that is still discarded; when they were discarded does not move, so the undo still finds them.
+ * Returns how many items that is.
+ */
+export async function setDiscardReason(
+  db: Db,
+  discardId: number,
+  userId: string,
+  reason: DiscardReason | null,
+): Promise<number> {
   const changed = await db
     .update(items)
-    .set({ state: "new", decidedBy: null, decidedAt: null, inboxSince: sql`now()` })
-    .where(and(inArray(items.id, undoable), eq(items.state, "discarded")))
+    .set({ discardReason: reason })
+    .where(and(inArray(items.id, itemsOfDiscard(db, discardId, userId)), eq(items.state, "discarded")))
     .returning({ id: items.id });
   return changed.length;
 }
@@ -336,6 +361,8 @@ export type LastDiscard = {
   title: string;
   /** How many items are still discarded by it. */
   count: number;
+  /** Why, when the member said so: the same for all its items. */
+  reason: DiscardReason | null;
   at: Date;
 };
 
@@ -351,6 +378,7 @@ export async function lastDiscard(
       title: items.title,
       // Written out by hand, as in `listSourceHealth`: the query builder drops the table names it would need.
       count: sql<number>`(select count(*)::int from items as batch where batch.decided_by = "items"."decided_by" and batch.decided_at = "items"."decided_at" and batch.pack_id = "items"."pack_id" and batch.state = 'discarded')`,
+      reason: items.discardReason,
       at: sql<Date>`${items.decidedAt}`.mapWith(items.decidedAt),
     })
     .from(items)

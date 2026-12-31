@@ -113,6 +113,7 @@ describe("addManualItem", () => {
       sourceLabel: "LinkedIn",
       addedBy: "alice",
       decidedBy: null,
+      matchedTerms: null,
     });
   });
 
@@ -182,6 +183,7 @@ describe("addManualItem", () => {
 
   it("brings an address stored as filtered into the inbox, like a passing copy from a feed", async () => {
     const existing = await stored("filtered");
+    await db.update(items).set({ matchedTerms: ["lwc"] }).where(eq(items.id, existing));
     const result = await add({ sourceLabel: "Newsletter" }, "bruno");
 
     expect(result).toEqual({ status: "promoted", itemId: existing });
@@ -195,6 +197,8 @@ describe("addManualItem", () => {
       axes: ["components"],
       sourceLabel: "Newsletter",
       addedBy: "bruno",
+      // The member let it in, not the terms.
+      matchedTerms: null,
     });
     expect((await stats("sf/manual")).map((row) => row.newCount)).toEqual([1]);
   });

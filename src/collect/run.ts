@@ -146,7 +146,7 @@ export function buildRows(
       known += 1;
       continue;
     }
-    const { passes, axes } = matchItem(entry, pack.config, config.filter, config.exclude);
+    const { passes, axes, terms } = matchItem(entry, pack.config, config.filter, config.exclude);
     rows.push({
       packId: pack.config.id,
       sourceId,
@@ -159,6 +159,7 @@ export function buildRows(
       collectedAt: now,
       state: passes ? "new" : "filtered",
       axes,
+      matchedTerms: terms,
       format: entry.format ?? itemFormat(url),
     });
   }
@@ -204,6 +205,8 @@ export async function storeItems(db: Db, rows: NewItem[], opts: { revive?: boole
       set: {
         state: whenPromoted(sql`excluded.state`, sql`${items.state}`),
         axes: whenPromoted(sql`excluded.axes`, sql`${items.axes}`),
+        // Those of the entry that lets the item in; none for one a member adds by hand.
+        matchedTerms: whenPromoted(sql`excluded.matched_terms`, sql`${items.matchedTerms}`),
         sourceId: whenPromoted(sql`excluded.source_id`, sql`${items.sourceId}`),
         title: whenPromoted(sql`excluded.title`, sql`${items.title}`),
         excerpt: whenPromoted(sql`excluded.excerpt`, sql`${items.excerpt}`),

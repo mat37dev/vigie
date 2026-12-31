@@ -18,7 +18,7 @@ export function csvCell(value: string | number): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** A whole file: a header row, then one row per record, every cell escaped. */
+/** A whole file: a header row, then one row per record, every cell escaped. An empty row leaves an empty line, between two tables. */
 export function csvDocument(header: readonly string[], rows: ReadonlyArray<ReadonlyArray<string | number>>): string {
   return BOM + [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

@@ -55,6 +55,10 @@ export function InboxFocus({ itemIds }: { itemIds: number[] }) {
       if (!(event.target instanceof HTMLFormElement)) {
         return;
       }
+      // A reason may be sent while the discard it is about is being drawn: the focus still has to go to the next row.
+      if (event.target.hasAttribute("data-discard-reasons")) {
+        return;
+      }
       const submitter = event.submitter instanceof HTMLElement ? event.submitter : null;
       const focus = pendingFor(event.target, submitter);
       pending.current = focus ? { focus, at: Date.now() } : null;

@@ -22,6 +22,8 @@ Files directly under `packs/` (such as this README) are ignored. Every folder un
 
 An item has one of four states: `new` (in the inbox), `filtered` (kept for 90 days so you can tune the terms), `discarded` and `retained`.
 
+Each item also keeps the pack `terms` found in it, so the readjustment page can tell how many of the items a term let in were kept (see [The terms recorded on an item](#the-terms-recorded-on-an-item)).
+
 ## Conventions
 
 - Every `id` (pack, axis, source) is a lowercase slug: letters and digits separated by single hyphens, matching `^[a-z0-9]+(-[a-z0-9]+)*$`.
@@ -325,6 +327,22 @@ exclude:
 - An empty list excludes nothing. A link a member adds by hand is never excluded.
 - An excluded word that also appears in good entries removes them too. Prefer a precise phrase, and look at what it would set aside with `packs:check` and the dry run of `packs:refilter`.
 
+### The terms recorded on an item
+
+The collector writes on each item the pack `terms` found in its title or excerpt (`matched_terms`), as `pack.yml` writes them and in its order. Two spellings of one term (`record-triggered flow` and `record triggered flow`) are recorded once, under the first.
+
+| Item | Terms recorded |
+|---|---|
+| From a source with `filter: terms` | Every term found: any of them was enough to let the item in. None when the item was set aside for want of a term. |
+| From a source with `filter: all` | The terms found, possibly none. They did not decide anything, so the item counts for no term on the readjustment page. |
+| Rejected by an `exclude` list | The terms found: the exclusion won over them. |
+| Added by hand | Nothing (null): nobody compared it with the terms, even when it brings back an item set aside. |
+| Promoted from `filtered` to `new` by a later fetch | Those of the copy that lets it in. |
+| Already in the inbox or decided, seen again | Unchanged. |
+| Stored before the terms were recorded | Nothing (null), until `packs:refilter` fills it for the items not sorted yet. |
+
+`packs:refilter --apply` records the terms of today on the `new` and `filtered` items it examines. The items a member kept or discarded keep what was recorded when they came in: the readjustment page says how many of them have no terms rather than counting them as zero.
+
 ## What the collector reads
 
 | Feed content | Link | Excerpt | Date |
@@ -382,7 +400,7 @@ A source that fails (HTTP error, timeout, not a feed, missing setting, ...) is r
 
 ### An item seen again
 
-The first source to store an address keeps it. The one exception is a `filtered` item: when a later fetch returns the same address as passing, from another source of the pack with `filter: all` or from the same source after the terms or the exclusions changed, the item is promoted to `new` and takes the axes, source, title, excerpt, language and dates of the passing copy. Items that are `new`, `discarded` or `retained` are never changed by the collector.
+The first source to store an address keeps it. The one exception is a `filtered` item: when a later fetch returns the same address as passing, from another source of the pack with `filter: all` or from the same source after the terms or the exclusions changed, the item is promoted to `new` and takes the axes, recorded terms, source, title, excerpt, language and dates of the passing copy. Items that are `new`, `discarded` or `retained` are never changed by the collector.
 
 When a source returns an address that another source of the pack stored, the item keeps its content and the source is added to the item's `also_seen_in` list, once. That entry is a *duplicate* in the run report and in the daily statistics of the source (`duplicate_count`). Every other entry that matches a stored address is *known*: it appears in the `known` column of the run report and is not stored in the statistics.
 
@@ -503,7 +521,7 @@ axes changed (1)
 source                      title                        axes
 home-gardening/green-thumb  Mulch your beds this winter  soil → soil, sowing
 
-home-gardening: 212 items examined, 1 would become new, 0 would be set aside, 1 would change axes
+home-gardening: 212 items examined, 1 would become new, 0 would be set aside, 1 would change axes, 0 would have only their recorded terms updated
 Nothing was written. To write these changes, run: npm run packs:refilter -- home-gardening --apply
 ```
 
@@ -511,6 +529,7 @@ Nothing was written. To write these changes, run: npm run packs:refilter -- home
 - Each item is matched like the collector does, on its stored title and excerpt, with the `filter` mode of its source: the one in the pack files, or, for a source that was removed from them, the one stored when it was last synced. With `filter: all` an item passes unless it is excluded.
 - The `exclude` list of the pack applies to every item examined, that of a source to the items of this source. The list of a source is only in the pack files: once the source is removed from them, its list no longer applies, and the items it had set aside can become `new` again. To keep such items out, move the terms to the `exclude` list of the pack before you apply.
 - A `filtered` item that now passes becomes `new`, with its axes. A `new` item that no longer passes becomes `filtered`; as for any filtered item, it keeps the axes its text matches. When the state stays the same but the axes found are not the same set as the stored ones, the axes are updated.
+- The terms found are recorded on every item examined (see [The terms recorded on an item](#the-terms-recorded-on-an-item)). Items of which only that changes are counted in the summary, not listed.
 - Nothing else changes: the date of collection, the source, the other sources that gave the link and the statistics of the sources (which describe what happened when each run collected) stay as they were.
 - The collector deletes a `filtered` item 90 days after it was collected. Only what is still stored can come back: an item already deleted returns only if a feed gives it again.
 - Each section lists at most 50 items and counts the rest. Running the command again right after `--apply` finds nothing to change.

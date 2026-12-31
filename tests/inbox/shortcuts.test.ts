@@ -6,9 +6,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InboxShortcuts, trapFocus } from "@/components/inbox-shortcuts";
 import { ItemRow } from "@/components/item-row";
-import { moveIndex, SHORTCUTS, type ShortcutState, shortcutAction } from "@/inbox/shortcuts";
+import { moveIndex, reasonOfKey, SHORTCUTS, type ShortcutState, shortcutAction } from "@/inbox/shortcuts";
 
-const READY: ShortcutState = { enabled: true, dialogOpen: false, undoShown: false, hasSelection: false, hasItems: true };
+const READY: ShortcutState = { enabled: true, dialogOpen: false, undoShown: false, reasonAsked: false, hasSelection: false, hasItems: true };
 const BODY = { tagName: "BODY" };
 const ROW = { tagName: "LI", isItemRow: true };
 
@@ -69,6 +69,36 @@ describe("shortcutAction", () => {
     expect(shortcutAction({ key: "X", shiftKey: true }, ROW, READY)).toBeNull();
     expect(shortcutAction({ key: "X", shiftKey: true }, ROW, { ...READY, hasSelection: true })).toBe("discardSelected");
     expect(shortcutAction({ key: "J", shiftKey: true }, ROW, { ...READY, hasItems: false })).toBeNull();
+  });
+
+  it("gives a reason with 1 to 4, only once a discard was made", () => {
+    const asked = { ...READY, reasonAsked: true };
+    expect(["1", "2", "3", "4", "5", "0"].map((key) => reasonOfKey({ key }))).toEqual([
+      "off-topic",
+      "redundant",
+      "shallow",
+      "outdated",
+      null,
+      null,
+    ]);
+    expect(shortcutAction({ key: "1" }, BODY, asked)).toBe("reason");
+    expect(shortcutAction({ key: "1" }, BODY, { ...asked, hasItems: false })).toBe("reason");
+    expect(shortcutAction({ key: "1" }, BODY, READY)).toBeNull();
+    expect(shortcutAction({ key: "5" }, BODY, asked)).toBeNull();
+    expect(shortcutAction({ key: "1", repeat: true }, BODY, asked)).toBeNull();
+    expect(shortcutAction({ key: "1", ctrlKey: true }, BODY, asked)).toBeNull();
+    expect(shortcutAction({ key: "1" }, { tagName: "INPUT", inputType: "search" }, asked)).toBeNull();
+    // Discarding stays one key, whether or not the bar asks.
+    expect(shortcutAction({ key: "x" }, BODY, asked)).toBe("discard");
+  });
+
+  it("reads the digits of a French keyboard with and without Shift, and nothing from the symbols of an English one", () => {
+    expect(reasonOfKey({ key: "&", code: "Digit1" })).toBe("off-topic");
+    expect(reasonOfKey({ key: "é", code: "Digit2" })).toBe("redundant");
+    expect(reasonOfKey({ key: "1", code: "Digit1", shiftKey: true })).toBe("off-topic");
+    expect(reasonOfKey({ key: "4", code: "Numpad4" })).toBe("outdated");
+    expect(reasonOfKey({ key: "!", code: "Digit1", shiftKey: true })).toBeNull();
+    expect(reasonOfKey({ key: "x", code: "KeyX" })).toBeNull();
   });
 
   it("ignores the capitals of Caps Lock, typed without Shift", () => {

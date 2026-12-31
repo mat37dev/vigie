@@ -1,6 +1,7 @@
-import { eq, gte, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, sql, type SQL } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { items } from "@/db/schema";
+import { DISCARD_REASONS, type DiscardReason } from "@/inbox/reasons";
 
 /**
  * How many items of a source are in each state, all time. The decisions are read from the items themselves, so
@@ -47,6 +48,34 @@ export async function countDecisionsBySource(
     .where(eq(items.packId, packId))
     .groupBy(items.sourceId);
   return new Map(rows.map((row) => [row.sourceId, row]));
+}
+
+/** How many discarded items were given each reason, and `none` for those that were given none. */
+export type ReasonCounts = Record<DiscardReason | "none", number>;
+
+/** No discard at all. */
+export function noReasons(): ReasonCounts {
+  return { ...(Object.fromEntries(DISCARD_REASONS.map((reason) => [reason, 0])) as Record<DiscardReason, number>), none: 0 };
+}
+
+/**
+ * Why the items of each source discarded since `since` were, by source id; a source with none is absent. The counts of
+ * a source add up to its discarded items over the same window. Apart from the counts above, which the public pages
+ * use too: the reasons stay in the private area.
+ */
+export async function countReasonsBySource(db: Db, packId: string, since: Date): Promise<Map<string, ReasonCounts>> {
+  const rows = await db
+    .select({ sourceId: items.sourceId, reason: items.discardReason, count: sql<number>`count(*)::int` })
+    .from(items)
+    .where(and(eq(items.packId, packId), eq(items.state, "discarded"), gte(items.decidedAt, since)))
+    .groupBy(items.sourceId, items.discardReason);
+  const bySource = new Map<string, ReasonCounts>();
+  for (const { sourceId, reason, count } of rows) {
+    const counts = bySource.get(sourceId) ?? noReasons();
+    counts[reason ?? "none"] = count;
+    bySource.set(sourceId, counts);
+  }
+  return bySource;
 }
 
 /**
