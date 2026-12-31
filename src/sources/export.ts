@@ -2,9 +2,8 @@ import { loginPath } from "@/auth/session";
 import type { CommandDeps } from "@/inbox/commands";
 import { listPacks } from "@/inbox/queries";
 import { DISPLAY_TIME_ZONE } from "@/i18n/config";
-import { formatRate } from "@/public/method";
 import { DISCARD_REASONS, type DiscardReason } from "@/inbox/reasons";
-import { csvDocument } from "./csv";
+import { csvDocument, csvPercentage } from "./csv";
 import { listReadjustment, parseDirection, parseSort, parseWindow, type ReadjustmentRow, sortReadjustment } from "./readjustment";
 import { listTermReadjustment, type TermReadjustment } from "./terms";
 
@@ -18,6 +17,7 @@ export type ReadjustmentCsvTexts = {
   discarded: string;
   retained: string;
   expired: string;
+  /** With its unit, since the rates are written as plain numbers. */
   rate: string;
   lowYield: string;
   removed: string;
@@ -44,14 +44,14 @@ export function readjustmentCsvFilename(packId: string, days: number, now: Date)
 }
 
 /**
- * The page as a CSV document, with the same values: the sources in the order given with the split of their discard
- * reasons, then, after an empty line, the terms, then the sorted items that no term counts.
+ * The page as a CSV document, with the same values and the rates as whole numbers: the sources in the order given
+ * with the split of their discard reasons, then, after an empty line, the terms, then the sorted items that no term
+ * counts.
  */
 export function readjustmentCsv(
   rows: readonly ReadjustmentRow[],
   terms: TermReadjustment,
   texts: ReadjustmentCsvTexts,
-  locale: string,
 ): string {
   const reasons = [...DISCARD_REASONS, "none"] as const;
   const header = [
@@ -78,7 +78,7 @@ export function readjustmentCsv(
       row.discarded,
       row.retained,
       row.expired,
-      formatRate(row.rate, locale),
+      csvPercentage(row.rate),
       row.lowYield ? texts.yes : "",
       row.removedAt ? isoDay(row.removedAt) : "",
       ...reasons.map((reason) => row.reasons[reason]),
@@ -89,7 +89,7 @@ export function readjustmentCsv(
       row.term,
       row.discarded,
       row.retained,
-      formatRate(row.rate, locale),
+      csvPercentage(row.rate),
       row.fewItems ? texts.yes : "",
       row.removed ? texts.yes : "",
     ]),
@@ -130,7 +130,7 @@ export async function readjustmentCsvResponse(
     listTermReadjustment(deps.db, pack, { days, now }),
   ]);
   const rows = sortReadjustment(sources, sort, dir, (row) => (row.manual ? words.manual : row.name));
-  return new Response(readjustmentCsv(rows, terms, words, locale), {
+  return new Response(readjustmentCsv(rows, terms, words), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${readjustmentCsvFilename(pack.id, days, now)}"`,

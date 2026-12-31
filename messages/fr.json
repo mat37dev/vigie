@@ -614,6 +614,7 @@
     "termRemoved": "Retiré du pack",
     "termsUnrecorded": "{count, plural, one {# info triée sur la période est passée par les termes avant qu'ils soient enregistrés : elle ne compte pour aucun.} other {# infos triées sur la période sont passées par les termes avant qu'ils soient enregistrés : elles ne comptent pour aucun.}}",
     "termsUngated": "{count, plural, one {# info triée sur la période ne doit rien aux termes : elle vient d'une source dont tout est gardé, d'un ajout manuel ou d'un repêchage.} other {# infos triées sur la période ne doivent rien aux termes : elles viennent de sources dont tout est gardé, d'ajouts manuels ou de repêchages.}}",
+    "csvRate": "Taux de rétention (%)",
     "csvUnrecorded": "Infos triées dont les termes n'ont pas été enregistrés",
     "csvUngated": "Infos triées qu'aucun terme n'a fait entrer",
     "defReasons": "Raisons : ce que le membre a répondu juste après avoir écarté. La somme des colonnes donne les infos écartées ; une annulation efface la raison.",

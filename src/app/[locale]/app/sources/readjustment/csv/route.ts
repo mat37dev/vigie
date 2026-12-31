@@ -33,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ loca
           discarded: t("discarded"),
           retained: t("retained"),
           expired: t("expired"),
-          rate: t("rate"),
+          rate: t("csvRate"),
           lowYield: t("lowYield"),
           removed: t("removed"),
           manual: t("manual"),
