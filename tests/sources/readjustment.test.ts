@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuth } from "@/auth/auth";
 import { getSessionUser, type SessionUser } from "@/auth/session";
 import type { Db } from "@/db/client";
-import { filterSamples, sourceStats, type ItemState } from "@/db/schema";
+import { filterSamples, type Impact, itemSheets, type ItemState, sourceStats } from "@/db/schema";
 import type { DiscardReason } from "@/inbox/reasons";
 import { noReasons } from "@/sources/decisions";
 import { csvCell, csvDocument, csvPercentage } from "@/sources/csv";
@@ -19,6 +19,7 @@ import {
   sortReadjustment,
   windowStart,
 } from "@/sources/readjustment";
+import { formatScore } from "@/sources/sheets";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack } from "../helpers/inbox";
 
@@ -37,6 +38,9 @@ const TEXTS: ReadjustmentCsvTexts = {
   retained: "Kept",
   expired: "Expired",
   rate: "Retention rate (%)",
+  sheets: "Sheets",
+  score: "Average sheet score (out of 6)",
+  highImpact: "High-impact sheets (%)",
   lowYield: "Low yield",
   removed: "Removed",
   manual: "Added by hand",
@@ -77,6 +81,35 @@ async function addDecided(sourceKey: string, state: ItemState, decidedAt: string
   }
 }
 
+/** An item with a sheet that meets the first `met` criteria; kept unless another state is given. */
+async function addSheet(
+  sourceKey: string,
+  met: number,
+  impact: Impact,
+  {
+    packId = PACK,
+    state = "retained",
+    decidedAt = "2026-12-01T00:00:00Z",
+    alsoSeenIn = [],
+  }: { packId?: string; state?: ItemState; decidedAt?: string | null; alsoSeenIn?: string[] } = {},
+) {
+  const itemId = await addItem(db, packId, { sourceKey, state, decidedAt: decidedAt === null ? null : new Date(decidedAt), alsoSeenIn });
+  await db.insert(itemSheets).values({
+    itemId,
+    summary: "Summary",
+    summaryLang: "en",
+    authorIdentity: met > 0,
+    intention: met > 1,
+    freshness: met > 2,
+    evidence: met > 3,
+    crossChecked: met > 4,
+    relevance: met > 5,
+    impact,
+    impactNote: "Note",
+    axis: "platform",
+  });
+}
+
 function row(overrides: Partial<ReadjustmentRow> & { id: string }): ReadjustmentRow {
   return {
     name: overrides.id,
@@ -95,6 +128,10 @@ function row(overrides: Partial<ReadjustmentRow> & { id: string }): Readjustment
     retained: 0,
     expired: 0,
     rate: null,
+    sheets: 0,
+    score: null,
+    highImpact: 0,
+    highImpactRate: null,
     lowYield: false,
     ...overrides,
   };
@@ -175,6 +212,44 @@ describe("listReadjustment", () => {
 
     expect(await missed(30)).toEqual({ Blog: 2, Forum: 0, "Old feed": 1, manual: 0 });
     expect(await missed(90)).toEqual({ Blog: 3, Forum: 0, "Old feed": 1, manual: 0 });
+  });
+
+  it("grades the kept items of the window by their sheets: how many, the average score, the high impacts", async () => {
+    await addSheet("blog", 6, "high");
+    await addSheet("blog", 5, "low");
+    await addSheet("blog", 5, "medium", { decidedAt: "2026-11-10T00:00:00Z" }); // first instant of the window
+    await addSheet("blog", 0, "high", { decidedAt: "2026-11-09T23:59:59Z" }); // just before
+    await addSheet("forum", 0, "low"); // no criterion met is a score of 0, not no score
+    await addSheet("blog", 1, "high", { packId: "other" });
+    await addDecided("old", "discarded", "2026-12-01T00:00:00Z");
+
+    const rows = await listReadjustment(db, PACK, { days: 30, now: NOW });
+    const of = (key: string) => rows.find((r) => r.id === `${PACK}/${key}`);
+
+    expect(of("blog")).toMatchObject({ retained: 3, sheets: 3, highImpact: 1, score: 16 / 3, highImpactRate: 1 / 3 });
+    expect(of("forum")).toMatchObject({ sheets: 1, score: 0, highImpact: 0, highImpactRate: 0 });
+    expect(of("old")).toMatchObject({ sheets: 0, score: null, highImpact: 0, highImpactRate: null });
+    const wide = await listReadjustment(db, PACK, { days: 90, now: NOW });
+    expect(wide.find((r) => r.id === `${PACK}/blog`)).toMatchObject({ sheets: 4, score: 4, highImpact: 2, highImpactRate: 0.5 });
+  });
+
+  it("leaves out the sheet of an item put back in the inbox, or discarded since", async () => {
+    await addSheet("blog", 4, "low");
+    await addSheet("blog", 0, "high", { state: "new", decidedAt: null });
+    await addSheet("blog", 0, "high", { state: "discarded" });
+
+    const [blog] = (await listReadjustment(db, PACK, { days: 30, now: NOW })).filter((r) => r.id === `${PACK}/blog`);
+
+    expect(blog).toMatchObject({ retained: 1, sheets: 1, score: 4, highImpact: 0 });
+  });
+
+  it("counts the sheet of an item several sources brought for the source it is kept under, like the kept items", async () => {
+    await addSheet("blog", 6, "high", { alsoSeenIn: [`${PACK}/forum`] });
+
+    const rows = await listReadjustment(db, PACK, { days: 30, now: NOW });
+
+    expect(rows.find((r) => r.id === `${PACK}/blog`)).toMatchObject({ retained: 1, sheets: 1 });
+    expect(rows.find((r) => r.id === `${PACK}/forum`)).toMatchObject({ retained: 0, sheets: 0, score: null });
   });
 
   it("splits the discarded items by reason, over the same window", async () => {
@@ -286,6 +361,19 @@ describe("sortReadjustment", () => {
     expect(ids(sortReadjustment(rows, "source", "desc"))).toEqual(["d", "c", "b", "a"]);
   });
 
+  it("sorts by the sheets with the sources without one last both ways, ties by the number of sheets", () => {
+    const graded = [
+      row({ id: "none", collected: 90 }),
+      row({ id: "one", collected: 50, sheets: 1, score: 5, highImpact: 1, highImpactRate: 1 }),
+      row({ id: "zero", collected: 9, sheets: 2, score: 0, highImpact: 0, highImpactRate: 0 }),
+      row({ id: "four", collected: 7, sheets: 4, score: 5, highImpact: 4, highImpactRate: 1 }),
+    ];
+    for (const sort of ["score", "impact"] as const) {
+      expect(ids(sortReadjustment(graded, sort, "asc")), sort).toEqual(["zero", "four", "one", "none"]);
+      expect(ids(sortReadjustment(graded, sort, "desc")), sort).toEqual(["four", "one", "zero", "none"]);
+    }
+  });
+
   it("sorts by the name shown", () => {
     const named = sortReadjustment(rows, "source", "asc", (candidate) => (candidate.id === "d" ? "Aardvark" : candidate.name));
     expect(ids(named)).toEqual(["d", "a", "b", "c"]);
@@ -301,6 +389,10 @@ describe("parameters and paths", () => {
     expect(parseSort("collected")).toBe("collected");
     expect(parseSort("bogus")).toBe("rate");
     expect(parseDirection(undefined, "rate")).toBe("asc");
+    expect(parseSort("score")).toBe("score");
+    expect(parseSort("impact")).toBe("impact");
+    expect(parseDirection(undefined, "score")).toBe("asc");
+    expect(parseDirection(undefined, "impact")).toBe("asc");
     expect(parseDirection(undefined, "collected")).toBe("desc");
     expect(parseDirection("asc", "collected")).toBe("asc");
   });
@@ -314,6 +406,16 @@ describe("parameters and paths", () => {
     expect(readjustmentCsvPath("fr", { pack: PACK, window: 90, sort: "rate", dir: "desc" })).toBe(
       "/fr/app/sources/readjustment/csv?pack=salesforce&window=90&dir=desc",
     );
+  });
+});
+
+describe("formatScore", () => {
+  it("writes an average with one decimal in the locale, and a dash without a sheet", () => {
+    expect(formatScore(16 / 3, "fr")).toBe("5,3");
+    expect(formatScore(16 / 3, "en")).toBe("5.3");
+    expect(formatScore(6, "fr")).toBe("6,0");
+    expect(formatScore(0, "en")).toBe("0.0");
+    expect(formatScore(null, "fr")).toBe("—");
   });
 });
 
@@ -339,6 +441,13 @@ describe("CSV", () => {
     expect(csvCell("a=b")).toBe("a=b");
   });
 
+  it("writes a decimal with the comma that goes with the semicolons, so a French Excel reads a number", () => {
+    expect(csvCell(5.3)).toBe("5,3");
+    expect(csvCell(-0.5)).toBe("-0,5");
+    // A text stays as it is.
+    expect(csvCell("5.3")).toBe("5.3");
+  });
+
   it("starts with a byte order mark, separates cells with semicolons and ends lines with CRLF", () => {
     expect(csvDocument(["A", "B"], [["1", 2]])).toBe("﻿A;B\r\n1;2\r\n");
   });
@@ -354,7 +463,7 @@ describe("CSV", () => {
     const csv = readjustmentCsv(
       [
         row({ id: "x/a", name: "=evil, \"feed\"", collected: 20, filtered: 3, missed: 2, shared: 5, discarded: 9, reasons: { ...noReasons(), "off-topic": 6, none: 3 }, retained: 0, expired: 7, rate: 0, lowYield: true }),
-        row({ id: "x/m", name: "manual", manual: true, collected: 2, retained: 1, rate: 1 }),
+        row({ id: "x/m", name: "manual", manual: true, collected: 2, retained: 1, rate: 1, sheets: 3, score: 16 / 3, highImpact: 1, highImpactRate: 1 / 3 }),
         row({ id: "x/o", name: "Old", removedAt: new Date("2026-10-01T10:00:00Z") }),
       ],
       {
@@ -369,10 +478,10 @@ describe("CSV", () => {
       TEXTS,
     );
     expect(csv.split("\r\n")).toEqual([
-      "﻿Source;Collected;Set aside;Missed;Shared;Discarded;Kept;Expired;Retention rate (%);Low yield;Removed;Discarded: Off-topic;Discarded: Redundant;Discarded: Shallow;Discarded: Outdated;Discarded: No reason",
-      "\"'=evil, \"\"feed\"\"\";20;3;2;5;9;0;7;0;Yes;;6;0;0;0;3",
-      "Added by hand;2;0;0;0;0;1;0;100;;;0;0;0;0;0",
-      "Old;0;0;0;0;0;0;0;;;2026-10-01;0;0;0;0;0",
+      "﻿Source;Collected;Set aside;Missed;Shared;Discarded;Kept;Expired;Retention rate (%);Sheets;Average sheet score (out of 6);High-impact sheets (%);Low yield;Removed;Discarded: Off-topic;Discarded: Redundant;Discarded: Shallow;Discarded: Outdated;Discarded: No reason",
+      "\"'=evil, \"\"feed\"\"\";20;3;2;5;9;0;7;0;0;;;Yes;;6;0;0;0;3",
+      "Added by hand;2;0;0;0;0;1;0;100;3;5,3;33;;;0;0;0;0;0",
+      "Old;0;0;0;0;0;0;0;;0;;;;2026-10-01;0;0;0;0;0",
       "",
       "Term;Discarded;Kept;Retention rate (%);Few items;Left the pack",
       "'=lwc;9;3;25;;",
@@ -439,7 +548,7 @@ describe("readjustmentCsvResponse", () => {
     const lines = new TextDecoder().decode(bytes).split("\r\n");
     // Sorted by name as asked: Added by hand, Blog, Forum, Old feed.
     expect(lines.slice(1, 5).map((line) => line.split(";")[0])).toEqual(["Added by hand", "Blog", "Forum", "Old feed"]);
-    expect(lines[2]).toBe("Blog;12;0;0;0;4;0;2;0;Yes;;0;0;0;0;4");
+    expect(lines[2]).toBe("Blog;12;0;0;0;4;0;2;0;0;;;Yes;;0;0;0;0;4");
     // The terms of the pack follow, with nothing counted: the items above were sorted without their terms recorded.
     expect(lines.slice(6, 12)).toEqual(["Term;Discarded;Kept;Retention rate (%);Few items;Left the pack", "lwc;0;0;;;", "", "Not recorded;4", "No term;0", ""]);
   });

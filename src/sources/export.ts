@@ -3,7 +3,7 @@ import type { CommandDeps } from "@/inbox/commands";
 import { listPacks } from "@/inbox/queries";
 import { DISPLAY_TIME_ZONE } from "@/i18n/config";
 import { DISCARD_REASONS, type DiscardReason } from "@/inbox/reasons";
-import { csvDocument, csvPercentage } from "./csv";
+import { csvDocument, csvPercentage, csvScore } from "./csv";
 import { listReadjustment, parseDirection, parseSort, parseWindow, type ReadjustmentRow, sortReadjustment } from "./readjustment";
 import { listTermReadjustment, type TermReadjustment } from "./terms";
 
@@ -19,6 +19,11 @@ export type ReadjustmentCsvTexts = {
   expired: string;
   /** With its unit, since the rates are written as plain numbers. */
   rate: string;
+  /** The number of sheets the next two figures stand on. */
+  sheets: string;
+  score: string;
+  /** With its unit, like the rate. */
+  highImpact: string;
   lowYield: string;
   removed: string;
   /** The name of the source of the items added by hand. */
@@ -44,7 +49,7 @@ export function readjustmentCsvFilename(packId: string, days: number, now: Date)
 }
 
 /**
- * The page as a CSV document, with the same values and the rates as whole numbers: the sources in the order given
+ * The page as a CSV document, with the same values and the rates as plain numbers: the sources in the order given
  * with the split of their discard reasons, then, after an empty line, the terms, then the sorted items that no term
  * counts.
  */
@@ -64,6 +69,9 @@ export function readjustmentCsv(
     texts.retained,
     texts.expired,
     texts.rate,
+    texts.sheets,
+    texts.score,
+    texts.highImpact,
     texts.lowYield,
     texts.removed,
     ...reasons.map((reason) => `${texts.discarded}: ${texts.reasons[reason]}`),
@@ -79,6 +87,9 @@ export function readjustmentCsv(
       row.retained,
       row.expired,
       csvPercentage(row.rate),
+      row.sheets,
+      csvScore(row.score),
+      csvPercentage(row.highImpactRate),
       row.lowYield ? texts.yes : "",
       row.removedAt ? isoDay(row.removedAt) : "",
       ...reasons.map((reason) => row.reasons[reason]),

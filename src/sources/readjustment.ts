@@ -4,6 +4,7 @@ import { items, type Source, sources, sourceStats } from "@/db/schema";
 import { countMissesBySource } from "@/filter-sample/queries";
 import { type DayPeriod, periodBounds } from "@/stats/period";
 import { countDecisionsBySource, countReasonsBySource, noReasons, type ReasonCounts, retentionRate } from "./decisions";
+import { gradeSheetsBySource, NO_GRADES, type SheetGrades } from "./sheets";
 
 /*
  * The readjustment table of a pack: per source, over the last 30 or 90 days, what was collected and what the
@@ -15,7 +16,19 @@ export const READJUSTMENT_WINDOWS = [30, 90] as const;
 export type ReadjustmentWindow = (typeof READJUSTMENT_WINDOWS)[number];
 
 /** The columns the table can be sorted by. */
-export const READJUSTMENT_SORTS = ["source", "collected", "filtered", "missed", "shared", "discarded", "retained", "expired", "rate"] as const;
+export const READJUSTMENT_SORTS = [
+  "source",
+  "collected",
+  "filtered",
+  "missed",
+  "shared",
+  "discarded",
+  "retained",
+  "expired",
+  "rate",
+  "score",
+  "impact",
+] as const;
 export type ReadjustmentSort = (typeof READJUSTMENT_SORTS)[number];
 export type SortDirection = "asc" | "desc";
 
@@ -64,7 +77,7 @@ export type ReadjustmentRow = {
   /** retained / (retained + discarded); null when nothing was decided in the window. */
   rate: number | null;
   lowYield: boolean;
-};
+} & SheetGrades;
 
 export type ReadjustmentView = { pack?: string; window?: ReadjustmentWindow; sort?: ReadjustmentSort; dir?: SortDirection };
 
@@ -84,11 +97,11 @@ export function parseDirection(value: unknown, sort: ReadjustmentSort): SortDire
 }
 
 /**
- * The direction a column opens in: names from A to Z and the rate from the lowest, which is what the table is
- * for; the counts from the largest.
+ * The direction a column opens in: names from A to Z, the rate and the grades of the sheets from the lowest, which is
+ * what the table is for; the counts from the largest.
  */
 export function defaultDirection(sort: ReadjustmentSort): SortDirection {
-  return sort === "source" || sort === "rate" ? "asc" : "desc";
+  return ["source", "rate", "score", "impact"].includes(sort) ? "asc" : "desc";
 }
 
 /**
@@ -121,7 +134,8 @@ export function isLowYield(row: Pick<ReadjustmentRow, "collected" | "rate">): bo
  * Every source of a pack, removed ones and the source of the items added by hand included, with its counts
  * over the span. The collected and set-aside counts come from the daily statistics, which the
  * collector writes at each run and the form "Add a link" at each link added; the decisions come from the items,
- * by the date they were made, and the misses of the filter from its weekly samples, by the date of the rescue.
+ * by the date they were made, the grades from the sheets of the items kept, by the same date, and the misses of the
+ * filter from its weekly samples, by the date of the rescue.
  */
 export async function listReadjustment(
   db: Db,
@@ -129,7 +143,7 @@ export async function listReadjustment(
   span: ReadjustmentSpan,
 ): Promise<ReadjustmentRow[]> {
   const { since, until, firstDay, lastDay } = spanBounds(span);
-  const [rows, stats, decisions, shared, reasons, misses] = await Promise.all([
+  const [rows, stats, decisions, shared, reasons, misses, grades] = await Promise.all([
     db
       .select({
         id: sources.id,
@@ -158,6 +172,7 @@ export async function listReadjustment(
     countSharedBySource(db, packId, since, until),
     countReasonsBySource(db, packId, since, until),
     countMissesBySource(db, packId, since, until),
+    gradeSheetsBySource(db, packId, since, until),
   ]);
 
   const statsById = new Map(stats.map((row) => [row.sourceId, row]));
@@ -174,6 +189,7 @@ export async function listReadjustment(
       retained,
       expired,
       rate: retentionRate({ retained, discarded }),
+      ...(grades.get(source.id) ?? NO_GRADES),
     };
     return { ...source, manual: type === "manual", ...counts, lowYield: isLowYield(counts) };
   });
@@ -205,8 +221,9 @@ async function countSharedBySource(db: Db, packId: string, since: Date, until?: 
 }
 
 /**
- * The rows in the order asked for. A source with nothing decided has no rate: it always comes after the ones
- * that have one. Ties keep the larger sources first, then the names in order, so the order is stable.
+ * The rows in the order asked for. A source with nothing decided has no rate, and one with no sheet has no grade: it
+ * always comes after the ones that have one. Ties put the grades that stand on more sheets first, then the larger
+ * sources, then the names in order, so the order is stable.
  */
 export function sortReadjustment(
   rows: readonly ReadjustmentRow[],
@@ -217,21 +234,17 @@ export function sortReadjustment(
   const sign = dir === "asc" ? 1 : -1;
   const byName = (a: ReadjustmentRow, b: ReadjustmentRow) =>
     nameOf(a).localeCompare(nameOf(b), undefined, { sensitivity: "base" }) || a.id.localeCompare(b.id);
+  if (sort === "source") {
+    return [...rows].sort((a, b) => sign * byName(a, b));
+  }
+  const valueOf = (row: ReadjustmentRow) => (sort === "impact" ? row.highImpactRate : row[sort]);
+  const graded = sort === "score" || sort === "impact";
   return [...rows].sort((a, b) => {
-    if (sort === "source") {
-      return sign * byName(a, b);
+    const [first, second] = [valueOf(a), valueOf(b)];
+    if (first !== second) {
+      return first === null ? 1 : second === null ? -1 : sign * (first - second);
     }
-    if (sort === "rate" && (a.rate === null || b.rate === null)) {
-      if (a.rate !== b.rate) {
-        return a.rate === null ? 1 : -1;
-      }
-    } else {
-      const difference = sign * ((a[sort] ?? 0) - (b[sort] ?? 0));
-      if (difference !== 0) {
-        return difference;
-      }
-    }
-    return b.collected - a.collected || byName(a, b);
+    return (graded ? b.sheets - a.sheets : 0) || b.collected - a.collected || byName(a, b);
   });
 }
 

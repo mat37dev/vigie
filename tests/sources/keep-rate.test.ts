@@ -22,6 +22,10 @@ function row(id: string, retained: number, discarded: number, overrides: Partial
     reasons: noReasons(),
     retained,
     expired: 0,
+    sheets: 0,
+    score: null,
+    highImpact: 0,
+    highImpactRate: null,
     lowYield: isLowYield(counts),
     ...counts,
   };

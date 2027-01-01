@@ -1,4 +1,5 @@
 import { formatRate } from "@/public/method";
+import { formatScore } from "./sheets";
 
 /*
  * CSV for spreadsheets: separated by semicolons, CRLF line ends (RFC 4180), and a byte order mark so Excel reads
@@ -13,11 +14,15 @@ const BOM = "﻿";
 /**
  * One cell. A value a spreadsheet would run as a formula (starting with =, +, -, @, a tab or a carriage return)
  * gets a leading apostrophe, so a source name can never become a formula in the reader's spreadsheet. A value
- * with a separator (a comma or a semicolon), a quote or a line break is quoted, its quotes doubled.
+ * with a separator (a comma or a semicolon), a quote or a line break is quoted, its quotes doubled. A number has the
+ * decimal comma that goes with the semicolons, whatever the language of the file: "5.3" is a text for a French Excel.
  */
 export function csvCell(value: string | number): string {
-  let text = String(value);
-  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) {
+  if (typeof value === "number") {
+    return String(value).replace(".", ",");
+  }
+  let text = value;
+  if (/^[=+\-@\t\r]/.test(text)) {
     text = `'${text}`;
   }
   return /[",;\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -29,6 +34,11 @@ export function csvCell(value: string | number): string {
  */
 export function csvPercentage(rate: number | null): number | "" {
   return rate === null ? "" : Number.parseInt(formatRate(rate, "en"), 10);
+}
+
+/** The average score the page shows, with its one decimal, as a number; empty without a sheet. */
+export function csvScore(score: number | null): number | "" {
+  return score === null ? "" : Number(formatScore(score, "en"));
 }
 
 /** A whole file: a header row, then one row per record, every cell escaped. An empty row leaves an empty line, between two tables. */
