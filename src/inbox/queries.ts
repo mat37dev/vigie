@@ -449,12 +449,19 @@ export async function markShownRead(db: Db, itemIds: readonly number[], view: Re
 /**
  * Undoes a batch of the member: the items it lists become unread again for them, and the batch is gone. False
  * when the batch does not exist or belongs to someone else; nobody else's status is ever touched.
+ * The items are locked before anything is deleted, as in `markRead`.
  */
 export async function undoReadBatch(db: Db, batchId: number, userId: string): Promise<boolean> {
   return db.transaction(async (tx) => {
+    const ofMember = and(eq(readBatches.id, batchId), eq(readBatches.userId, userId));
+    await tx
+      .select({ id: items.id })
+      .from(items)
+      .where(inArray(items.id, tx.select({ id: sql<number>`unnest(${readBatches.itemIds})` }).from(readBatches).where(ofMember)))
+      .for("key share");
     const [batch] = await tx
       .delete(readBatches)
-      .where(and(eq(readBatches.id, batchId), eq(readBatches.userId, userId)))
+      .where(ofMember)
       .returning({ itemIds: readBatches.itemIds });
     if (!batch) {
       return false;

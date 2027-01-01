@@ -13,8 +13,8 @@ import { FILTERED_RETENTION_DAYS, tidyItems } from "@/collect/tidy";
 import type { Db } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
 import * as schema from "@/db/schema";
-import { itemReads, items, sources } from "@/db/schema";
-import { discardItems, markRead, markShownRead, setDiscardReason, undoDiscard } from "@/inbox/queries";
+import { itemReads, items, readBatches, sources } from "@/db/schema";
+import { discardItems, markRead, markShownRead, setDiscardReason, undoDiscard, undoReadBatch } from "@/inbox/queries";
 import { addPack, addUser } from "../helpers/inbox";
 import { makePack, makeSource } from "../helpers/packs";
 
@@ -117,7 +117,7 @@ async function together(
   first: () => Promise<unknown>,
   second: () => Promise<unknown>,
   flip: boolean,
-  held: "items" | "sources" = "items",
+  held: "items" | "sources" | "item_reads" = "items",
 ): Promise<void> {
   const gate = await pool.connect();
   const running: Promise<unknown>[] = [];
@@ -137,7 +137,7 @@ async function together(
   };
   try {
     await gate.query("begin");
-    await gate.query(`select id from ${held} order by random() limit 1 for update`);
+    await gate.query(`select from ${held} order by random() limit 1 for update`);
     for (const write of flip ? [second, first] : [first, second]) await start(write);
   } finally {
     await gate.query("rollback");
@@ -336,6 +336,20 @@ describe("writes that touch the same rows at the same moment", () => {
       await together(() => runRehash(db, true), () => markRead(db, ids[0], "ada"), flip);
       expect(await db.$count(items)).toBe(LINKS);
       expect(await db.$count(itemReads, eq(itemReads.userId, "ada"))).toBe(LINKS);
+    });
+  });
+
+  it("the merge of links stored twice and the undo of a page marked read", async () => {
+    await rounds(async (flip) => {
+      await storeTwice();
+      const itemIds = (await db.select({ id: items.id }).from(items).orderBy(asc(items.id))).map((row) => row.id);
+      // The page held both items of each link: the undo deletes what the merge writes, and what it removes.
+      await db.delete(itemReads);
+      await db.insert(itemReads).values(itemIds.map((itemId) => ({ itemId, userId: "ada" })));
+      const [batch] = await db.insert(readBatches).values({ ...byAda, itemIds }).returning({ id: readBatches.id });
+      await together(() => runRehash(db, true), () => undoReadBatch(db, batch.id, "ada"), flip, "item_reads");
+      expect(await db.$count(items)).toBe(LINKS);
+      expect(await db.$count(itemReads)).toBe(0);
     });
   });
 });
