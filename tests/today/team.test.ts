@@ -5,10 +5,12 @@ import { tidyItems } from "@/collect/tidy";
 import { user } from "@/db/auth-schema";
 import type { Db } from "@/db/client";
 import { articles, items, itemSheets, sheetReviews } from "@/db/schema";
+import { versionOf } from "@/drafts/version";
 import { discardItem, discardItems, undoDiscard } from "@/inbox/queries";
 import { answerReview, requestReview } from "@/reviews/queries";
+import { sheetFormFromSheet } from "@/sheets/form";
 import type { SheetInput } from "@/sheets/input";
-import { editSheet, keepItem, returnToInbox } from "@/sheets/queries";
+import { editSheet, getSheet, keepItem, returnToInbox } from "@/sheets/queries";
 import { getTeamWeek, type MemberWeek } from "@/today/team";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack, addUser } from "../helpers/inbox";
@@ -53,6 +55,9 @@ afterEach(async () => {
 
 const of = (members: MemberWeek[], id: string) => members.find((member) => member.id === id);
 const teamOf = async (id: string, now = TUESDAY) => of((await getTeamWeek(db, now)).members, id);
+
+/** Who saves, without saying from which version. */
+const editor = (userId: string) => ({ userId, base: null });
 
 const decided = (by: string | null, at: Date, state: "discarded" | "retained" | "expired" | "new" = "discarded") =>
   addItem(db, "salesforce", { state, decidedBy: by, decidedAt: at });
@@ -146,7 +151,7 @@ describe("getTeamWeek", () => {
 
     const now = new Date();
     const id = await addItem(db, "salesforce");
-    await keepItem(db, id, "alice", SHEET);
+    await keepItem(db, id, SHEET, editor("alice"));
     expect(await teamOf("alice", now)).toMatchObject({ sorted: 1, sheets: 1 });
     await returnToInbox(db, id);
     // The sheet was written and stays; the item is to sort again.
@@ -156,9 +161,9 @@ describe("getTeamWeek", () => {
   it("gives an item put back then sorted by another member to that one, and the sheet to its first author", async () => {
     const now = new Date();
     const id = await addItem(db, "salesforce");
-    await keepItem(db, id, "alice", SHEET);
+    await keepItem(db, id, SHEET, editor("alice"));
     await returnToInbox(db, id);
-    await keepItem(db, id, "bruno", SHEET);
+    await keepItem(db, id, SHEET, editor("bruno"));
 
     expect(await teamOf("alice", now)).toMatchObject({ sorted: 0, sheets: 1 });
     expect(await teamOf("bruno", now)).toMatchObject({ sorted: 1, sheets: 0 });
@@ -167,7 +172,7 @@ describe("getTeamWeek", () => {
   it("does not count a sheet written earlier and edited this week", async () => {
     const now = new Date();
     const itemId = await addSheet("alice", new Date(now.getTime() - 30 * DAY));
-    expect(await editSheet(db, itemId, { ...SHEET, summary: "Edited." })).toBe(true);
+    expect(await editSheet(db, itemId, { ...SHEET, summary: "Edited." }, { userId: "alice", base: versionOf(sheetFormFromSheet((await getSheet(db, itemId))!), false) })).toBe(true);
 
     expect((await teamOf("alice", now))?.sheets).toBe(0);
   });
@@ -201,8 +206,8 @@ describe("getTeamWeek", () => {
     const changes = { title: "Agents", slug: { value: "agents", auto: false }, lang: "en" as const, body: "Text.", itemIds: [] };
     expect((await teamOf("alice", LAST_WEEK))?.articles).toBe(0);
 
-    await saveArticle(db, id, changes, true, TUESDAY);
-    await saveArticle(db, id, { ...changes, body: "Corrected." }, false, NEXT_WEEK);
+    await saveArticle(db, id, changes, true, TUESDAY, editor("alice"));
+    await saveArticle(db, id, { ...changes, body: "Corrected." }, false, NEXT_WEEK, editor("alice"));
 
     expect((await teamOf("alice", LAST_WEEK))?.articles).toBe(0);
     expect((await teamOf("alice", TUESDAY))?.articles).toBe(1);

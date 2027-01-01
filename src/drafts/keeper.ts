@@ -4,10 +4,7 @@
  * never applied by itself. The storage may be full, forbidden or hold anything: no function here throws for it.
  */
 
-type DraftValue = string | string[] | boolean | null;
-
-/** The fields of a form, as text, a box as a flag; a field the form does not send is null. */
-export type DraftValues = Record<string, DraftValue>;
+import { type DraftValues, fingerprint, versionOf } from "./version";
 
 export type DraftKind = "article" | "digest" | "new-article" | "sheet";
 
@@ -41,30 +38,6 @@ const memberPrefix = (memberId: string) => `${PREFIX}:${memberId}:`;
 /** One key per member and per document; a new article has one per pack. */
 export function draftKey(memberId: string, kind: DraftKind, id: number | string): string {
   return `${memberPrefix(memberId)}${kind}:${id}`;
-}
-
-/** The value as the server keeps it: `\n` line ends, no outer spaces. Two texts that differ only there are the same. */
-function plain(value: DraftValue): DraftValue {
-  return typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim() : value;
-}
-
-function fingerprint(values: DraftValues): string {
-  return JSON.stringify(
-    Object.keys(values)
-      .sort()
-      .map((name) => [name, plain(values[name])]),
-  );
-}
-
-/** A short mark of what the server holds, which changes with each save that changes something. */
-function versionOf(values: DraftValues, published: boolean): string {
-  const text = `${published}${fingerprint(values)}`;
-  // FNV-1a, with the length: enough to tell two versions of one document apart.
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
-  }
-  return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
 }
 
 /** The stored values with the fields of the form, or null when one is missing or is not what the form expects. */
@@ -117,8 +90,6 @@ export class DraftKeeper<V extends DraftValues> {
   #written: string | null = null;
   /** This form has a draft in the storage. */
   #stored = false;
-  /** A save went through, and the page has not followed with the new version yet. */
-  #awaitsVersion = false;
 
   constructor(
     private readonly storage: () => Storage,
@@ -134,6 +105,11 @@ export class DraftKeeper<V extends DraftValues> {
   /** The draft to offer, if there is one. */
   get offer(): DraftOffer | null {
     return this.#offer && { savedAt: this.#offer.savedAt, outdated: this.#offer.base !== this.#version };
+  }
+
+  /** The version the text of the form starts from, which a save says so that the server sees what it would overwrite. */
+  get base(): string {
+    return this.#base;
   }
 
   isDirty(values: V): boolean {
@@ -212,21 +188,21 @@ export class DraftKeeper<V extends DraftValues> {
   }
 
   /**
-   * The server accepted a save of `saved`. The draft is erased, except what was typed while the save was on its
-   * way. `changed` is false when the server had nothing to write.
+   * The server accepted a save of `saved`, which it now holds as `version`. The draft is erased, except what was
+   * typed while the save was on its way, which starts from that version.
    */
-  answered(saved: V, changed: boolean, values: V): void {
+  answered(saved: V, version: string, values: V): void {
     this.#saved = saved;
+    this.#base = version;
     this.#offer = null;
-    this.#awaitsVersion = changed;
     this.#putBackOffer();
     this.keep(values);
   }
 
   /**
    * The server accepted a save of `saved`, and leads to another page: the draft is erased. What was typed since is
-   * stored by the `keep` of the page that closes. The version just saved is not awaited as in `answered`: this form
-   * may show again much later, or never, and then starts again from what the server holds.
+   * stored by the `keep` of the page that closes. This form may show again much later, or never, and then starts
+   * again from what the server holds.
    */
   savedAndLeft(saved: V, published: boolean): void {
     this.#saved = saved;
@@ -245,10 +221,9 @@ export class DraftKeeper<V extends DraftValues> {
       return false;
     }
     this.#version = version;
-    if (this.#awaitsVersion) {
-      this.#awaitsVersion = false;
-      this.#base = version;
-      this.#written = null;
+    if (version === this.#base) {
+      // What this form saved, as the page now shows it.
+      this.#saved = saved;
       return false;
     }
     if (this.isDirty(values)) {
@@ -257,6 +232,19 @@ export class DraftKeeper<V extends DraftValues> {
     this.#saved = saved;
     this.#base = version;
     return true;
+  }
+
+  /**
+   * Takes the document as the server holds it instead of what is typed, which becomes the offered draft: the member
+   * can still come back to it.
+   */
+  takeSaved(saved: V, published: boolean, values: V): void {
+    if (this.isDirty(values)) {
+      this.#offer = { base: this.#base, savedAt: this.now(), values, earlier: this.#offer ?? undefined };
+    }
+    this.#saved = saved;
+    this.#version = this.#base = versionOf(saved, published);
+    this.#putBackOffer();
   }
 
   /** Leaves in the storage the offered draft alone, or nothing. */

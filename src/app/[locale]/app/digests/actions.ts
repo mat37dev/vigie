@@ -9,6 +9,7 @@ import { getDb } from "@/db/client";
 import { saveDigestCommand, type SaveDigestResult, startDigestCommand } from "@/digests/commands";
 import { announceDigest } from "@/digests/discord";
 import type { DigestLang } from "@/digests/fields";
+import type { DigestFormValues } from "@/digests/form";
 import { readDigestForm } from "@/digests/input";
 import { digestPath, digestsPath } from "@/digests/paths";
 import { formatWeek } from "@/digests/week";
@@ -16,9 +17,7 @@ import { parseLocale } from "@/inbox/params";
 import { changePublicPages } from "@/public/expire";
 import { siteOrigin } from "@/public/metadata";
 
-/** What the digest form submitted, sent back with a refused save so that nothing typed is lost. */
-export type DigestFormValues = { title: string; body: string; lang: string; items: string[] };
-
+/** The answer of a save, with what the form submitted. */
 export type DigestActionState = SaveDigestResult & { values: DigestFormValues };
 
 async function currentUser() {
@@ -74,13 +73,20 @@ export async function saveDigest(_previous: DigestActionState | null, formData: 
   const result = await changePublicPages(() =>
     saveDigestCommand(
       { db: getDb(), getUser: currentUser, now: () => new Date(), announce: (digest) => announceDigest(discordDeps(), digest) },
-      { digest: formData.get("digest"), publish: formData.get("intent") === "publish", fields },
+      {
+        digest: formData.get("digest"),
+        base: formData.get("base"),
+        replaces: formData.has("replaces"),
+        publish: formData.get("intent") === "publish",
+        fields,
+      },
     ),
   );
   if (result.status === "forbidden") {
     redirect(loginPath(locale));
   }
-  if (result.status === "done") {
+  // After a conflict too: the page follows the version of the other member, which the form may take up.
+  if (result.status === "done" || result.status === "conflict") {
     revalidatePath(`/${locale}/app/digests`);
     revalidatePath(digestPath(locale, result.digestId));
   }

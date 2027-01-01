@@ -71,6 +71,7 @@ export default async function AppLayout({ children, params }: Props) {
         "Inbox",
         "MarkdownField",
         "Review",
+        "SaveConflict",
         "Sheet",
         "Shortcuts",
       ]}

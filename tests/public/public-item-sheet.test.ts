@@ -123,6 +123,13 @@ describe("PublicItemSheet", () => {
     expect(markup).not.toContain("Read the original");
   });
 
+  it("keeps the share button when the original has no link", () => {
+    const share = createElement("button", null, "Share");
+
+    expect(render(propsOf(item, { share }))).toMatch(/Read the original[^]*<button>Share<\/button>/);
+    expect(render(propsOf(item, { share, url: "javascript:alert(1)" }))).toContain("<button>Share</button>");
+  });
+
   it("shows each criterion met or not met, and the score", () => {
     const markup = render(propsOf(item));
 

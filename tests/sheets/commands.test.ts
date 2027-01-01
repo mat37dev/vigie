@@ -4,8 +4,10 @@ import type { SessionUser } from "@/auth/session";
 import { user } from "@/db/auth-schema";
 import type { Db } from "@/db/client";
 import { items, itemSheets } from "@/db/schema";
+import { versionOf } from "@/drafts/version";
 import { type CommandDeps, discardCommand } from "@/inbox/commands";
 import { editSheetCommand, keepCommand, returnToInboxCommand } from "@/sheets/commands";
+import { sheetFormFromSheet } from "@/sheets/form";
 import type { RawSheetInput } from "@/sheets/input";
 import { getSheet } from "@/sheets/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
@@ -57,8 +59,13 @@ async function sheets() {
   return db.select().from(itemSheets);
 }
 
-function keep(deps: CommandDeps = signedIn, sheet: RawSheetInput = SHEET, item: unknown = String(itemId)) {
-  return keepCommand(deps, { item, sheet });
+/** The version of the sheet that a page opened now would start from. */
+async function seen(): Promise<string> {
+  return versionOf(sheetFormFromSheet((await getSheet(db, itemId))!), false);
+}
+
+function keep(deps: CommandDeps = signedIn, sheet: RawSheetInput = SHEET, item: unknown = String(itemId), base?: string) {
+  return keepCommand(deps, { item, base, sheet });
 }
 
 describe("keep", () => {
@@ -88,6 +95,7 @@ describe("keep", () => {
       authorId: MEMBER.id,
       createdAt: expect.any(Date),
       updatedAt: expect.any(Date),
+      updatedBy: MEMBER.id,
     });
   });
 
@@ -159,7 +167,7 @@ describe("keep", () => {
     const first = await getSheet(db, itemId);
     await returnToInboxCommand(signedIn, { item: String(itemId) });
 
-    const result = await keep({ db, getUser: async () => OTHER }, { ...SHEET, summary: "Second look.", impact: "low" });
+    const result = await keep({ db, getUser: async () => OTHER }, { ...SHEET, summary: "Second look.", impact: "low" }, undefined, await seen());
 
     expect(result).toEqual({ status: "done", itemId });
     expect((await itemOf(itemId)).decidedBy).toBe(OTHER.id);
@@ -178,7 +186,7 @@ describe("edit", () => {
     // Any member may edit, not only the author.
     const result = await editSheetCommand(
       { db, getUser: async () => OTHER },
-      { item: String(itemId), sheet: { ...SHEET, summary: "Corrected.", tags: [], crossChecked: "on" } },
+      { item: String(itemId), base: await seen(), sheet: { ...SHEET, summary: "Corrected.", tags: [], crossChecked: "on" } },
     );
 
     expect(result).toEqual({ status: "done", itemId });

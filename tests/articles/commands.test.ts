@@ -162,7 +162,7 @@ describe("saveArticleCommand", () => {
   it("saves a draft, which stays private", async () => {
     const id = await create();
 
-    expect(await save(id, false)).toEqual({ status: "done", articleId: id, outcome: "saved", slug: "agentforce-in-production" });
+    expect(await save(id, false)).toEqual({ status: "done", articleId: id, outcome: "saved", slug: "agentforce-in-production", version: expect.any(String) });
     expect(await getPublishedArticle(db, PACK, "agentforce-in-production")).toBeNull();
     expect((await listPublishedArticles(db, PACK, 1)).total).toBe(0);
     expect((await listPackArticles(db, PACK)).map((article) => article.state)).toEqual(["draft"]);
@@ -193,7 +193,7 @@ describe("saveArticleCommand", () => {
     const id = await create();
     await save(id, true);
 
-    expect(await save(id, true, {}, LATER)).toEqual({ status: "unchanged", articleId: id });
+    expect(await save(id, true, {}, LATER)).toEqual({ status: "unchanged", articleId: id, version: expect.any(String) });
     expect((await getPublishedArticle(db, PACK, "agentforce-in-production"))?.correctedAt).toBeNull();
   });
 

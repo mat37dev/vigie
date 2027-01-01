@@ -227,6 +227,7 @@ describe("saveDigestCommand", () => {
       status: "done",
       digestId: id,
       outcome: "saved",
+      version: expect.any(String),
     });
     expect(await getDigest(db, id)).toMatchObject({ state: "draft", publishedAt: null, body: "## Platform\n\nThe week in short." });
     expect(await getPublishedDigest(db, PACK, "2026-12-07", "en")).toBeNull();
@@ -238,7 +239,7 @@ describe("saveDigestCommand", () => {
 
     const result = await saveDigestCommand(saveDeps(), { digest: String(id), publish: true, fields: fields() });
 
-    expect(result).toEqual({ status: "done", digestId: id, outcome: "published" });
+    expect(result).toEqual({ status: "done", digestId: id, outcome: "published", version: expect.any(String) });
     expect(await getDigest(db, id)).toMatchObject({ state: "published", publishedAt: NOW, correctedAt: null });
     const listed = await listPublishedDigests(db, PACK, 1);
     expect(listed.total).toBe(1);
@@ -262,7 +263,7 @@ describe("saveDigestCommand", () => {
       fields: fields({ body: "## Platform\n\nThe week in short, corrected." }),
     });
 
-    expect(result).toEqual({ status: "done", digestId: id, outcome: "corrected" });
+    expect(result).toEqual({ status: "done", digestId: id, outcome: "corrected", version: expect.any(String) });
     expect(await getPublishedDigest(db, PACK, "2026-12-07", "en")).toMatchObject({
       publishedAt: NOW,
       correctedAt: later,
@@ -276,7 +277,7 @@ describe("saveDigestCommand", () => {
 
     expect(
       await saveDigestCommand(saveDeps(ALICE, new Date("2026-12-11T08:00:00Z")), { digest: String(id), publish: true, fields: fields() }),
-    ).toEqual({ status: "unchanged", digestId: id });
+    ).toEqual({ status: "unchanged", digestId: id, version: expect.any(String) });
     expect((await getDigest(db, id))?.correctedAt).toBeNull();
   });
 

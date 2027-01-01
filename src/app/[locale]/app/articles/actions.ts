@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createArticleCommand, type CreateArticleResult, saveArticleCommand, type SaveArticleCommandResult } from "@/articles/commands";
+import type { ArticleFormValues } from "@/articles/form";
 import { readArticleForm } from "@/articles/input";
 import { articlePath } from "@/articles/paths";
 import { getSessionUser, loginPath } from "@/auth/session";
@@ -11,9 +12,7 @@ import { getDb } from "@/db/client";
 import { parseLocale } from "@/inbox/params";
 import { changePublicPages } from "@/public/expire";
 
-/** What the article form submitted, sent back with a refused save so that nothing typed is lost. */
-export type ArticleFormValues = { title: string; slug: string | null; body: string; lang: string; items: string[] };
-
+/** The answer of a save, with what the form submitted. */
 export type ArticleActionState = SaveArticleCommandResult & { values: ArticleFormValues };
 
 /** A refused new article, with what was typed. */
@@ -55,13 +54,14 @@ export async function saveArticle(_previous: ArticleActionState | null, formData
   const result = await changePublicPages(() =>
     saveArticleCommand(
       { db: getDb(), getUser: currentUser, now: () => new Date() },
-      { article: formData.get("article"), publish: formData.get("intent") === "publish", fields },
+      { article: formData.get("article"), base: formData.get("base"), publish: formData.get("intent") === "publish", fields },
     ),
   );
   if (result.status === "forbidden") {
     redirect(loginPath(locale));
   }
-  if (result.status === "done") {
+  // After a conflict too: the page follows the version of the other member, which the form may take up.
+  if (result.status === "done" || result.status === "conflict") {
     revalidatePath(`/${locale}/app/articles`);
     revalidatePath(articlePath(locale, result.articleId));
   }

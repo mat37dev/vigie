@@ -1,8 +1,10 @@
 import { and, asc, desc, eq, inArray, like, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { articleItems, articles, digestItems, digests, items, itemSheets, packs, type SheetLang } from "@/db/schema";
+import { type Conflict, describeConflict, type Editor, overwrites } from "@/drafts/conflict";
 import type { PackConfig } from "@/packs/schema";
 import type { ArticleLang, ArticleState } from "./fields";
+import { articleFormOf, type ArticleFormValues, articleVersion } from "./form";
 import { freeSlug } from "./slug";
 
 /*
@@ -37,7 +39,7 @@ export async function createArticle(db: Db, article: NewArticle, now: Date): Pro
     const slug = freeSlug(article.slug, await slugsLike(db, article.packId, article.slug));
     const [row] = await db
       .insert(articles)
-      .values({ ...article, slug, createdAt: now, updatedAt: now })
+      .values({ ...article, slug, updatedBy: article.authorId, createdAt: now, updatedAt: now })
       // Another member took the same slug between the read and the insert: try the next number.
       .onConflictDoNothing({ target: [articles.packId, articles.slug] })
       .returning({ id: articles.id, slug: articles.slug });
@@ -167,8 +169,10 @@ export type ArticleOutcome = "saved" | "published" | "corrected";
 
 export type SaveArticleResult =
   /** What the save did: kept a draft, published it, or corrected a published article. */
-  | { status: "done"; outcome: ArticleOutcome; slug: string }
-  | { status: "unchanged" }
+  | { status: "done"; outcome: ArticleOutcome; slug: string; version: string }
+  | { status: "unchanged"; version: string }
+  /** Another member saved it since the version the changes start from: nothing was written. */
+  | { status: "conflict"; conflict: Conflict<ArticleFormValues> }
   | { status: "missing" }
   /** An item that is neither cited already nor retained with a sheet in the article's pack. */
   | { status: "unknown_items" }
@@ -178,7 +182,7 @@ export type SaveArticleResult =
 /**
  * Saves an article, and publishes it when `publish` is set and it is a draft. Editing a published article is a
  * correction: it is dated, and stays public. A published article keeps its slug, so its address never breaks.
- * Nothing is written when nothing changed.
+ * Nothing is written when nothing changed, nor over a version of another member that `editor` has not seen.
  */
 export async function saveArticle(
   db: Db,
@@ -186,9 +190,11 @@ export async function saveArticle(
   changes: ArticleChanges,
   publish: boolean,
   now: Date,
+  editor: Editor,
 ): Promise<SaveArticleResult> {
   return db.transaction(async (tx) => {
-    // Locks the row, so two saves of the same article are applied one after the other.
+    // Locks the row, so two saves of the same article are applied one after the other: the second one is compared
+    // with what the first one wrote.
     const [current] = await tx
       .select({
         packId: articles.packId,
@@ -197,6 +203,8 @@ export async function saveArticle(
         body: articles.body,
         lang: articles.lang,
         state: articles.state,
+        updatedAt: articles.updatedAt,
+        updatedBy: articles.updatedBy,
       })
       .from(articles)
       .where(eq(articles.id, articleId))
@@ -210,6 +218,18 @@ export async function saveArticle(
       .where(eq(articleItems.articleId, articleId))
       .orderBy(asc(articleItems.position), asc(articleItems.itemId));
     const citedIds = cited.map((row) => row.itemId);
+    const isPublished = current.state === "published";
+    const itemsChanged = changes.itemIds.join(",") !== citedIds.join(",");
+    const fieldsChanged = changes.title !== current.title || changes.body !== current.body || changes.lang !== current.lang;
+
+    // Before the other checks: what they would refuse may only come from the version the form has not seen.
+    const stored = { ...current, itemIds: citedIds };
+    const version = articleVersion(stored, isPublished);
+    const slugAsked = !isPublished && changes.slug !== null && changes.slug.value !== current.slug;
+    if ((itemsChanged || fieldsChanged || slugAsked) && overwrites(editor, { version, updatedBy: current.updatedBy })) {
+      const conflict = await describeConflict(tx, { ...current, version, published: isPublished, saved: articleFormOf(stored, isPublished) });
+      return { status: "conflict", conflict };
+    }
 
     // An item cited already stays citable even once put back in the inbox (it is left out of the public page);
     // a new one must be retained, with a sheet, in the article's pack.
@@ -226,7 +246,7 @@ export async function saveArticle(
     }
 
     let slug = current.slug;
-    if (current.state === "draft" && changes.slug !== null && changes.slug.value !== current.slug) {
+    if (slugAsked && changes.slug !== null) {
       const taken = await slugsLike(tx, current.packId, changes.slug.value, articleId);
       if (taken.has(changes.slug.value) && !changes.slug.auto) {
         return { status: "taken" };
@@ -234,12 +254,10 @@ export async function saveArticle(
       slug = freeSlug(changes.slug.value, taken);
     }
 
-    const itemsChanged = changes.itemIds.join(",") !== citedIds.join(",");
-    const textChanged =
-      changes.title !== current.title || changes.body !== current.body || changes.lang !== current.lang || slug !== current.slug;
+    const textChanged = fieldsChanged || slug !== current.slug;
     const publishing = publish && current.state === "draft";
     if (!itemsChanged && !textChanged && !publishing) {
-      return { status: "unchanged" };
+      return { status: "unchanged", version };
     }
 
     const state: ArticleState = publishing ? "published" : current.state;
@@ -252,9 +270,10 @@ export async function saveArticle(
         lang: changes.lang,
         state,
         updatedAt: now,
+        updatedBy: editor.userId,
         ...(publishing ? { publishedAt: now } : {}),
         // A published article that changes is a correction, shown with its date on the public page.
-        ...(current.state === "published" ? { correctedAt: now } : {}),
+        ...(isPublished ? { correctedAt: now } : {}),
       })
       .where(eq(articles.id, articleId));
 
@@ -268,8 +287,9 @@ export async function saveArticle(
     }
     return {
       status: "done",
-      outcome: publishing ? "published" : current.state === "published" ? "corrected" : "saved",
+      outcome: publishing ? "published" : isPublished ? "corrected" : "saved",
       slug,
+      version: articleVersion({ ...changes, slug }, state === "published"),
     };
   });
 }
