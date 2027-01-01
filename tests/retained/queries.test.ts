@@ -106,7 +106,7 @@ describe("listRetained", () => {
       title: "A kept post",
       url: expect.any(String),
       sourceName: "English feed",
-      sourceLang: "en",
+      lang: "en",
       format: "article",
       publishedAt: daysAgo(4),
       collectedAt: expect.any(Date),
@@ -149,10 +149,10 @@ describe("listRetained", () => {
     expect(ids(await listRetained(db, { packId: PACK, page: 1, tag: "lwc" }))).toEqual([tagged]);
   });
 
-  it("filters by the language of the source", async () => {
+  it("filters by the language of the item", async () => {
     const english = await addRetained({ sourceKey: "en-feed" });
-    // The item's own language does not count, only its source's.
-    const french = await addRetained({ sourceKey: "fr-feed", item: { lang: "en" } });
+    // The language of its source does not count.
+    const french = await addRetained({ sourceKey: "en-feed", item: { lang: "fr" } });
 
     expect(ids(await listRetained(db, { packId: PACK, page: 1, lang: "fr" }))).toEqual([french]);
     expect(ids(await listRetained(db, { packId: PACK, page: 1, lang: "en" }))).toEqual([english]);
@@ -183,15 +183,16 @@ describe("listRetained", () => {
   it("combines the filters", async () => {
     const match = await addRetained({
       sourceKey: "fr-feed",
+      item: { lang: "fr" },
       decidedAt: daysAgo(3),
       sheet: { axis: "security", tags: ["lwc"], authorId: "bruno" },
     });
     // Each of these misses exactly one filter.
     await addRetained({ sourceKey: "en-feed", decidedAt: daysAgo(3), sheet: { axis: "security", tags: ["lwc"], authorId: "bruno" } });
-    await addRetained({ sourceKey: "fr-feed", decidedAt: daysAgo(40), sheet: { axis: "security", tags: ["lwc"], authorId: "bruno" } });
-    await addRetained({ sourceKey: "fr-feed", decidedAt: daysAgo(3), sheet: { axis: "components", tags: ["lwc"], authorId: "bruno" } });
-    await addRetained({ sourceKey: "fr-feed", decidedAt: daysAgo(3), sheet: { axis: "security", tags: ["apex"], authorId: "bruno" } });
-    await addRetained({ sourceKey: "fr-feed", decidedAt: daysAgo(3), sheet: { axis: "security", tags: ["lwc"], authorId: "alice" } });
+    await addRetained({ sourceKey: "fr-feed", item: { lang: "fr" }, decidedAt: daysAgo(40), sheet: { axis: "security", tags: ["lwc"], authorId: "bruno" } });
+    await addRetained({ sourceKey: "fr-feed", item: { lang: "fr" }, decidedAt: daysAgo(3), sheet: { axis: "components", tags: ["lwc"], authorId: "bruno" } });
+    await addRetained({ sourceKey: "fr-feed", item: { lang: "fr" }, decidedAt: daysAgo(3), sheet: { axis: "security", tags: ["apex"], authorId: "bruno" } });
+    await addRetained({ sourceKey: "fr-feed", item: { lang: "fr" }, decidedAt: daysAgo(3), sheet: { axis: "security", tags: ["lwc"], authorId: "alice" } });
 
     const result = await listRetained(db, {
       packId: PACK,

@@ -65,7 +65,7 @@
     "axis": "Axis",
     "tag": "Tag",
     "anyTag": "All tags",
-    "lang": "Source language",
+    "lang": "Item language",
     "anyLang": "All",
     "period": "Kept",
     "periods": {
@@ -318,7 +318,7 @@
     "anyTag": "All tags",
     "author": "Sheet author",
     "anyAuthor": "All members",
-    "lang": "Source language",
+    "lang": "Item language",
     "anyLang": "All",
     "period": "Kept",
     "periods": {
@@ -732,7 +732,7 @@
     "itemLink": "Link",
     "date": "Date",
     "keptOn": "Kept on",
-    "sourceLang": "Language of the source",
+    "itemLang": "Language of the item",
     "impact": "Impact",
     "score": "Score",
     "scoreOutOf": "Score (out of 6)",

@@ -13,6 +13,7 @@ import { isPostponed, isResting } from "./backoff";
 import { type Connector, ConnectorError, type ConnectorResult, NotModifiedError, type RawEntry } from "./connectors";
 import { matchItem } from "./filter";
 import { itemFormat } from "./format";
+import { itemLang } from "./language";
 import { canonicalUrl, formerUrlHashes, sha256, urlHash } from "./normalize";
 import { adoptStoredLinks } from "./rehash";
 import { type TidiedItems, tidyItems } from "./tidy";
@@ -159,7 +160,7 @@ export function buildRows(
       urlHash: hash,
       title: entry.title,
       excerpt: entry.excerpt,
-      lang: config.lang,
+      lang: itemLang(entry, config.lang),
       publishedAt: entry.publishedAt,
       collectedAt: now,
       state: passes ? "new" : "filtered",

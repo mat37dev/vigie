@@ -7,6 +7,7 @@ import type { RawEntry } from "@/collect/connectors";
 import { urlHash } from "@/collect/normalize";
 import { applyRefilter, type RefilterChange } from "@/collect/refilter";
 import { adoptStoredLinks } from "@/collect/rehash";
+import { runRelang } from "@/collect/relang";
 import { runCollect } from "@/collect/run";
 import { FILTERED_RETENTION_DAYS, tidyItems } from "@/collect/tidy";
 import type { Db } from "@/db/client";
@@ -108,6 +109,14 @@ async function collect(): Promise<void> {
   expect(report.sources.map((source) => source.error ?? source.status)).toEqual(["ok"]);
 }
 
+/** How many connections wait for a lock. */
+async function waitingForLock(): Promise<number> {
+  const { rows } = await pool.query<{ waiting: number }>(
+    "select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+  );
+  return rows[0].waiting;
+}
+
 /**
  * Runs the two writes at the same moment: another connection holds one item, at random, until each of them has
  * either finished or is waiting for a lock. `flip` starts the second one first.
@@ -122,10 +131,7 @@ async function together(first: () => Promise<unknown>, second: () => Promise<unk
     run.catch(() => {});
     running.push(run);
     for (;;) {
-      const { rows } = await pool.query<{ waiting: number }>(
-        "select count(*)::int as waiting from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
-      );
-      if (settled + rows[0].waiting >= running.length) return;
+      if (settled + (await waitingForLock()) >= running.length) return;
       await new Promise((resolve) => setTimeout(resolve, 2));
     }
   };
@@ -241,6 +247,31 @@ describe("writes that touch the same items at the same moment", () => {
       await together(() => refilter(ids), () => discardItems(db, ids, byAda), flip);
       expect(await countWhere(sql`state = 'discarded'`)).toBe(LINKS);
     });
+  });
+
+  it("the languages read again and a collection", async () => {
+    await rounds(async (flip) => {
+      await storeLinks({ lang: "fr" });
+      await together(() => runRelang(db, true), collect, flip);
+      expect(await countWhere(sql`lang = 'en' and also_seen_in = array['sf/b']`)).toBe(LINKS);
+    });
+  });
+
+  it("the languages read again and a member who chooses the one of a link meanwhile", async () => {
+    const [id] = await storeLinks({ lang: "fr", state: "filtered" });
+    const member = await pool.connect();
+    try {
+      await member.query("begin");
+      await member.query("update items set state = 'new', added_by = 'ada' where id = $1", [id]);
+      const relang = runRelang(db, true);
+      await expect.poll(() => waitingForLock()).toBe(1);
+      await member.query("commit");
+      expect((await relang).changes).toHaveLength(LINKS - 1);
+    } finally {
+      member.release();
+    }
+    expect(await countWhere(sql`lang = 'fr' and id = ${id}`)).toBe(1);
+    expect(await countWhere(sql`lang = 'en'`)).toBe(LINKS - 1);
   });
 
   it("the new hashes of stored links and a bulk discard", async () => {

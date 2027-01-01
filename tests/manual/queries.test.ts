@@ -321,9 +321,9 @@ describe("an item added by hand", () => {
     }
 
     const french = await listRetained(db, { packId: "sf", page: 1, lang: "fr" });
-    expect(french.items.map((item) => [item.sourceName, item.sourceLang])).toEqual([["LinkedIn", "fr"]]);
+    expect(french.items.map((item) => [item.sourceName, item.lang])).toEqual([["LinkedIn", "fr"]]);
     const english = await listRetained(db, { packId: "sf", page: 1, lang: "en" });
-    expect(english.items.map((item) => [item.sourceName, item.sourceLang])).toEqual([["Medium", "en"]]);
+    expect(english.items.map((item) => [item.sourceName, item.lang])).toEqual([["Medium", "en"]]);
   });
 
   it("refuses another form of a link of the pack, stored under its current hash or a former one", async () => {

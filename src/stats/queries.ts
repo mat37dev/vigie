@@ -6,7 +6,6 @@ import { addDays, startOfDay } from "@/digests/week";
 import { DISPLAY_TIME_ZONE } from "@/i18n/config";
 import type { PackConfig } from "@/packs/schema";
 import { todayIn } from "@/public/calendar";
-import { sourceLang } from "@/retained/queries";
 import { getLastCollectionAt } from "@/sources/last-collection";
 import { type DayPeriod, periodBounds } from "./period";
 import { packVocabulary, RISING_MIN_DAYS, type RisingTerm, risingTerms } from "./rising";
@@ -212,13 +211,12 @@ async function countTotals(db: Db, packId: string, since: Date, until?: Date): P
       passed: count(passed),
       sorted: count(sql`${items.state} in ('retained', 'discarded')`),
       kept: count(sql`${items.state} = 'retained'`),
-      collectedFr: count(sql`${sourceLang()} = 'fr'`),
-      collectedEn: count(sql`${sourceLang()} = 'en'`),
-      keptFr: count(sql`${items.state} = 'retained' and ${sourceLang()} = 'fr'`),
-      keptEn: count(sql`${items.state} = 'retained' and ${sourceLang()} = 'en'`),
+      collectedFr: count(sql`${items.lang} = 'fr'`),
+      collectedEn: count(sql`${items.lang} = 'en'`),
+      keptFr: count(sql`${items.state} = 'retained' and ${items.lang} = 'fr'`),
+      keptEn: count(sql`${items.state} = 'retained' and ${items.lang} = 'en'`),
     })
     .from(items)
-    .innerJoin(sources, eq(items.sourceId, sources.id))
     .where(collectedSince(packId, since, until));
   return {
     funnel: {

@@ -8,7 +8,7 @@ import { sourceName } from "@/inbox/queries";
 import { matchesSearch } from "@/inbox/search";
 import { awaitingReviewBy, openReviewOf } from "@/reviews/queries";
 import { sheetScore } from "@/sheets/fields";
-import type { SourceLang } from "./params";
+import type { ItemLang } from "./params";
 
 export const RETAINED_PAGE_SIZE = 50;
 
@@ -18,7 +18,7 @@ export type RetainedItem = {
   title: string;
   url: string;
   sourceName: string;
-  sourceLang: SourceLang;
+  lang: ItemLang;
   format: ItemFormat;
   publishedAt: Date | null;
   collectedAt: Date;
@@ -41,7 +41,7 @@ export type RetainedQuery = {
   page: number;
   axis?: string;
   tag?: string;
-  lang?: SourceLang;
+  lang?: ItemLang;
   /** Handle of the sheet's author, compared ignoring case. */
   authorHandle?: string;
   /** Keeps the items kept at or after this date. */
@@ -55,14 +55,6 @@ export type RetainedQuery = {
 /** A member, as the author filter offers them. */
 export type Member = { handle: string; name: string };
 
-/**
- * The language of an item's source. The source of the items added by hand holds items of both languages, so
- * for it the item's own language is used, as the member chose it. For a query that joins `items` and `sources`.
- */
-export function sourceLang(): SQL<SourceLang> {
-  return sql<SourceLang>`case when ${sources.type} = 'manual' then ${items.lang} else ${sources.lang} end`;
-}
-
 /** The member who asked for the open review of a sheet, apart from the sheet's author. */
 const requester = alias(user, "review_requester");
 
@@ -72,7 +64,7 @@ function normalizePage(page: number): number {
 
 /**
  * The retained items of a pack with their sheet, the decision most recently made first, 50 per page. The
- * filters combine: the sheet's axis, one of its tags, the language of the item's source, the author of the
+ * filters combine: the sheet's axis, one of its tags, its language, the author of the
  * sheet, the earliest decision date, the open review requests made by others and a search.
  *
  * `total` counts the items that match the filters, before pagination; `packTotal` counts every retained item
@@ -88,7 +80,7 @@ export async function listRetained(
     retained,
     opts.axis === undefined ? undefined : eq(itemSheets.axis, opts.axis),
     opts.tag === undefined ? undefined : arrayContains(itemSheets.tags, [opts.tag]),
-    opts.lang === undefined ? undefined : eq(sourceLang(), opts.lang),
+    opts.lang === undefined ? undefined : eq(items.lang, opts.lang),
     opts.authorHandle === undefined ? undefined : sql`lower(${user.handle}) = lower(${opts.authorHandle})`,
     opts.since === undefined ? undefined : gte(items.decidedAt, opts.since),
     opts.toReviewBy === undefined ? undefined : awaitingReviewBy(opts.toReviewBy),
@@ -113,7 +105,7 @@ export async function listRetained(
         title: items.title,
         url: items.url,
         sourceName: sourceName(),
-        sourceLang: sourceLang(),
+        lang: items.lang,
         format: items.format,
         publishedAt: items.publishedAt,
         collectedAt: items.collectedAt,

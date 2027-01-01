@@ -65,7 +65,7 @@
     "axis": "Axe",
     "tag": "Tag",
     "anyTag": "Tous les tags",
-    "lang": "Langue de la source",
+    "lang": "Langue de l'info",
     "anyLang": "Toutes",
     "period": "Gardée",
     "periods": {
@@ -318,7 +318,7 @@
     "anyTag": "Tous les tags",
     "author": "Auteur de la fiche",
     "anyAuthor": "Tous les membres",
-    "lang": "Langue de la source",
+    "lang": "Langue de l'info",
     "anyLang": "Toutes",
     "period": "Gardée",
     "periods": {
@@ -732,7 +732,7 @@
     "itemLink": "Lien",
     "date": "Date",
     "keptOn": "Retenue le",
-    "sourceLang": "Langue de la source",
+    "itemLang": "Langue de l'info",
     "impact": "Impact",
     "score": "Score",
     "scoreOutOf": "Score (sur 6)",

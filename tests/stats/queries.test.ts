@@ -130,11 +130,11 @@ describe("getPackStats", () => {
     expect(await getSiteTotals(db)).toMatchObject({ passed: 2, kept: 0 });
   });
 
-  it("splits the collected and the kept items by the language of their source", async () => {
-    await add({ sourceKey: "fr-feed" });
-    await add({ sourceKey: "fr-feed", state: "retained" });
-    await add({ sourceKey: "en-feed" });
-    await add({ sourceKey: "en-feed", state: "filtered" });
+  it("splits the collected and the kept items by their own language", async () => {
+    await add({ sourceKey: "fr-feed", lang: "fr" });
+    await add({ sourceKey: "en-feed", lang: "fr", state: "retained" });
+    await add({ sourceKey: "en-feed", lang: "en" });
+    await add({ sourceKey: "fr-feed", lang: "en", state: "filtered" });
 
     expect((await statsOver(30)).langs).toEqual({ collected: { fr: 2, en: 2 }, kept: { fr: 1, en: 0 } });
   });

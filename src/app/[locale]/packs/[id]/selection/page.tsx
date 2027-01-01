@@ -20,7 +20,7 @@ import {
 } from "@/components/ui";
 import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
-import { SOURCE_LANGS } from "@/retained/params";
+import { ITEM_LANGS } from "@/retained/params";
 import { CRITERIA } from "@/sheets/fields";
 import { keptLabel } from "@/public/members";
 import { packFeedLinks } from "@/public/feed-links";
@@ -199,7 +199,7 @@ async function PackContent({ params, searchParams }: Props) {
                   {t("lang")}
                 </span>
                 <nav className={toggleGroup} aria-labelledby="filter-lang">
-                  {[undefined, ...SOURCE_LANGS].map((lang, index) => (
+                  {[undefined, ...ITEM_LANGS].map((lang, index) => (
                     <Link
                       key={lang ?? "all"}
                       href={pathOf({ ...filters, lang })}

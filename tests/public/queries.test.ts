@@ -108,7 +108,7 @@ describe("listPublicItems", () => {
       title: "A kept post",
       url: expect.any(String),
       sourceName: "English feed",
-      sourceLang: "en",
+      lang: "en",
       format: "article",
       publishedAt: daysAgo(4),
       collectedAt: expect.any(Date),
@@ -161,12 +161,12 @@ describe("listPublicItems", () => {
     expect(await getPublicItem(db, id)).toBeNull();
   });
 
-  it("shows the source name typed for an item added by hand, and the item's own language as its source's", async () => {
+  it("shows the source name typed for an item added by hand, and the language chosen with it", async () => {
     const manual = await addKept({ sourceKey: "manual", item: { sourceLabel: "A LinkedIn post", lang: "fr" } });
 
     const result = await listPublicItems(db, { packId: PACK, page: 1 });
 
-    expect(result.items[0]).toMatchObject({ id: manual, sourceName: "A LinkedIn post", sourceLang: "fr" });
+    expect(result.items[0]).toMatchObject({ id: manual, sourceName: "A LinkedIn post", lang: "fr" });
     expect(ids(await listPublicItems(db, { packId: PACK, page: 1, lang: "fr" }))).toEqual([manual]);
   });
 
@@ -179,11 +179,11 @@ describe("listPublicItems", () => {
     expect(ids(await listPublicItems(db, { packId: PACK, page: 1 }))).toEqual([recent, sameSecond, sameFirst, old]);
   });
 
-  it("filters by axis, by a whole tag, by the source language and by period", async () => {
+  it("filters by axis, by a whole tag, by the language of the item and by period", async () => {
     const components = await addKept({ sheet: { axis: "components" } });
     const security = await addKept({ sheet: { axis: "security", tags: ["release", "lwc"] } });
     await addKept({ sheet: { tags: ["lwc-tools"] } });
-    const french = await addKept({ sourceKey: "fr-feed", item: { lang: "en" }, decidedAt: daysAgo(3) });
+    const french = await addKept({ sourceKey: "en-feed", item: { lang: "fr" }, decidedAt: daysAgo(3) });
     const old = await addKept({ decidedAt: daysAgo(40) });
 
     expect(ids(await listPublicItems(db, { packId: PACK, page: 1, axis: "security" }))).toEqual([security]);
@@ -197,12 +197,12 @@ describe("listPublicItems", () => {
   });
 
   it("combines the filters", async () => {
-    const match = await addKept({ sourceKey: "fr-feed", decidedAt: daysAgo(3), sheet: { axis: "security", tags: ["lwc"] } });
+    const match = await addKept({ sourceKey: "fr-feed", item: { lang: "fr" }, decidedAt: daysAgo(3), sheet: { axis: "security", tags: ["lwc"] } });
     // Each of these misses exactly one filter.
     await addKept({ sourceKey: "en-feed", decidedAt: daysAgo(3), sheet: { axis: "security", tags: ["lwc"] } });
-    await addKept({ sourceKey: "fr-feed", decidedAt: daysAgo(40), sheet: { axis: "security", tags: ["lwc"] } });
-    await addKept({ sourceKey: "fr-feed", decidedAt: daysAgo(3), sheet: { axis: "components", tags: ["lwc"] } });
-    await addKept({ sourceKey: "fr-feed", decidedAt: daysAgo(3), sheet: { axis: "security", tags: ["apex"] } });
+    await addKept({ sourceKey: "fr-feed", item: { lang: "fr" }, decidedAt: daysAgo(40), sheet: { axis: "security", tags: ["lwc"] } });
+    await addKept({ sourceKey: "fr-feed", item: { lang: "fr" }, decidedAt: daysAgo(3), sheet: { axis: "components", tags: ["lwc"] } });
+    await addKept({ sourceKey: "fr-feed", item: { lang: "fr" }, decidedAt: daysAgo(3), sheet: { axis: "security", tags: ["apex"] } });
 
     const result = await listPublicItems(db, {
       packId: PACK,

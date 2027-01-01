@@ -147,6 +147,38 @@ describe("runCollect", () => {
     expect(row.urlHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("stores the language of the text, else the one of the source, and sorts the item the same", async () => {
+    const entries = [
+      entry("doubt", { title: "LWC", excerpt: "" }),
+      entry("english", { title: "How to test your LWC component with the new tools", excerpt: "" }),
+      entry("french", { title: "Comment tester vos composants LWC avec les nouveaux outils", excerpt: "" }),
+    ];
+    await collect([makePack("sf", [makeSource("a", { lang: "en" })]), makePack("web", [makeSource("a", { lang: "fr" })])], fixed(entries));
+
+    const rows = await db.select().from(items).orderBy(items.packId, items.url);
+    expect(rows.map((row) => [row.packId, row.lang, row.state, row.matchedTerms])).toEqual([
+      ["sf", "en", "new", ["lwc"]],
+      ["sf", "en", "new", ["lwc"]],
+      ["sf", "fr", "new", ["lwc"]],
+      ["web", "fr", "new", ["lwc"]],
+      ["web", "en", "new", ["lwc"]],
+      ["web", "fr", "new", ["lwc"]],
+    ]);
+  });
+
+  it("keeps the language a member chose when a source gives the link afterwards", async () => {
+    await syncPacks(db, single(), NOW);
+    const title = "Comment tester vos composants LWC avec les nouveaux outils";
+    await addManualItem(
+      db,
+      { url: "https://ex.com/a", title, sourceLabel: "LinkedIn", lang: "en", pack: "sf", axis: null },
+      { userId: await addUser(db, "alice"), now: daysAgo(1) },
+    );
+    await collect(single(), fixed([entry("a", { title, excerpt: "" })]));
+
+    expect(await db.select().from(items)).toEqual([expect.objectContaining({ lang: "en", sourceId: "sf/manual" })]);
+  });
+
   it("stores the format the connector gives, else the one the link tells", async () => {
     await collect(
       single({ filter: "all" }),

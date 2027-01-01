@@ -177,7 +177,7 @@ function keptItems(report: Report, { locale, words }: Options): ReportBlock[] {
       columns: [
         { name: t("itemTitle") },
         { name: t("source") },
-        { name: t("sourceLang") },
+        { name: t("itemLang") },
         { name: t("date") },
         { name: t("axis") },
         { name: t("impact") },
@@ -186,7 +186,7 @@ function keptItems(report: Report, { locale, words }: Options): ReportBlock[] {
       rows: kept.map((item) => [
         link(item),
         item.sourceName,
-        sheet(`langs.${item.sourceLang}`),
+        sheet(`langs.${item.lang}`),
         formatDate(item.date, locale),
         nameOf(item.axis),
         sheet(`impacts.${item.impact}`),
