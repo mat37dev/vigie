@@ -513,6 +513,10 @@
     },
     "failed": "The review could not be saved. Reload the page and try again."
   },
+  "ReviewNotice": {
+    "requested": "Review requested by {name}: **{title}**\n{url}",
+    "answered": "Review done by {name}: **{title}**\n{url}"
+  },
   "Sources": {
     "title": "Source health",
     "lastCollection": "Last collection: {date}",

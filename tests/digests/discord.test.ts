@@ -4,21 +4,12 @@ import type { SessionUser } from "@/auth/session";
 import type { Db } from "@/db/client";
 import { packs } from "@/db/schema";
 import { saveDigestCommand, startDigestCommand } from "@/digests/commands";
-import {
-  announceDigest,
-  type DigestAnnouncement,
-  discordWebhookVariable,
-  type DiscordDeps,
-  escapeDiscord,
-  parseDiscordWebhookUrl,
-} from "@/digests/discord";
+import { announceDigest, type DigestAnnouncement, type DiscordDeps } from "@/digests/discord";
 import { getPublishedDigest } from "@/digests/queries";
 import { closeTestDb, createTestDb } from "../helpers/db";
+import { fakeFetch, WEBHOOK, webhookDeps } from "../helpers/discord";
 import { addPack, addUser } from "../helpers/inbox";
 import { makePack } from "../helpers/packs";
-
-const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/s3cr3t-T0ken_abc";
-const TOKEN = "s3cr3t-T0ken_abc";
 
 const announcement: DigestAnnouncement = {
   packId: "design-web",
@@ -28,64 +19,14 @@ const announcement: DigestAnnouncement = {
   path: "/fr/packs/design-web/digests/2026-12-07-fr",
 };
 
-type Call = { url: string; init: RequestInit };
-
-/** A fake fetch that records each call and answers with `answer`. */
-function fakeFetch(answer: (call: Call) => Promise<Response> | Response = () => new Response(null, { status: 204 })) {
-  const calls: Call[] = [];
-  const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-    const call = { url: String(url), init: init ?? {} };
-    calls.push(call);
-    return answer(call);
-  }) as unknown as typeof globalThis.fetch;
-  return { fetch, calls };
-}
-
-function deps(overrides: Partial<DiscordDeps> = {}): DiscordDeps & { lines: string[] } {
-  const lines: string[] = [];
+function deps(overrides: Partial<DiscordDeps> = {}): DiscordDeps {
   return {
-    env: { DISCORD_WEBHOOK_URL_DESIGN_WEB: WEBHOOK },
-    fetch: fakeFetch().fetch,
-    log: (line) => lines.push(line),
+    ...webhookDeps(),
     origin: "https://vigie.example.org",
     message: (lang, { title, pack, url }) => `[${lang}] ${pack}: ${title} ${url}`,
-    lines,
     ...overrides,
   };
 }
-
-describe("the webhook configuration", () => {
-  it("is one variable per pack, named after its id", () => {
-    expect(discordWebhookVariable("design-web")).toBe("DISCORD_WEBHOOK_URL_DESIGN_WEB");
-    expect(discordWebhookVariable("salesforce")).toBe("DISCORD_WEBHOOK_URL_SALESFORCE");
-  });
-
-  it("accepts Discord webhook addresses only", () => {
-    expect(parseDiscordWebhookUrl(WEBHOOK)).toBe(WEBHOOK);
-    expect(parseDiscordWebhookUrl(` ${WEBHOOK.replace("discord.com", "discordapp.com")} `)).toBe(WEBHOOK.replace("discord.com", "discordapp.com"));
-    for (const value of [
-      WEBHOOK.replace("https:", "http:"),
-      WEBHOOK.replace("discord.com", "discord.com.evil.example"),
-      WEBHOOK.replace("discord.com", "evil.example"),
-      WEBHOOK.replace("discord.com", "discord.com:8443"),
-      WEBHOOK.replace("https://", "https://user:pw@"),
-      "https://discord.com/api/users/@me",
-      "https://discord.com/api/webhooks/123",
-      "not a url",
-      "",
-    ]) {
-      expect(parseDiscordWebhookUrl(value), value).toBeNull();
-    }
-  });
-});
-
-describe("escapeDiscord", () => {
-  it("escapes Discord's inline marks and keeps the text on one line", () => {
-    expect(escapeDiscord("a *b* _c_ `d` ~~e~~ ||f|| [g](h) <@1>\nnext")).toBe(
-      "a \\*b\\* \\_c\\_ \\`d\\` \\~\\~e\\~\\~ \\|\\|f\\|\\| \\[g\\](h) \\<@1\\> next",
-    );
-  });
-});
 
 describe("announceDigest", () => {
   it("posts the title, the pack and the link, with mentions disabled and a time limit", async () => {
@@ -103,53 +44,12 @@ describe("announceDigest", () => {
     });
   });
 
-  it("does nothing for a pack without a webhook", async () => {
-    const { fetch, calls } = fakeFetch();
-    const d = deps({ fetch, env: { DISCORD_WEBHOOK_URL_SALESFORCE: WEBHOOK } });
+  it("says in the log that the message of a digest failed", async () => {
+    const lines: string[] = [];
+    const { fetch } = fakeFetch(() => new Response("nope", { status: 404 }));
 
-    expect(await announceDigest(d, announcement)).toBe("off");
-    expect(calls).toHaveLength(0);
-    expect(d.lines).toEqual([]);
-  });
-
-  it("ignores an address that is not a Discord webhook, and says so without writing it", async () => {
-    const { fetch, calls } = fakeFetch();
-    const d = deps({ fetch, env: { DISCORD_WEBHOOK_URL_DESIGN_WEB: "https://evil.example/api/webhooks/1/leak-me" } });
-
-    expect(await announceDigest(d, announcement)).toBe("off");
-    expect(calls).toHaveLength(0);
-    expect(d.lines).toEqual(["[discord] DISCORD_WEBHOOK_URL_DESIGN_WEB is not a Discord webhook address: ignored"]);
-    expect(d.lines.join("\n")).not.toContain("leak-me");
-  });
-
-  it("reports a refused message and a network failure, never writing the address or its token", async () => {
-    const refused = deps({ fetch: fakeFetch(() => new Response("nope", { status: 404 })).fetch });
-    expect(await announceDigest(refused, announcement)).toBe("failed");
-    expect(refused.lines).toEqual(["[discord] the message for a digest of design-web was refused: HTTP 404"]);
-
-    const broken = deps({
-      fetch: fakeFetch(() => {
-        throw new TypeError(`fetch failed for ${WEBHOOK} (token ${TOKEN})`);
-      }).fetch,
-    });
-    expect(await announceDigest(broken, announcement)).toBe("failed");
-    expect(broken.lines).toHaveLength(1);
-    expect(broken.lines[0]).toContain("TypeError");
-    expect(broken.lines[0]).not.toContain(TOKEN);
-    expect(broken.lines[0]).not.toContain("api/webhooks/123456789012345678");
-  });
-
-  it("gives up after the time limit", async () => {
-    const hanging = fakeFetch(
-      ({ init }) =>
-        new Promise<Response>((_resolve, reject) => {
-          init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-        }),
-    );
-    const d = deps({ fetch: hanging.fetch, timeoutMs: 20 });
-
-    expect(await announceDigest(d, announcement)).toBe("failed");
-    expect(d.lines[0]).toMatch(/could not be sent: TimeoutError/);
+    expect(await announceDigest(deps({ fetch, log: (line) => lines.push(line) }), announcement)).toBe("failed");
+    expect(lines).toEqual(["[discord] the message for a digest of design-web was refused: HTTP 404"]);
   });
 });
 

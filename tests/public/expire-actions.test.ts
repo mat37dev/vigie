@@ -53,6 +53,8 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT ${path}`);
   },
 }));
+// What runs after the response, a Discord message, changes nothing public.
+vi.mock("next/server", () => ({ after: () => undefined }));
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key }));
 
 const PACK = "salesforce";

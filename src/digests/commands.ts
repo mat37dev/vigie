@@ -1,9 +1,10 @@
+import type { AnnounceOutcome } from "@/discord/webhook";
 import type { CommandDeps } from "@/inbox/commands";
 import { localized } from "@/inbox/format";
 import { parseItemId } from "@/inbox/params";
 import { parsePackId, publicItemPath } from "@/public/params";
 import { getPublicPack } from "@/public/queries";
-import type { AnnounceOutcome, DigestAnnouncement } from "./discord";
+import type { DigestAnnouncement } from "./discord";
 import type { DigestErrors, DigestLang } from "./fields";
 import { parseDigest, parseDigestLang, type RawDigestInput } from "./input";
 import { groupByAxis, prefillBody, prefillItemIds, type PrefillTexts } from "./prefill";
