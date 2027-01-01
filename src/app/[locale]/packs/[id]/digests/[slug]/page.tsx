@@ -7,6 +7,7 @@ import { MarkdownText } from "@/components/markdown-text";
 import { LangBadge } from "@/components/lang-badge";
 import { PublicCitedItems } from "@/components/public-cited-items";
 import { PublicHeader } from "@/components/public-header";
+import { SharePage } from "@/components/share-page";
 import { pageFrame, pageTitle } from "@/components/ui";
 import { publicDigestPath, publicDigestsPath } from "@/digests/paths";
 import { formatWeek } from "@/digests/week";
@@ -94,6 +95,9 @@ async function DigestContent({ params }: Props) {
               </span>
             ) : null}
           </p>
+          <div lang={locale} className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <SharePage locale={locale} path={publicDigestPath(locale, digest.pack.id, digest.week, digest.lang)} title={digest.title} />
+          </div>
         </header>
 
         <MarkdownText body={digest.body} />

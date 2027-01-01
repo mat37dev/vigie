@@ -207,6 +207,8 @@ Each pack has an RSS 2.0 feed, `/<locale>/packs/<pack>/feed.xml`, linked from th
 
 Each page has a title, a description and Open Graph tags, so a shared link shows a preview. Their absolute addresses use `SITE_URL`, or `BETTER_AUTH_URL` when it is not set.
 
+The page of an item, an article or a digest has a "Share" button. It opens the share sheet of the browser with the title and the canonical address of the page, and nothing else; where there is none, as on a site served without HTTPS, it copies the address, or shows it when the browser refuses the copy. No third-party service is involved.
+
 The home page, the news page of a pack, each article and each digest also have a preview image, shown as a large card: `/preview.png` after the address of the page, with the title, the name of the pack and the colours of the site, never the text of an article or an excerpt. A draft has none. An image is drawn once and kept for a month; a corrected title gives a new one, and an article or a digest that is withdrawn loses its own at once. A chat tool or a social network keeps its own copy for as long as it likes. Characters the fonts do not have (emoji, other scripts) are left out of the image; its alternative text keeps them.
 
 `/sitemap.xml` lists the public pages in both languages, each with its address in the other one: the home page, the method page, every page of the packs still in the pack files (the decision page only once there is a decision), their kept items, and their published articles and digests. An archived pack is left out with everything it holds, as on the home page. `/robots.txt` points to it and keeps crawlers out of the member area, the sign-in page and the API. Both are written at request time, with the same origin as the shared links.

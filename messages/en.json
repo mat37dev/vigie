@@ -115,6 +115,11 @@
       "digest": "Digest"
     }
   },
+  "Share": {
+    "share": "Share",
+    "copied": "Link copied.",
+    "refused": "Your browser did not allow the copy. Here is the link:"
+  },
   "PublicMethod": {
     "metaTitle": "{name}: method and sources · Vigie",
     "metaDescription": "The question, the axes and the sources of the {name} watch, with the share of each source's items that was kept.",

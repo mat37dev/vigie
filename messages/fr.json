@@ -115,6 +115,11 @@
       "digest": "Synthèse"
     }
   },
+  "Share": {
+    "share": "Partager",
+    "copied": "Lien copié.",
+    "refused": "Votre navigateur n'a pas permis la copie. Voici le lien :"
+  },
   "PublicMethod": {
     "metaTitle": "{name} : méthode et sources · Vigie",
     "metaDescription": "La question, les axes et les sources de la veille {name}, avec la part des articles de chaque source qui a été gardée.",

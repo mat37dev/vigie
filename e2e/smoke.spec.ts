@@ -345,6 +345,42 @@ test("a visitor reads a pack's news, with the official feed, then its selection 
   await expect(page.getByRole("link", { name: second, exact: true })).toBeVisible();
 });
 
+test("the share button of an item copies its canonical address, or shows it when the copy is refused", async () => {
+  await page.goto("/fr/packs/smoke/selection");
+  const path = await page.getByRole("link", { name: second, exact: true }).getAttribute("href");
+  await page.goto(`${path}?utm_source=mail`);
+  const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+  expect(canonical).toMatch(/^http.*\/fr\/items\/\d+$/);
+
+  // A browser without a share sheet, whose clipboard answers, then refuses.
+  await page.evaluate(() => {
+    const copied: string[] = [];
+    Object.assign(window, { copied });
+    Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text: string) => (copied.length === 0 ? void copied.push(text) : Promise.reject(new Error("refused"))) },
+    });
+  });
+  const share = page.getByRole("button", { name: fr.Share.share, exact: true });
+  await share.click();
+  await expect(page.getByRole("status").filter({ hasText: fr.Share.copied })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual([canonical]);
+
+  await share.click();
+  const field = page.getByRole("textbox", { name: fr.Share.refused });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(canonical!);
+  await expect(page.getByText(fr.Share.copied)).toHaveCount(0);
+
+  // Next.js keeps the page it leaves, with its state: what the click gave is not for the next visit.
+  await page.locator("[data-pack]:visible").click();
+  await expect(page).toHaveURL(/\/fr\/packs\/smoke$/);
+  await page.goBack();
+  await expect(share).toBeVisible();
+  await expect(field).toHaveCount(0);
+});
+
 test("the decision tab leads from the question to a draft decision, without the evidence that is not public", async () => {
   await page.goto("/fr/packs/smoke/method");
   await expect(page.locator("[data-pack-question]")).toHaveText("La fumée monte-t-elle ?");
