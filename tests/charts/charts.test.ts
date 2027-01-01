@@ -222,24 +222,68 @@ describe("FunnelChart", () => {
 });
 
 describe("RisingList", () => {
-  it("lists the rising terms with their counts", () => {
-    const out = html(
+  const week = (count: number | null, index: number) => ({ from: `2026-12-0${index + 1}`, to: `2026-12-1${index}`, count });
+  const list = (weeks: Array<number | null>) =>
+    html(
       createElement(RisingList, {
-        terms: [{ term: "Agentforce", current: 12, previous: 3 }],
-        countLabel: (term: { current: number; previous: number }) => `${term.current} this week, ${term.previous} before`,
+        terms: [{ term: "Agentforce", current: 12, previous: 3, weeks: weeks.map(week) }],
+        countLabel: (term) => `${term.current} this week, ${term.previous} before`,
+        weeksLabel: (term) => `${term.term} per week`,
+        weekText: ({ from, count }) => `${from}: ${count ?? "no data"}`,
+        note: "Each bar is a week.",
+        missingNote: "Dashes: no data.",
         emptyText: "Nothing stands out this week.",
       }),
     );
+
+  it("lists the rising terms with their counts", () => {
+    const out = list([0, 3, 12]);
 
     expect(out).toContain("Agentforce");
     expect(out).toContain("12 this week, 3 before");
   });
 
+  it("draws the weeks of a term, each with its value and its tooltip, under a name that says them", () => {
+    const out = list([0, 3, 12]);
+
+    expect(out).toMatch(/role="img"[^>]*aria-label="Agentforce per week"/);
+    expect([...out.matchAll(/<rect data-value="(\d+)"/g)].map((match) => match[1])).toEqual(["3", "12"]);
+    for (const text of ["0", "3", "12"]) expect(out).toContain(`>${text}</text>`);
+    expect(out).toContain("<title>2026-12-02: 3</title>");
+    expect(out).toContain("Each bar is a week.");
+  });
+
+  it("draws a week without data as a dash, not as a zero, and says what the dash means", () => {
+    const out = list([null, 0, 12]);
+
+    expect(out.match(/data-missing/g)).toHaveLength(1);
+    expect(out).toMatch(/data-missing="true"><title>[^<]*<\/title><rect data-hit[^>]*><\/rect><line x1="6" x2="14"[^>]*><\/line><\/g>/);
+    expect(out.match(/>0<\/text>/g)).toHaveLength(1);
+    expect(out).toContain("<title>2026-12-01: no data</title>");
+    expect(out).toContain("Dashes: no data.");
+    expect(list([0, 3, 12])).not.toContain("Dashes: no data.");
+  });
+
+  it("keeps a small count visible beside a large one", () => {
+    expect(list([1, 3, 400])).toMatch(/<rect data-value="1"[^>]*height="2"/);
+  });
+
   it("says when nothing rises", () => {
-    const out = html(createElement(RisingList, { terms: [], countLabel: () => "", emptyText: "Nothing stands out this week." }));
+    const out = html(
+      createElement(RisingList, {
+        terms: [],
+        countLabel: () => "",
+        weeksLabel: () => "",
+        weekText: () => "",
+        note: "Each bar is a week.",
+        missingNote: "",
+        emptyText: "Nothing stands out this week.",
+      }),
+    );
 
     expect(out).toContain("Nothing stands out this week.");
     expect(out).not.toContain("<li");
+    expect(out).not.toContain("Each bar is a week.");
   });
 });
 

@@ -2,6 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { tidyItems } from "@/collect/tidy";
 import type { Db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { collectRuns, packs, sources } from "@/db/schema";
@@ -160,7 +161,39 @@ describe("getPackStats", () => {
 
     // Same rise and count: by name.
     expect(rising.map((entry) => entry.term)).toEqual(["component", "lwc"]);
-    expect(rising[1]).toEqual({ term: "lwc", current: 3, previous: 0 });
+    expect(rising[1]).toMatchObject({ term: "lwc", current: 3, previous: 0 });
+  });
+});
+
+describe("the past weeks of a rising term", () => {
+  const lwc = async () => (await statsOver(7)).rising.find((entry) => entry.term === "lwc")?.weeks.map((week) => week.count);
+
+  it("count the titles past the filter of each week, whatever the window, and none before the collection", async () => {
+    await add({ title: "First post", collectedAt: daysAgo(40) });
+    for (let index = 0; index < 3; index += 1) await add({ title: "LWC news" });
+    await add({ title: "LWC", collectedAt: daysAgo(16) });
+    await add({ title: "LWC", collectedAt: daysAgo(30) });
+    await add({ title: "LWC", collectedAt: daysAgo(30), state: "filtered" });
+    await add({ title: "LWC", collectedAt: daysAgo(30) }, "other");
+
+    expect(await lwc()).toEqual([null, null, null, 1, 0, 1, 0, 3]);
+  });
+
+  it("do not fade: an item sorted or expired since still counts, and the purge takes none of them", async () => {
+    await add({ title: "First post", collectedAt: daysAgo(80), state: "retained", decidedAt: daysAgo(80) });
+    for (let index = 0; index < 3; index += 1) await add({ title: "LWC news" });
+    await add({ title: "LWC", collectedAt: daysAgo(50), state: "expired", decidedAt: daysAgo(1) });
+    await add({ title: "LWC", collectedAt: daysAgo(50), state: "discarded", decidedAt: daysAgo(49) });
+    await add({ title: "LWC", collectedAt: daysAgo(50), state: "retained", decidedAt: daysAgo(49) });
+    await add({ title: "LWC", collectedAt: daysAgo(50) });
+    await add({ title: "LWC", collectedAt: daysAgo(50), state: "filtered" });
+    const before = await lwc();
+    expect(before).toEqual([4, 0, 0, 0, 0, 0, 0, 3]);
+
+    // 45 days later, both limits have passed for the items of the oldest week: one expires, the filtered one goes.
+    const tidied = await tidyItems(db, new Date(NOW.getTime() + 45 * DAY));
+    expect(tidied).toMatchObject({ filteredDeleted: 1, expired: 1 });
+    expect(await lwc()).toEqual(before);
   });
 });
 

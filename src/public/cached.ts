@@ -46,7 +46,7 @@ export async function cachedHome(today: string): Promise<{ totals: Awaited<Retur
     getSiteTotals(db),
     listFirstCollected(db, followed.map((pack) => pack.id)),
   ]);
-  // One window per pack: the funnel covers 30 days, and the rising terms read the last two weeks whatever the window.
+  // One window per pack: the funnel covers 30 days, and the rising terms read the last eight weeks whatever the window.
   const packs = await Promise.all(
     cards.map(async ({ pack, featured, feed }) => ({
       packId: pack.id,

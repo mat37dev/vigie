@@ -5,8 +5,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { FunnelChart } from "@/components/charts/funnel-chart";
 import { NotEnoughData } from "@/components/charts/not-enough-data";
-import { RisingList } from "@/components/charts/rising-list";
 import { HomeFeedList } from "@/components/home-feed-list";
+import { RisingTerms } from "@/components/pack-charts";
 import { PublicHeader } from "@/components/public-header";
 import { button, pageFrame } from "@/components/ui";
 import { formatDate, formatDateTime, localized } from "@/inbox/format";
@@ -26,7 +26,6 @@ import {
 } from "@/public/params";
 import { homePreview } from "@/public/preview";
 import { MIN_DAYS_OF_DATA, type PackStats } from "@/stats/queries";
-import { RISING_MIN_DAYS } from "@/stats/rising";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -254,7 +253,7 @@ async function PackCard({ locale, card }: { locale: string; card: HomeCard }) {
   );
 }
 
-async function PackRising({
+function PackRising({
   locale,
   card,
   stats,
@@ -263,21 +262,12 @@ async function PackRising({
   card: HomeCard;
   stats: Pick<PackStats, "rising" | "risingReady">;
 }) {
-  const t = await getTranslations({ locale, namespace: "Charts" });
   return (
     <div data-chart="rising">
       <h3 className="mt-0 mb-2 font-sans text-base font-bold tracking-normal">
         {localized(card.pack.config.name, locale)}
       </h3>
-      {stats.risingReady ? (
-        <RisingList
-          terms={stats.rising}
-          countLabel={(term) => t("risingCount", { current: term.current, previous: term.previous })}
-          emptyText={t("risingEmpty")}
-        />
-      ) : (
-        <NotEnoughData text={t("notEnough", { days: RISING_MIN_DAYS })} />
-      )}
+      <RisingTerms locale={locale} stats={stats} />
     </div>
   );
 }
