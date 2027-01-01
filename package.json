@@ -16,6 +16,7 @@
     "packs:check": "tsx scripts/packs-check.ts",
     "packs:refilter": "tsx scripts/packs-refilter.ts",
     "items:rehash": "tsx scripts/items-rehash.ts",
+    "items:relang": "tsx scripts/items-relang.ts",
     "collect": "tsx scripts/collect.ts",
     "collect:schedule": "tsx scripts/scheduler.ts",
     "user:create": "tsx scripts/create-user.ts",

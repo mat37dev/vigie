@@ -3,9 +3,9 @@ import { parseSearch } from "@/inbox/search";
 import type { SourceConfig } from "@/packs/schema";
 import { TAG_MAX_LENGTH, TAG_PATTERN } from "@/sheets/fields";
 
-/** The languages a source can be written in, as the language filter offers them. */
-export const SOURCE_LANGS = ["fr", "en"] as const satisfies readonly SourceConfig["lang"][];
-export type SourceLang = (typeof SOURCE_LANGS)[number];
+/** The languages an item can be written in, as the language filter offers them. */
+export const ITEM_LANGS = ["fr", "en"] as const satisfies readonly SourceConfig["lang"][];
+export type ItemLang = (typeof ITEM_LANGS)[number];
 
 /** The periods of the period filter, on the date the item was kept. Without one, every date is shown. */
 export const RETAINED_PERIODS = ["7d", "30d"] as const;
@@ -23,8 +23,8 @@ export type RetainedFilters = {
   /** One of the pack's axis ids. */
   axis?: string;
   tag?: string;
-  /** The language of the item's source. */
-  lang?: SourceLang;
+  /** The language of the item. */
+  lang?: ItemLang;
   /** Handle of the member who wrote the sheet, in lower case. */
   author?: string;
   period?: RetainedPeriod;
@@ -48,9 +48,9 @@ export function parseTag(value: unknown): string | undefined {
   return typeof value === "string" && value.length <= TAG_MAX_LENGTH && TAG_PATTERN.test(value) ? value : undefined;
 }
 
-/** A source language, or undefined. */
-export function parseLang(value: unknown): SourceLang | undefined {
-  return SOURCE_LANGS.find((lang) => lang === value);
+/** An item language, or undefined. */
+export function parseLang(value: unknown): ItemLang | undefined {
+  return ITEM_LANGS.find((lang) => lang === value);
 }
 
 /** The handle of a member, in lower case; handles are compared ignoring case. Undefined for anyone else. */

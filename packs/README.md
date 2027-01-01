@@ -186,7 +186,7 @@ The file has a single key, `sources`, holding a list (which may be empty). Sourc
 | `name` | string | yes | display | Name of the source, shown on the items and on the sources page. |
 | `type` | `rss`, `sec-filings`, `stock-move` or `hn-search` | yes | behaviour | What the source is and how it is read. See [Source types](#source-types). |
 | `url` | string | for `rss` only | behaviour | Feed URL, `http` or `https`. Redirects are followed. The other types build their address from their own fields and reject a `url`. |
-| `lang` | `fr` or `en` | yes | descriptive | Language of the source. It is stored on its items and `packs:check` counts the French sources that answered; it does not change how entries are filtered. |
+| `lang` | `fr` or `en` | yes | descriptive | Language of the source. Its items take it when their text does not tell theirs (see [The language of an item](#the-language-of-an-item)), and `packs:check` counts the French sources that answered; it does not change how entries are filtered. |
 | `category` | see below | yes | descriptive | Kind of source. `packs:check` counts the distinct categories among the sources that answered. |
 | `method` | `push` or `pull` | yes | descriptive | How the source reaches you. It does not change how the feed is fetched. |
 | `owner` | string | yes | behaviour | GitHub login of the member who looks after the source: letters, digits and single hyphens, 1 to 39 characters. See [Owners](#owners). |
@@ -381,6 +381,40 @@ A story without a title or an id is skipped and counted as dropped; an answer th
 
 Of an item the collector keeps the title, the link, the date, the source and this short excerpt. The excerpt is private.
 
+### The language of an item
+
+Each item is French or English. The language is read from its title and its excerpt, by the small words of each language ("comment", "les", "d'un"; "how", "the", "don't"), and nothing is sent to a service. It decides what the language filters, the French and English chart and the report say; it does not change how entries are filtered.
+
+In doubt, the item takes the `lang` of its source. That is the case when:
+
+- the text has too few of these words: a version number, a product name, "Salesforce acquires Momentum";
+- it mixes the two languages, or its title and its excerpt are not in the same one;
+- it is in a third language.
+
+An item added by hand keeps the language the member chose.
+
+```
+npm run items:relang
+npm run items:relang -- --apply
+```
+
+`items:relang` reads the language of the stored items again, in every pack and every state. It is a dry run: add `--apply` to write the changes, all together in one transaction. Running it again changes nothing.
+
+```
+en → fr (1)
+source                 title
+home-gardening/alerts  Comment pailler vos massifs avant l'hiver
+
+fr → en (0)
+  none
+
+2509 items examined, 1 would change language, 214 whose text does not tell
+Nothing was written. To write these changes, run: npm run items:relang -- --apply
+```
+
+- Only the language is written. The items added by hand are not examined.
+- The excerpt of an old item may be gone (see the limits below): its title alone is then read, and in doubt the item keeps the language it has.
+
 ### Limits
 
 | Limit | Value |
@@ -492,7 +526,7 @@ The collector copies the pack files into the database before every run, so the f
 
 | Change | What happens |
 |---|---|
-| Edit the `name`, `url`, `cik`, `forms`, `symbol`, `threshold`, `query`, `points`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with. |
+| Edit the `name`, `url`, `cik`, `forms`, `symbol`, `threshold`, `query`, `points`, `lang`, `category`, `method`, `owner` or `filter` of a source | Applied at the next run. Items already stored follow the new `name` and `owner` of their source; they keep the language they were collected with, until `items:relang` is run. |
 | Rename a source `id` | The new id is a new source with no history; the old one is marked removed. Items stay attached to the old source. As both feeds return the same addresses, nothing is stored twice. |
 | Remove a source from `sources.yml` | It is marked removed: no longer fetched, shown as removed on the sources page and in the [log of the readjustments](#readjustments). Its items stay in the inbox. |
 | Add it back with the same `id` | The same source returns, with its history. The age limit counts from its last successful run before it was removed, so what it published meanwhile is collected, within the 50 most recent entries. |

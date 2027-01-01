@@ -6,7 +6,7 @@ import { type Evidence, resolveEvidence } from "@/decision/queries";
 import type { DigestLang } from "@/digests/fields";
 import { getPublishedDigest, listPublishedDigests } from "@/digests/queries";
 import { startOfDay } from "@/digests/week";
-import type { SourceLang } from "@/retained/params";
+import type { ItemLang } from "@/retained/params";
 import { listRetainedTags } from "@/retained/queries";
 import { getReadjustmentLog, type ReadjustmentLogEntry } from "@/sources/readjustment-log";
 import { getPackStats, getSiteTotals, listFirstCollected, type PackStats, type StatsWindow } from "@/stats/queries";
@@ -102,7 +102,7 @@ export async function cachedShowcase(packId: string, page: number, axis: string 
 }
 
 /** The filter of a cached page of the selection: one at most. `since` is the first day kept. */
-export type SelectionFilter = { axis: string } | { tag: string } | { lang: SourceLang } | { since: string } | null;
+export type SelectionFilter = { axis: string } | { tag: string } | { lang: ItemLang } | { since: string } | null;
 
 /** A page of the selection of a pack, whole or with one filter. */
 export async function cachedSelection(packId: string, page: number, filter: SelectionFilter) {

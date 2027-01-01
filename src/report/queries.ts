@@ -4,8 +4,7 @@ import type { Db } from "@/db/client";
 import { type Impact, items, itemSheets, type SheetLang, sources } from "@/db/schema";
 import { type PackSummary, sourceName } from "@/inbox/queries";
 import { todayIn } from "@/public/calendar";
-import type { SourceLang } from "@/retained/params";
-import { sourceLang } from "@/retained/queries";
+import type { ItemLang } from "@/retained/params";
 import { sheetScore } from "@/sheets/fields";
 import { listReadjustment, type ReadjustmentRow, sortReadjustment } from "@/sources/readjustment";
 import { getReadjustmentLog, type ReadjustmentLogEntry } from "@/sources/readjustment-log";
@@ -25,7 +24,7 @@ export type KeptItem = {
   title: string;
   url: string;
   sourceName: string;
-  sourceLang: SourceLang;
+  lang: ItemLang;
   /** The date of publication, or of the collection when the feed gave none. */
   date: Date;
   decidedAt: Date | null;
@@ -65,7 +64,7 @@ async function listKept(db: Db, packId: string, period: DayPeriod): Promise<Kept
       title: items.title,
       url: items.url,
       sourceName: sourceName(),
-      sourceLang: sourceLang(),
+      lang: items.lang,
       publishedAt: items.publishedAt,
       collectedAt: items.collectedAt,
       decidedAt: items.decidedAt,

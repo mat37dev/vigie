@@ -6,8 +6,7 @@ import { items, itemSheets, packs, sources, type Impact, type SheetLang } from "
 import { sourceName } from "@/inbox/queries";
 import { foldedSql, likePattern } from "@/inbox/search";
 import type { PackConfig, SourceConfig } from "@/packs/schema";
-import type { SourceLang } from "@/retained/params";
-import { sourceLang } from "@/retained/queries";
+import type { ItemLang } from "@/retained/params";
 import { sheetScore, type Criterion } from "@/sheets/fields";
 import { firstName } from "./members";
 import { HYPHENS, publicSearchWords } from "./search";
@@ -38,7 +37,7 @@ export type PublicItem = {
   url: string;
   /** The source's name, or the one typed by the member who added the item by hand. */
   sourceName: string;
-  sourceLang: SourceLang;
+  lang: ItemLang;
   format: ItemFormat;
   publishedAt: Date | null;
   collectedAt: Date;
@@ -59,7 +58,7 @@ export type PublicItemsQuery = {
   page: number;
   axis?: string;
   tag?: string;
-  lang?: SourceLang;
+  lang?: ItemLang;
   /** Keeps the items kept at or after this date. */
   since?: Date;
   /** Words to find, all of them, in what the list shows of an item. */
@@ -110,7 +109,7 @@ export function matchesPublicSearch(search: string | undefined): SQL | undefined
 
 /**
  * The retained items of a pack with their sheet, the decision most recently made first, 20 per page. The
- * filters combine: the sheet's axis, one of its tags, the language of the item's source, the earliest
+ * filters combine: the sheet's axis, one of its tags, its language, the earliest
  * decision date and the words of a search.
  *
  * `total` counts the items that match the filters, before pagination; `packTotal` counts every retained item
@@ -129,7 +128,7 @@ export async function listPublicItems(
     retained,
     opts.axis === undefined ? undefined : eq(itemSheets.axis, opts.axis),
     opts.tag === undefined ? undefined : arrayContains(itemSheets.tags, [opts.tag]),
-    opts.lang === undefined ? undefined : eq(sourceLang(), opts.lang),
+    opts.lang === undefined ? undefined : eq(items.lang, opts.lang),
     opts.since === undefined ? undefined : gte(items.decidedAt, opts.since),
     matchesPublicSearch(opts.search),
   );
@@ -150,7 +149,7 @@ export async function listPublicItems(
         title: items.title,
         url: items.url,
         sourceName: sourceName(),
-        sourceLang: sourceLang(),
+        lang: items.lang,
         format: items.format,
         publishedAt: items.publishedAt,
         collectedAt: items.collectedAt,

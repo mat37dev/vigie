@@ -31,7 +31,7 @@ import {
   type RetainedView,
   receivedQuery,
   retainedPath,
-  SOURCE_LANGS,
+  ITEM_LANGS,
 } from "@/retained/params";
 import { reportPath } from "@/report/paths";
 import { listMembers, listRetained, listRetainedTags, RETAINED_PAGE_SIZE } from "@/retained/queries";
@@ -190,7 +190,7 @@ export default async function RetainedPage({ params, searchParams }: Props) {
                   {t("lang")}
                 </span>
                 <nav className={toggleGroup} aria-labelledby="filter-lang">
-                  {[undefined, ...SOURCE_LANGS].map((lang, index) => (
+                  {[undefined, ...ITEM_LANGS].map((lang, index) => (
                     <Link
                       key={lang ?? "all"}
                       href={retainedPath(locale, { ...view, lang })}
