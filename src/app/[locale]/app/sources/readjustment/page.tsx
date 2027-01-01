@@ -28,13 +28,20 @@ import {
   readjustmentPath,
   sortReadjustment,
 } from "@/sources/readjustment";
+import { formatScore } from "@/sources/sheets";
 import { listTermReadjustment, TERM_MIN_SORTED } from "@/sources/terms";
 
 // Same table look as the source health page, tighter on phones so the rate stays in view.
-const cellBase = "border-b border-line px-2 py-2.5 align-top first:pl-0 sm:px-3";
+const cellLook = "border-b border-line px-2 py-2.5 align-top first:pl-0";
+const cellBase = `${cellLook} sm:px-3`;
 const cell = `${cellBase} text-left`;
 const numCell = `${cellBase} text-right tabular-nums`;
-const headBase = "border-b-2 border-ink px-2 py-2.5 align-bottom text-[0.8125rem] font-bold text-muted first:pl-0 sm:px-3 sm:whitespace-nowrap";
+const headLook = "border-b-2 border-ink px-2 py-2.5 align-bottom text-[0.8125rem] font-bold text-muted first:pl-0";
+const headBase = `${headLook} sm:px-3 sm:whitespace-nowrap`;
+// The table of the counts has eleven columns: its headers wrap and its cells stay tight, so it fits on a computer.
+const countCell = `${cellLook} text-right tabular-nums`;
+/** Under a figure, the number of items or sheets it is worked out from. */
+const standsOn = "block text-[0.8125rem] whitespace-nowrap text-muted";
 const tableTitle = "mt-10 mb-1 text-[1.625rem]";
 const chartTitle = "mt-6 mb-1 text-[1.625rem]";
 const label = "inline-block rounded px-1.5 py-px text-[0.8125rem] whitespace-nowrap";
@@ -52,8 +59,8 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 
 /**
  * The readjustment page of a pack, over the last 30 or 90 days: a chart of the retention rate of each source, then a
- * table with, per source, what was collected, set aside, discarded, kept and expired, and the rate. The lowest rates
- * come first in both, so the sources to replace are on top.
+ * table with, per source, what was collected, set aside, discarded, kept and expired, the rate, and the grades of the
+ * sheets of the kept items. The lowest rates come first in both, so the sources to replace are on top.
  * Two tables follow over the same window: why items were discarded, per source, and the retention rate of each term.
  */
 export default async function ReadjustmentPage({ params, searchParams }: Props) {
@@ -113,6 +120,8 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
     { key: "retained", name: t("retained"), numeric: true },
     { key: "expired", name: t("expired"), numeric: true },
     { key: "rate", name: t("rate"), numeric: true },
+    { key: "score", name: t("score"), numeric: true },
+    { key: "impact", name: t("highImpact"), numeric: true },
   ];
 
   return (
@@ -204,6 +213,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
             )}
           </section>
           <h2 className={tableTitle}>{t("tableTitle")}</h2>
+          <p className="mt-0 mb-3 max-w-measure text-muted">{t("tableIntro")}</p>
         </>
       ) : null}
 
@@ -223,7 +233,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
                       key={column.key}
                       scope="col"
                       aria-sort={current ? (dir === "asc" ? "ascending" : "descending") : undefined}
-                      className={`${headBase} ${column.numeric ? "text-right" : "text-left"}`}
+                      className={`${headLook} ${column.numeric ? "text-right" : "text-left"}`}
                     >
                       <Link
                         href={readjustmentPath(locale, { ...view, sort: column.key, dir: next })}
@@ -240,18 +250,28 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} data-low-yield={row.lowYield ? "true" : undefined}>
-                  <th scope="row" className={`${cell} min-w-32 font-bold wrap-anywhere sm:min-w-44`}>
+                  <th scope="row" className={`${cellLook} min-w-32 text-left font-bold wrap-anywhere sm:min-w-44`}>
                     <span className={row.removedAt ? "text-muted" : undefined}>{nameOf(row)}</span>
                     {marks(row)}
                   </th>
-                  <td className={numCell}>{row.collected}</td>
-                  <td className={numCell}>{row.filtered}</td>
-                  <td className={numCell}>{row.missed}</td>
-                  <td className={numCell}>{row.shared}</td>
-                  <td className={numCell}>{row.discarded}</td>
-                  <td className={numCell}>{row.retained}</td>
-                  <td className={numCell}>{row.expired}</td>
-                  <td className={`${numCell} ${row.lowYield ? "font-bold text-error" : ""}`}>{formatRate(row.rate, locale)}</td>
+                  <td className={countCell}>{row.collected}</td>
+                  <td className={countCell}>{row.filtered}</td>
+                  <td className={countCell}>{row.missed}</td>
+                  <td className={countCell}>{row.shared}</td>
+                  <td className={countCell}>{row.discarded}</td>
+                  <td className={countCell}>{row.retained}</td>
+                  <td className={countCell}>{row.expired}</td>
+                  <td className={`${countCell} ${row.lowYield ? "font-bold text-error" : ""}`}>{formatRate(row.rate, locale)}</td>
+                  <td className={countCell}>
+                    {formatScore(row.score, locale)}
+                    {row.score === null ? null : <span className={standsOn}>{t("scoreCount", { count: row.sheets })}</span>}
+                  </td>
+                  <td className={countCell}>
+                    {formatRate(row.highImpactRate, locale)}
+                    {row.highImpactRate === null ? null : (
+                      <span className={standsOn}>{t("highImpactCount", { high: row.highImpact, count: row.sheets })}</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -346,9 +366,7 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
                   <td className={numCell}>
                     {formatRate(row.rate, locale)}
                     {row.rate === null ? null : (
-                      <span className="block text-[0.8125rem] whitespace-nowrap text-muted">
-                        {t("termRate", { count: row.retained + row.discarded })}
-                      </span>
+                      <span className={standsOn}>{t("termRate", { count: row.retained + row.discarded })}</span>
                     )}
                   </td>
                 </tr>
@@ -375,6 +393,8 @@ export default async function ReadjustmentPage({ params, searchParams }: Props) 
           <li>{t("defDecisions")}</li>
           <li>{t("defExpired", { days: UNSORTED_RETENTION_DAYS })}</li>
           <li>{t("defRate")}</li>
+          <li>{t("defScore")}</li>
+          <li>{t("defHighImpact")}</li>
           <li>{t("defLowYield", { min: LOW_YIELD_MIN_COLLECTED, rate: formatRate(LOW_YIELD_MAX_RATE, locale) })}</li>
           <li>{t("defRemoved")}</li>
           <li>{t("defReasons")}</li>
