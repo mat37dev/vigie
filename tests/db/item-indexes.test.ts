@@ -38,7 +38,7 @@ beforeAll(async () => {
   for (const pack of ["web", "crm"]) {
     await addPack(db, pack, [{ key: "feed", owner: "ada", showcase: true }]);
   }
-  // Two packs over 100 days, one item in four in each state, one in ten without a publication date.
+  // Two packs over 200 days, one item in four in each state, one in ten without a publication date.
   await db.execute(sql`
     insert into items (pack_id, source_id, url, url_hash, title, excerpt, lang, published_at, collected_at, state, decided_by, decided_at)
     select pack, pack || '/feed', 'https://example.com/' || n, 'hash-' || n, 'Post ' || n, 'An excerpt', 'en',
@@ -48,7 +48,7 @@ beforeAll(async () => {
     from (
       select n, now() - n * interval '1 hour' as at, (array['web', 'crm'])[1 + n % 2] as pack,
         (array['new', 'filtered', 'discarded', 'retained'])[1 + (n / 2) % 4] as state
-      from generate_series(1, 2400) as n
+      from generate_series(1, 4800) as n
     ) as generated
   `);
   await db.execute(sql`

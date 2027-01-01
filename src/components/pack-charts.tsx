@@ -40,21 +40,44 @@ async function valueTexts(locale: string) {
 
 const enough = (stats: Pick<PackStats, "daysOfData">) => stats.daysOfData >= MIN_DAYS_OF_DATA;
 
+/**
+ * The rising terms of a pack with their last weeks, without a heading: the home page has one of its own. Every page
+ * that names a rising term shows its weeks, from the same figures.
+ */
+export async function RisingTerms({ locale, stats }: { locale: string; stats: Pick<PackStats, "rising" | "risingReady"> }) {
+  const t = await getTranslations({ locale, namespace: "Charts" });
+  if (!stats.risingReady) {
+    return <NotEnoughData text={t("notEnough", { days: RISING_MIN_DAYS })} />;
+  }
+  return (
+    <RisingList
+      terms={stats.rising}
+      countLabel={(term) => t("risingCount", { current: term.current, previous: term.previous })}
+      weeksLabel={({ term, weeks }) => {
+        // The weeks without data all come first: saying how many there are is shorter than naming each.
+        const counts = weeks.flatMap((week) => week.count ?? []);
+        const label = t("risingWeeks", { term, count: counts.length, counts: counts.join(", ") });
+        const missing = weeks.length - counts.length;
+        return missing > 0 ? `${label} ${t("risingWeeksMissing", { count: missing })}` : label;
+      }}
+      weekText={({ from, to, count }) => {
+        const days = { from: shortDay(from, locale), to: shortDay(to, locale) };
+        return count === null ? t("risingWeekMissing", days) : t("risingWeek", { ...days, count });
+      }}
+      note={t("risingNote")}
+      missingNote={t("risingNoteMissing")}
+      emptyText={t("risingEmpty")}
+    />
+  );
+}
+
 export async function RisingBlock({ locale, stats, heading }: Omit<ChartProps<"rising">, "days">) {
   const t = await getTranslations({ locale, namespace: "Charts" });
   return (
     <section data-chart="rising">
       <Heading level={heading}>{t("risingTitle")}</Heading>
       <p className="mt-0 mb-2 text-sm text-muted">{t("risingIntro")}</p>
-      {stats.risingReady ? (
-        <RisingList
-          terms={stats.rising}
-          countLabel={(term) => t("risingCount", { current: term.current, previous: term.previous })}
-          emptyText={t("risingEmpty")}
-        />
-      ) : (
-        <NotEnoughData text={t("notEnough", { days: RISING_MIN_DAYS })} />
-      )}
+      <RisingTerms locale={locale} stats={stats} />
     </section>
   );
 }

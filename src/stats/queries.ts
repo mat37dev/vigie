@@ -8,7 +8,7 @@ import type { PackConfig } from "@/packs/schema";
 import { todayIn } from "@/public/calendar";
 import { getLastCollectionAt } from "@/sources/last-collection";
 import { type DayPeriod, periodBounds } from "./period";
-import { packVocabulary, RISING_MIN_DAYS, type RisingTerm, risingTerms } from "./rising";
+import { packVocabulary, RISING_MIN_DAYS, RISING_WEEKS, type RisingTerm, risingTerms } from "./rising";
 
 /*
  * The figures behind the charts of the public pages, computed from the items. A window of `days` days ends
@@ -110,8 +110,8 @@ export async function listFirstCollected(db: Db, packIds: string[]): Promise<Map
 
 /**
  * The charts of one pack over the last `days` days, those in `parts` only: the others are neither read nor in the
- * result, so a page that forgets one does not compile. Rising terms always read the last 14 days, whatever the
- * window, and only once the pack is old enough to compare two weeks.
+ * result, so a page that forgets one does not compile. Rising terms always read the last `RISING_WEEKS`
+ * weeks, whatever the window, and only once the pack is old enough to compare two of them.
  */
 export async function getPackStats<Part extends PackStatsPart>(
   db: Db,
@@ -131,7 +131,7 @@ export async function getPackStats<Part extends PackStatsPart>(
     asked.has("daily") ? countDays(db, pack.id, since) : null,
     asked.has("byAxis") ? countAxes(db, pack.id, since) : null,
     asked.has("funnel") || asked.has("langs") ? countTotals(db, pack.id, since) : null,
-    asked.has("rising") && risingReady ? listRising(db, pack, today) : [],
+    asked.has("rising") && risingReady && firstCollectedAt ? listRising(db, pack, today, todayIn(firstCollectedAt)) : [],
     asked.has("impact") ? countImpacts(db, pack, since) : null,
     asked.has("tags") ? countTags(db, pack.id, since) : null,
   ]);
@@ -232,14 +232,23 @@ async function countTotals(db: Db, packId: string, since: Date, until?: Date): P
   };
 }
 
-/** The rising terms of a pack, from the titles past the filter of the last two weeks. */
-async function listRising(db: Db, pack: { id: string; config: PackConfig }, today: string): Promise<RisingTerm[]> {
+/**
+ * The rising terms of a pack with their past weeks, from the titles past the filter. Such an item is never deleted and
+ * keeps its day of collection whatever a member decides, or if it expires, so a past week does not fade. Its counts
+ * can still move a little: an item rescued from the filter joins the week it was collected in, one that new terms set
+ * aside (`packs:refilter`) leaves it, and an expired one that a member adds again by hand moves to the current week.
+ */
+async function listRising(
+  db: Db,
+  pack: { id: string; config: PackConfig },
+  today: string,
+  firstDay: string,
+): Promise<RisingTerm[]> {
   const titles = await db
     .select({ title: items.title, collectedAt: items.collectedAt })
     .from(items)
-    .where(and(collectedSince(pack.id, startOfDay(firstDayOf(RISING_MIN_DAYS, today))), passed))
-    .orderBy(asc(items.id));
-  return risingTerms(titles, packVocabulary(pack.config), today);
+    .where(and(collectedSince(pack.id, startOfDay(firstDayOf(7 * RISING_WEEKS, today))), passed));
+  return risingTerms(titles, packVocabulary(pack.config), { today, firstDay });
 }
 
 /** How many items past the filter, collected since `since` (and before `until`), touch each axis. */
