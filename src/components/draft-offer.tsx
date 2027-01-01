@@ -2,10 +2,11 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useRef } from "react";
+import type { DraftValues } from "@/drafts/version";
 import type { FormDraft } from "./use-form-draft";
 import { button } from "./ui";
 
-type Props = Pick<FormDraft<unknown, unknown>, "offer" | "outcome" | "restore" | "discard">;
+type Props = Pick<FormDraft<DraftValues, unknown>, "offer" | "outcome" | "restore" | "discard">;
 
 /**
  * Offers the local draft of a form, before its first field: a sentence announced by screen readers, then two

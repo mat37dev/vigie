@@ -4,7 +4,9 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { keep, returnToInbox, updateSheet } from "@/app/[locale]/app/inbox/actions";
+import type { Conflict } from "@/drafts/conflict";
 import { draftKey } from "@/drafts/keeper";
+import { plainText } from "@/drafts/version";
 import {
   CRITERIA,
   IMPACT_CHOICES,
@@ -21,6 +23,7 @@ import {
 } from "@/sheets/fields";
 import { type SheetFormValues, sheetErrorMessage, sheetFormFromData } from "@/sheets/form";
 import { DraftOffer } from "./draft-offer";
+import { type ConflictField, SaveConflict } from "./save-conflict";
 import { SaveStatus } from "./save-status";
 import { button, buttonPrimary, textInput } from "./ui";
 import { useFormDraft } from "./use-form-draft";
@@ -44,7 +47,12 @@ export type SheetFormProps = {
 type Errors = Partial<Record<TextField, SheetErrorCode>>;
 
 /** What the server answers when it does not lead away. */
-type Answer = { status: "done" | "invalid" | "closed" | "forbidden"; errors?: Errors; values: SheetFormValues };
+type Answer = {
+  status: "done" | "invalid" | "closed" | "forbidden" | "conflict";
+  errors?: Errors;
+  conflict?: Conflict<SheetFormValues>;
+  values: SheetFormValues;
+};
 
 /** The form that puts the item back, outside the sheet's own form. */
 const RETURN_FORM = "sheet-return";
@@ -89,6 +97,7 @@ export function SheetForm({ memberId, mode, locale, itemId, returnTo, axes, init
         // was typed is not saved, so its draft must stay.
         status: result.status === "unchanged" ? "closed" : result.status,
         errors: "errors" in result ? result.errors : undefined,
+        conflict: "conflict" in result ? result.conflict : undefined,
         values: sheetFormFromData(formData),
       };
     },
@@ -97,14 +106,14 @@ export function SheetForm({ memberId, mode, locale, itemId, returnTo, axes, init
     savedLeadsTo: returnTo,
     read: sheetFormFromData,
   });
-  const { formRef, onSubmit, state, pending, canSubmit, byShortcut, start } = draft;
+  const { formRef, onSubmit, state, pending, canSubmit, byShortcut, start, conflict } = draft;
 
   const alertRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (state && state.status !== "done") {
       alertRef.current?.focus();
     }
-  }, [state]);
+  }, [state, conflict?.step]);
 
   const errors: Errors = state && "errors" in state && state.errors ? state.errors : {};
   const message = (field: TextField, code: SheetErrorCode) => {
@@ -120,9 +129,31 @@ export function SheetForm({ memberId, mode, locale, itemId, returnTo, axes, init
       ? t("errorSummary", { count: errorList.length })
       : state?.status === "closed"
         ? t("unchanged")
-        : state && state.status !== "done"
+        : state && state.status !== "done" && !conflict
           ? t("failed")
           : null;
+
+  /** The sheet in words, for the version of another member. */
+  const inWords = (values: SheetFormValues): ConflictField[] => {
+    const lang = values.summaryLang === "fr" ? "fr" : "en";
+    const impact = IMPACT_CHOICES.find((value) => value === values.impact);
+    return [
+      { name: "summary", label: t("summary"), text: plainText(values.summary), lang },
+      { name: "summaryLang", label: t("summaryLang"), text: t(`langs.${lang}`) },
+      {
+        name: "criteria",
+        label: t("reliability"),
+        text: CRITERIA.filter((criterion) => values[criterion])
+          .map((criterion) => t(`criteria.${criterion}.label`))
+          .join("\n"),
+      },
+      { name: "impact", label: t("impact"), text: impact ? t(`impacts.${impact}`) : "" },
+      { name: "impactNote", label: t("impactNote"), text: plainText(values.impactNote), lang },
+      { name: "axis", label: t("axis"), text: axes.find(({ id }) => id === values.axis)?.name ?? values.axis },
+      { name: "tags", label: t("tags"), text: plainText(values.tags) },
+      { name: "links", label: t("links"), text: plainText(values.links) },
+    ];
+  };
 
   const submitName = t(mode === "keep" ? "submitKeep" : "submitEdit");
 
@@ -134,6 +165,10 @@ export function SheetForm({ memberId, mode, locale, itemId, returnTo, axes, init
         <input type="hidden" name="returnTo" value={returnTo} />
 
         <DraftOffer {...draft} />
+
+        {conflict && state && "values" in state ? (
+          <SaveConflict {...draft} conflict={conflict} mine={inWords(state.values)} theirs={inWords(conflict.saved)} noticeRef={alertRef} />
+        ) : null}
 
         {alert ? (
           <div ref={alertRef} tabIndex={-1} role="alert" className="border-l-4 border-error bg-surface px-4 py-3">

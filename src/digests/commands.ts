@@ -1,4 +1,5 @@
 import type { AnnounceOutcome } from "@/discord/webhook";
+import { type Conflict, parseBase } from "@/drafts/conflict";
 import type { CommandDeps } from "@/inbox/commands";
 import { localized } from "@/inbox/format";
 import { parseItemId } from "@/inbox/params";
@@ -6,6 +7,7 @@ import { parsePackId, publicItemPath } from "@/public/params";
 import { getPublicPack } from "@/public/queries";
 import type { DigestAnnouncement } from "./discord";
 import type { DigestErrors, DigestLang } from "./fields";
+import type { DigestFormValues } from "./form";
 import { parseDigest, parseDigestLang, type RawDigestInput } from "./input";
 import { groupByAxis, prefillBody, prefillItemIds, type PrefillTexts } from "./prefill";
 import { publicDigestPath } from "./paths";
@@ -90,17 +92,20 @@ export type SaveDigestResult =
   | { status: "forbidden" }
   | { status: "invalid"; errors?: DigestErrors }
   | { status: "missing" }
-  | { status: "unchanged"; digestId: number }
+  /** Refused: another member saved the digest since the version the form started from. */
+  | { status: "conflict"; digestId: number; conflict: Conflict<DigestFormValues> }
+  | { status: "unchanged"; digestId: number; version: string }
   /** `discord` says, for a digest just published, whether its Discord message went out. */
-  | { status: "done"; digestId: number; outcome: DigestOutcome; discord?: AnnounceOutcome };
+  | { status: "done"; digestId: number; outcome: DigestOutcome; version: string; discord?: AnnounceOutcome };
 
 /**
  * Saves a digest for a signed-in member, and publishes it with `publish`. Any member may edit any digest.
- * The form may reorder or remove the cited items, not add any.
+ * `base` is the version their text started from; `replaces` says that the member was shown the version of another one
+ * and replaces it. The form may reorder or remove the cited items, not add any.
  */
 export async function saveDigestCommand(
   deps: SaveDigestDeps,
-  input: { digest: unknown; publish: boolean; fields: RawDigestInput },
+  input: { digest: unknown; base?: unknown; replaces?: boolean; publish: boolean; fields: RawDigestInput },
 ): Promise<SaveDigestResult> {
   const user = await deps.getUser();
   if (!user) {
@@ -114,16 +119,18 @@ export async function saveDigestCommand(
   if (!parsed.ok) {
     return { status: "invalid", errors: parsed.errors };
   }
-  const result = await saveDigest(deps.db, digestId, parsed.digest, input.publish, deps.now());
+  const editor = { userId: user.id, base: parseBase(input.base), replaces: input.replaces };
+  const result = await saveDigest(deps.db, digestId, parsed.digest, input.publish, deps.now(), editor);
   switch (result.status) {
     case "done":
       if (result.outcome === "published" && deps.announce) {
         // The digest is published and committed: the message comes after, so its failure cannot undo it.
-        return { status: "done", digestId, outcome: result.outcome, discord: await announcePublished(deps, digestId, deps.announce) };
+        return { ...result, digestId, discord: await announcePublished(deps, digestId, deps.announce) };
       }
-      return { status: "done", digestId, outcome: result.outcome };
+      return { ...result, digestId };
     case "unchanged":
-      return { status: "unchanged", digestId };
+    case "conflict":
+      return { ...result, digestId };
     case "missing":
       return { status: "missing" };
     case "unknown_items":

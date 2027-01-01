@@ -81,9 +81,13 @@ async function finishSheet(
   formData: FormData,
 ): Promise<SheetCommandResult> {
   const locale = parseLocale(formData.get("locale"));
-  const input = { item: formData.get("item"), sheet: readSheetForm(formData) };
+  const input = { item: formData.get("item"), base: formData.get("base"), sheet: readSheetForm(formData) };
   const result = await changePublicPages(() => command(deps(), input));
   settle(result, locale);
+  if (result.status === "conflict") {
+    // The page follows the version of the other member, which the form may take up, and the state of the item.
+    revalidatePath(`/${locale}/app/items/${result.itemId}`);
+  }
   goBack(result, formData, locale);
   return result;
 }

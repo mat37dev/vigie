@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearDrafts, draftKey, DraftKeeper, dropNewArticleDraft, forgetSignedOutDrafts, markSignOut } from "@/drafts/keeper";
+import { versionOf } from "@/drafts/version";
 
 /** A storage like the browser's; `full` makes writing fail, as when the quota is reached. */
 class FakeStorage implements Storage {
@@ -199,7 +200,7 @@ describe("DraftKeeper", () => {
     const keeper = open();
     keeper.open(saved);
     keeper.keep(typed);
-    keeper.answered(typed, true, typed);
+    keeper.answered(typed, versionOf(typed, false), typed);
     expect(storage.length).toBe(0);
     expect(keeper.isDirty(typed)).toBe(false);
 
@@ -215,7 +216,7 @@ describe("DraftKeeper", () => {
     const keeper = open();
     keeper.open(saved);
     const more = { ...typed, body: "One, two and three" };
-    keeper.answered(typed, true, more);
+    keeper.answered(typed, versionOf(typed, false), more);
 
     expect(keeper.isDirty(more)).toBe(true);
     expect(keeper.refreshed(typed, false, more)).toBe(false);
@@ -224,6 +225,80 @@ describe("DraftKeeper", () => {
     next.open(typed);
     expect(next.offer?.outdated).toBe(false);
     expect(next.restore()).toEqual(more);
+  });
+
+  it("starts a save from the version its text comes from, not from the one the page shows", () => {
+    const keeper = open();
+    keeper.open(saved);
+    expect(keeper.base).toBe(versionOf(saved, false));
+
+    // Someone else saved: what is typed still starts from the version before.
+    keeper.refreshed(later, false, typed);
+    expect(keeper.base).toBe(versionOf(saved, false));
+
+    // A draft taken up starts from its own version.
+    keeper.keep(typed);
+    const next = open(later);
+    next.open(later);
+    expect(next.base).toBe(versionOf(later, false));
+    next.restore();
+    expect(next.base).toBe(versionOf(saved, false));
+  });
+
+  it("starts the next save from what it saved, even when the page already shows a later version", () => {
+    const keeper = open();
+    keeper.open(saved);
+    const more = { ...typed, body: "One, two and three" };
+    keeper.answered(typed, versionOf(typed, false), more);
+    expect(keeper.base).toBe(versionOf(typed, false));
+
+    // Another member saved between the save and the page that follows it.
+    expect(keeper.refreshed(later, false, more)).toBe(false);
+    expect(keeper.base).toBe(versionOf(typed, false));
+  });
+
+  it("has nothing unsaved once published, when the form stops sending the address", () => {
+    const keeper = open();
+    keeper.open(saved);
+    const published = { ...typed, slug: null };
+    keeper.answered(typed, versionOf(published, true), published);
+
+    expect(keeper.refreshed(published, true, published)).toBe(false);
+    expect(keeper.isDirty(published)).toBe(false);
+  });
+
+  it("takes the version of another member and keeps what was typed as a draft", () => {
+    const keeper = open();
+    keeper.open(saved);
+    keeper.keep(typed);
+    keeper.refreshed(later, false, typed);
+    clock = 2_000;
+    keeper.takeSaved(later, false, typed);
+
+    expect(keeper.base).toBe(versionOf(later, false));
+    expect(keeper.isDirty(later)).toBe(false);
+    expect(keeper.offer).toEqual({ savedAt: 2_000, outdated: true });
+
+    // Still there after a reload, and a save of it says that it starts from the older version.
+    const next = open(later);
+    next.open(later);
+    expect(next.restore()).toEqual(typed);
+    expect(next.base).toBe(versionOf(saved, false));
+  });
+
+  it("keeps the draft it was already offering when it takes another version", () => {
+    open().keep(typed);
+    const keeper = open();
+    keeper.open(saved);
+    clock = 2_000;
+    const other = { ...saved, body: "x" };
+    keeper.takeSaved(later, false, other);
+
+    expect(keeper.restore()).toEqual(other);
+    const next = open(later);
+    next.open(later);
+    next.discard(later);
+    expect(next.restore()).toEqual(typed);
   });
 
   it("shows a version saved by someone else when nothing is typed, and never over what is", () => {
@@ -314,7 +389,7 @@ describe("DraftKeeper", () => {
     expect(keeper.open(saved)).toEqual({ startAgain: false });
     expect(keeper.keep(typed)).toBe(false);
     expect(keeper.offer).toBeNull();
-    keeper.answered(typed, true, typed);
+    keeper.answered(typed, versionOf(typed, false), typed);
     expect(keeper.isDirty(typed)).toBe(false);
   });
 

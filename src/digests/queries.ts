@@ -1,8 +1,10 @@
 import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { digestItems, digests, items, itemSheets, packs, type SheetLang } from "@/db/schema";
+import { type Conflict, describeConflict, type Editor, overwrites } from "@/drafts/conflict";
 import type { PackConfig } from "@/packs/schema";
 import type { DigestLang, DigestState } from "./fields";
+import { digestFormOf, type DigestFormValues, digestVersion } from "./form";
 import type { PrefillItem } from "./prefill";
 
 /*
@@ -65,6 +67,7 @@ export async function createDigest(db: Db, digest: NewDigest, now: Date): Promis
         title: digest.title,
         body: digest.body,
         authorId: digest.authorId,
+        updatedBy: digest.authorId,
         createdAt: now,
         updatedAt: now,
       })
@@ -183,23 +186,37 @@ export async function getDigest(db: Db, digestId: number): Promise<DigestDetails
   return { ...rest, pack: { id: packId, config: packConfig }, items: await listCitedItems(db, digestId) };
 }
 
+/** Whether every one of these items is retained in the pack, with a sheet. */
+async function areKept(db: Pick<Db, "select">, packId: string, itemIds: number[]): Promise<boolean> {
+  const kept = await db
+    .select({ id: items.id })
+    .from(items)
+    .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
+    .where(and(inArray(items.id, itemIds), eq(items.packId, packId), eq(items.state, "retained")));
+  return kept.length === itemIds.length;
+}
+
 export type DigestChanges = { title: string; body: string; lang: DigestLang; itemIds: number[] };
 
 export type DigestOutcome = "saved" | "published" | "corrected";
 
 export type SaveResult =
   /** What the save did: kept a draft, published it, or corrected a published digest. */
-  | { status: "done"; outcome: DigestOutcome }
-  | { status: "unchanged" }
+  | { status: "done"; outcome: DigestOutcome; version: string }
+  | { status: "unchanged"; version: string }
+  /** Another member saved it since the version the changes start from: nothing was written. */
+  | { status: "conflict"; conflict: Conflict<DigestFormValues> }
   | { status: "missing" }
-  /** The cited items may only be reordered or removed: an id the digest does not cite is refused. */
+  /** The cited items may only be reordered or removed, or put back with `replaces`: any other id is refused. */
   | { status: "unknown_items" }
   /** Another digest of the pack has that week and language. */
   | { status: "taken" };
 
 /**
  * Saves a digest, and publishes it when `publish` is set and it is a draft. Editing a published digest is a
- * correction: it is dated, and stays public. Nothing is written when nothing changed.
+ * correction: it is dated, and stays public. Nothing is written when nothing changed, nor over a version of another
+ * member that `editor` has not seen. With `replaces`, the member was shown that version and puts theirs in its place:
+ * it may cite items the other one removed, as long as they are still kept.
  */
 export async function saveDigest(
   db: Db,
@@ -207,11 +224,22 @@ export async function saveDigest(
   changes: DigestChanges,
   publish: boolean,
   now: Date,
+  editor: Editor & { replaces?: boolean },
 ): Promise<SaveResult> {
   return db.transaction(async (tx) => {
-    // Locks the row, so two saves of the same digest are applied one after the other.
+    // Locks the row, so two saves of the same digest are applied one after the other: the second one is compared with
+    // what the first one wrote.
     const [current] = await tx
-      .select({ packId: digests.packId, week: digests.week, title: digests.title, body: digests.body, lang: digests.lang, state: digests.state })
+      .select({
+        packId: digests.packId,
+        week: digests.week,
+        title: digests.title,
+        body: digests.body,
+        lang: digests.lang,
+        state: digests.state,
+        updatedAt: digests.updatedAt,
+        updatedBy: digests.updatedBy,
+      })
       .from(digests)
       .where(eq(digests.id, digestId))
       .for("update");
@@ -224,15 +252,26 @@ export async function saveDigest(
       .where(eq(digestItems.digestId, digestId))
       .orderBy(asc(digestItems.position), asc(digestItems.itemId));
     const citedIds = cited.map((row) => row.itemId);
-    if (changes.itemIds.some((id) => !citedIds.includes(id))) {
+    const isPublished = current.state === "published";
+    const itemsChanged = changes.itemIds.join(",") !== citedIds.join(",");
+    const textChanged = changes.title !== current.title || changes.body !== current.body || changes.lang !== current.lang;
+
+    // Before the other checks: what they would refuse may only come from the version the form has not seen.
+    const stored = { ...current, itemIds: citedIds };
+    const version = digestVersion(stored, isPublished);
+    if ((itemsChanged || textChanged) && overwrites(editor, { version, updatedBy: current.updatedBy })) {
+      const conflict = await describeConflict(tx, { ...current, version, published: isPublished, saved: digestFormOf(stored) });
+      return { status: "conflict", conflict };
+    }
+
+    const added = changes.itemIds.filter((id) => !citedIds.includes(id));
+    if (added.length > 0 && !(editor.replaces && (await areKept(tx, current.packId, added)))) {
       return { status: "unknown_items" };
     }
 
-    const itemsChanged = changes.itemIds.join(",") !== citedIds.join(",");
-    const textChanged = changes.title !== current.title || changes.body !== current.body || changes.lang !== current.lang;
     const publishing = publish && current.state === "draft";
     if (!itemsChanged && !textChanged && !publishing) {
-      return { status: "unchanged" };
+      return { status: "unchanged", version };
     }
 
     if (changes.lang !== current.lang) {
@@ -261,9 +300,10 @@ export async function saveDigest(
         lang: changes.lang,
         state,
         updatedAt: now,
+        updatedBy: editor.userId,
         ...(publishing ? { publishedAt: now } : {}),
         // A published digest that changes is a correction, shown with its date on the public page.
-        ...(current.state === "published" ? { correctedAt: now } : {}),
+        ...(isPublished ? { correctedAt: now } : {}),
       })
       .where(eq(digests.id, digestId));
 
@@ -278,8 +318,15 @@ export async function saveDigest(
           .set({ position })
           .where(and(eq(digestItems.digestId, digestId), eq(digestItems.itemId, itemId)));
       }
+      if (added.length > 0) {
+        await tx.insert(digestItems).values(added.map((itemId) => ({ digestId, itemId, position: changes.itemIds.indexOf(itemId) })));
+      }
     }
-    return { status: "done", outcome: publishing ? "published" : current.state === "published" ? "corrected" : "saved" };
+    return {
+      status: "done",
+      outcome: publishing ? "published" : isPublished ? "corrected" : "saved",
+      version: digestVersion(changes, state === "published"),
+    };
   });
 }
 

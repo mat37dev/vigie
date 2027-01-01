@@ -12,8 +12,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { DraftKeeper, type DraftOffer, type DraftValues } from "@/drafts/keeper";
+import type { Conflict } from "@/drafts/conflict";
+import { DraftKeeper, type DraftOffer } from "@/drafts/keeper";
 import { isSaveShortcut, leavesPage, redirectsTo, samePage } from "@/drafts/leave";
+import type { DraftValues } from "@/drafts/version";
 import { useReady } from "./use-ready";
 
 /** How often what is typed is stored, in milliseconds. */
@@ -25,7 +27,18 @@ type NavigateEvent = Event & { navigationType: string; destination: { url: strin
 /** The answer of a save the server never gave: it failed, or could not be reached. */
 type Failed = { status: "failed" };
 
-type Options<V extends DraftValues, S extends { status: string; values: V }> = {
+/**
+ * An answer of the server: the values it got; with a save, the version it now holds; with a refusal because another
+ * member saved the document meanwhile, their version.
+ */
+type Answer<V extends DraftValues> = { status: string; values: V; version?: string; conflict?: Conflict<V> };
+
+/** What becomes of a conflict: still to settle, or the form took the other version, over nothing typed (`loaded`) or not. */
+export type ConflictStep = "open" | "loaded" | "taken";
+
+export type FormConflict<V extends DraftValues> = Conflict<V> & { step: ConflictStep };
+
+type Options<V extends DraftValues, S extends Answer<V>> = {
   /** The server action of the form. */
   action: (previous: null, formData: FormData) => Promise<S>;
   /** Where the draft is stored, see `draftKey`. */
@@ -39,7 +52,7 @@ type Options<V extends DraftValues, S extends { status: string; values: V }> = {
   read: (formData: FormData) => V;
 };
 
-export type FormDraft<V, S> = {
+export type FormDraft<V extends DraftValues, S> = {
   formRef: RefObject<HTMLFormElement | null>;
   onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
   /** The last answer of the server. */
@@ -59,6 +72,12 @@ export type FormDraft<V, S> = {
   outcome: "restored" | "discarded" | null;
   restore: () => void;
   discard: () => void;
+  /** The last save was refused: another member saved the document since the version the form starts from. */
+  conflict: FormConflict<V> | null;
+  /** Saves what is typed in place of the version shown by the conflict, and of no later one. Never publishes. */
+  replaceTheirs: () => void;
+  /** Shows their version in the form; what is typed stays as a draft. */
+  takeTheirs: () => void;
 };
 
 /**
@@ -73,8 +92,12 @@ export type FormDraft<V, S> = {
  * - back and forward: the same question where the browser has the Navigation API and lets the move be cancelled;
  * - closing, reloading, or another site: the browser's own question.
  * A second Back in a row, and a browser without that API, cannot be stopped: the draft makes up for it.
+ *
+ * Each save says which version the text starts from (`base`), and the server refuses one that would overwrite the
+ * version of another member: the form keeps what is typed, and the member chooses. Until then, saving again is
+ * refused again.
  */
-export function useFormDraft<V extends DraftValues, S extends { status: string; values: V }>({
+export function useFormDraft<V extends DraftValues, S extends Answer<V>>({
   action,
   storageKey,
   saved,
@@ -104,6 +127,8 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
   const [offer, setOffer] = useState<DraftOffer | null>(null);
   const [outcome, setOutcome] = useState<"restored" | "discarded" | null>(null);
   const [byShortcut, setByShortcut] = useState(false);
+  /** The answer whose conflict is settled, and how: a later answer may bring another conflict. */
+  const [settled, setSettled] = useState<{ answer: unknown; step: ConflictStep } | null>(null);
   // Read by the listeners, before React renders the pending state: two quick presses send the form once.
   const sending = useRef(false);
   const shortcut = useRef(false);
@@ -113,6 +138,16 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
 
   const startFrom = (values: V) => setStart(({ round }) => ({ round: round + 1, values }));
   const valuesOf = (form: HTMLFormElement) => read(new FormData(form));
+
+  /** Sends the form, unless a save is already on its way. */
+  const sendForm = (form: HTMLFormElement, formData: FormData, base: string) => {
+    sending.current = true;
+    sent.current = valuesOf(form);
+    // Stored before it is sent: an expired session or a failure of the server then loses nothing.
+    keeper.keep(sent.current);
+    formData.set("base", base);
+    startTransition(() => send(formData));
+  };
 
   const follow = useEffectEvent((form: HTMLFormElement) => {
     if (state !== answered.current) {
@@ -127,13 +162,15 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
             field.value = value;
           }
         }
-        keeper.answered(state.values, state.status === "done", valuesOf(form));
+        keeper.answered(state.values, state.version ?? keeper.base, valuesOf(form));
         setOffer(null);
         setOutcome(null);
       }
     }
     if (keeper.refreshed(saved, published, valuesOf(form))) {
       startFrom(saved);
+      // Nothing was typed: the version of the other member is in the form, there is nothing to choose.
+      setSettled({ answer: state, step: "loaded" });
     }
     setOffer(keeper.offer);
   });
@@ -260,6 +297,9 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
     };
   }, [keeper, read]);
 
+  const refused = state && "conflict" in state ? state.conflict : undefined;
+  const conflict = refused ? { ...refused, step: settled?.answer === state ? settled.step : ("open" as const) } : null;
+
   return {
     formRef,
     state,
@@ -275,14 +315,9 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
         return;
       }
       const form = event.currentTarget;
-      sending.current = true;
       setByShortcut(shortcut.current);
       shortcut.current = false;
-      sent.current = valuesOf(form);
-      // Stored before it is sent: an expired session or a failure of the server then loses nothing.
-      keeper.keep(sent.current);
-      const formData = new FormData(form, event.nativeEvent.submitter);
-      startTransition(() => send(formData));
+      sendForm(form, new FormData(form, event.nativeEvent.submitter), keeper.base);
     },
     restore() {
       const form = formRef.current;
@@ -290,6 +325,7 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
         return;
       }
       startFrom(keeper.restore());
+      setSettled(null);
       setOffer(null);
       setOutcome("restored");
     },
@@ -299,6 +335,29 @@ export function useFormDraft<V extends DraftValues, S extends { status: string; 
         setOffer(keeper.offer);
         setOutcome("discarded");
       }
+    },
+    conflict,
+    replaceTheirs() {
+      const form = formRef.current;
+      if (!form || !conflict || sending.current) {
+        return;
+      }
+      setByShortcut(false);
+      const formData = new FormData(form);
+      formData.set("intent", "save");
+      formData.set("replaces", "1");
+      sendForm(form, formData, conflict.version);
+    },
+    takeTheirs() {
+      const form = formRef.current;
+      if (!form || sending.current || (!keeper.keep(valuesOf(form)) && !window.confirm(t("takeNotKept")))) {
+        return;
+      }
+      keeper.takeSaved(saved, published, valuesOf(form));
+      startFrom(saved);
+      setOffer(keeper.offer);
+      setOutcome(null);
+      setSettled({ answer: state, step: "taken" });
     },
   };
 }

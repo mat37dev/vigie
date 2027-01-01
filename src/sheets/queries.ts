@@ -1,8 +1,12 @@
-import { and, eq, exists, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
+import { lockItems } from "@/db/item-lock";
 import { alsoSeenInNames, sourceName } from "@/inbox/queries";
 import { items, itemSheets, packs, sources, type ItemSheet, type ItemState } from "@/db/schema";
+import { type Conflict, describeConflict, type Editor, overwrites } from "@/drafts/conflict";
+import { versionOf } from "@/drafts/version";
 import type { PackConfig } from "@/packs/schema";
+import { type SheetFormValues, sheetFormFromSheet } from "./form";
 import type { SheetInput } from "./input";
 
 /** An item as the sheet page shows it, with its source and the configuration of its pack. */
@@ -60,50 +64,81 @@ export async function packAxesOfItem(db: Db, itemId: number): Promise<string[] |
   return row ? row.config.axes.map((axis) => axis.id) : null;
 }
 
+/** False: nothing was written, since the item is not in the expected state. */
+export type SheetChange = boolean | Conflict<SheetFormValues>;
+
+/**
+ * Locks an item and its sheet, in that order like every write that takes both (`item-lock.ts`), and looks for a
+ * version of the sheet that `sheet` would overwrite without its author having seen it. The item is locked even
+ * without a sheet, so two members who write its first one at the same time are applied one after the other.
+ */
+async function lockSheet(tx: Db, itemId: number, sheet: SheetInput, editor: Editor) {
+  await lockItems(tx, [itemId]);
+  const [item] = await tx.select({ state: items.state }).from(items).where(eq(items.id, itemId));
+  const [stored] = await tx.select().from(itemSheets).where(eq(itemSheets.itemId, itemId)).for("update");
+  if (!item || !stored) {
+    return { state: item?.state ?? null, conflict: null };
+  }
+  const saved = sheetFormFromSheet(stored);
+  const version = versionOf(saved, false);
+  const same = version === versionOf(sheetFormFromSheet(sheet), false);
+  const conflict =
+    !same && overwrites(editor, { version, updatedBy: stored.updatedBy })
+      ? await describeConflict(tx, { ...stored, version, published: false, saved })
+      : null;
+  return { state: item.state, conflict };
+}
+
 /**
  * Keeps a new item: it becomes `retained`, recording who and when, and its sheet is written, in one
  * transaction. A sheet left by an earlier keep is overwritten, keeping its author and creation date. False,
- * with nothing written, when the item is not new.
+ * with nothing written, when the item is not new; a conflict when another member wrote a sheet that `editor` has not
+ * seen, whether the item is still new or they have just kept it.
  *
- * The state change comes first and only matches a new item: when a discard runs at the same time, the row
- * lock makes one of the two wait, and the loser then finds the item no longer new.
+ * When a discard runs at the same time, the lock of the item makes one of the two wait, and the loser then finds the
+ * item no longer new.
  */
-export async function keepItem(db: Db, itemId: number, userId: string, sheet: SheetInput): Promise<boolean> {
+export async function keepItem(db: Db, itemId: number, sheet: SheetInput, editor: Editor): Promise<SheetChange> {
   return db.transaction(async (tx) => {
-    const changed = await tx
-      .update(items)
-      .set({ state: "retained", decidedBy: userId, decidedAt: sql`now()` })
-      .where(and(eq(items.id, itemId), eq(items.state, "new")))
-      .returning({ id: items.id });
-    if (changed.length === 0) {
+    const { state, conflict } = await lockSheet(tx, itemId, sheet, editor);
+    if (conflict && (state === "new" || state === "retained")) {
+      return conflict;
+    }
+    if (state !== "new") {
       return false;
     }
     await tx
+      .update(items)
+      .set({ state: "retained", decidedBy: editor.userId, decidedAt: sql`now()` })
+      .where(eq(items.id, itemId));
+    await tx
       .insert(itemSheets)
-      .values({ itemId, ...sheet, authorId: userId })
-      .onConflictDoUpdate({ target: itemSheets.itemId, set: { ...sheet, updatedAt: sql`now()` } });
+      .values({ itemId, ...sheet, authorId: editor.userId, updatedBy: editor.userId })
+      .onConflictDoUpdate({ target: itemSheets.itemId, set: { ...sheet, updatedAt: sql`now()`, updatedBy: editor.userId } });
     return true;
   });
 }
 
-/** Rewrites the sheet of a retained item. False when the item is not retained or has no sheet. */
-export async function editSheet(db: Db, itemId: number, sheet: SheetInput): Promise<boolean> {
-  const changed = await db
-    .update(itemSheets)
-    .set({ ...sheet, updatedAt: sql`now()` })
-    .where(
-      and(
-        eq(itemSheets.itemId, itemId),
-        exists(
-          db
-            .select({ one: sql`1` })
-            .from(items)
-            .where(and(eq(items.id, itemId), eq(items.state, "retained"))),
-        ),
-      ),
-    )
-    .returning({ itemId: itemSheets.itemId });
-  return changed.length > 0;
+/**
+ * Rewrites the sheet of a retained item. False when the item is not retained or has no sheet; a conflict when another
+ * member saved a version that `editor` has not seen.
+ */
+export async function editSheet(db: Db, itemId: number, sheet: SheetInput, editor: Editor): Promise<SheetChange> {
+  return db.transaction(async (tx) => {
+    const { state, conflict } = await lockSheet(tx, itemId, sheet, editor);
+    if (state !== "retained") {
+      return false;
+    }
+    if (conflict) {
+      return conflict;
+    }
+    const changed = await tx
+      .update(itemSheets)
+      .set({ ...sheet, updatedAt: sql`now()`, updatedBy: editor.userId })
+      .where(eq(itemSheets.itemId, itemId))
+      .returning({ itemId: itemSheets.itemId });
+    return changed.length > 0;
+  });
 }
 
 /**

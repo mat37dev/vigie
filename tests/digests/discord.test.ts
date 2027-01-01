@@ -94,7 +94,7 @@ describe("publishing a digest", () => {
 
     expect(await save(false)).toMatchObject({ status: "done", outcome: "saved" });
     expect(announce).not.toHaveBeenCalled();
-    expect(await save(true)).toEqual({ status: "done", digestId: id, outcome: "published", discord: "sent" });
+    expect(await save(true)).toEqual({ status: "done", digestId: id, outcome: "published", version: expect.any(String), discord: "sent" });
     expect(announce).toHaveBeenCalledExactlyOnceWith({
       packId: "design-web",
       packName: "Web design",

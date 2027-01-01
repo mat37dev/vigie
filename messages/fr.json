@@ -965,7 +965,22 @@
     "leave": "Des modifications ne sont pas enregistrées. Quitter la page ? Un brouillon reste dans ce navigateur.",
     "leaveNotKept": "Des modifications ne sont pas enregistrées, et ce navigateur n'a pas pu garder de brouillon : elles seront perdues. Quitter la page ?",
     "leaveSignOut": "Des modifications ne sont pas enregistrées. Se déconnecter les efface, avec les brouillons gardés dans ce navigateur. Se déconnecter ?",
-    "hint": "Ctrl+S (Cmd+S sur Mac) enregistre sans publier. Ce qui n'est pas enregistré est gardé dans ce navigateur jusqu'à la déconnexion."
+    "hint": "Ctrl+S (Cmd+S sur Mac) enregistre sans publier. Ce qui n'est pas enregistré est gardé dans ce navigateur jusqu'à la déconnexion.",
+    "takeNotKept": "Ce navigateur n'a pas pu garder de brouillon de votre texte : il sera perdu quand vous quitterez la page. Reprendre la version enregistrée ?"
+  },
+  "SaveConflict": {
+    "label": "Une version plus récente a été enregistrée",
+    "open": "{known, select, yes {{name}} other {Un autre membre}} a enregistré une version plus récente le {date}. Vos modifications ne sont pas enregistrées.",
+    "kept": "Ce que vous avez saisi est toujours dans le formulaire.",
+    "differs": "Ce qui diffère dans la version enregistrée",
+    "empty": "Vide",
+    "help": "Reprenez la version enregistrée : elle s'affiche dans le formulaire, et votre texte reste dans ce navigateur comme brouillon. Ou remplacez-la par votre texte : ce qu'elle contenait est perdu, copiez donc d'abord dans le formulaire ce que vous voulez en garder.",
+    "notePublished": "Ce texte est publié : si vous le remplacez, le vôtre s'affiche aussitôt sur la page publique.",
+    "noteDraft": "Remplacer enregistre sans publier.",
+    "take": "Reprendre la version enregistrée",
+    "replace": "La remplacer par mon texte",
+    "loaded": "{known, select, yes {{name}} other {Un autre membre}} a enregistré une version plus récente le {date}. Vous n'aviez rien modifié : le formulaire l'affiche maintenant. Rien n'a été enregistré ni publié.",
+    "taken": "Le formulaire affiche maintenant la version enregistrée le {date} par {known, select, yes {{name}} other {un autre membre}}."
   },
   "CitedItems": {
     "noItems": "Aucune info citée.",
