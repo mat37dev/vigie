@@ -205,7 +205,13 @@ L'onglet **Synthèses** (`/<locale>/packs/<pack>/digests`) liste les synthèses 
 
 L'onglet Synthèses mène aussi aux articles publiés (`/<locale>/packs/<pack>/articles`), le plus récent en premier. Chaque article a sa page (`/<locale>/packs/<pack>/articles/<identifiant>`) : son texte, la date de sa dernière correction s'il y en a une, un badge de langue quand il est écrit dans l'autre langue, et les éléments cités encore gardés. La page d'un élément cité liste, sous « Citée dans », les articles et synthèses publiés qui le citent. Les brouillons ne sont jamais publics, et aucun auteur n'est nommé.
 
-Chaque pack a un flux RSS 2.0, `/<locale>/packs/<pack>/feed.xml`, avec un lien dans l'onglet Sélection (« flux RSS ») et annoncé par `<link rel="alternate">` pour les lecteurs de flux : ses éléments retenus (avec leur résumé, jamais l'extrait), ses synthèses et ses articles publiés, du plus récent au plus ancien, 50 au plus, avec des liens vers leurs pages publiques dans la langue de l'adresse.
+Trois sortes de flux RSS 2.0 permettent de suivre la veille, chacun avec 50 entrées au plus, de la plus récente à la plus ancienne, et des liens vers leurs pages publiques dans la langue de l'adresse :
+
+- **un pack**, `/<locale>/packs/<pack>/feed.xml` : ses éléments retenus (avec leur résumé, jamais l'extrait), ses synthèses et ses articles publiés ;
+- **un axe d'un pack**, `/<locale>/packs/<pack>/feed.xml?axis=<axe>`, avec l'identifiant de l'axe dans `pack.yml` : seulement les éléments retenus de cet axe. Les synthèses et les articles portent sur tout le pack et n'ont pas d'axe : ils sont dans le flux du pack, pas dans celui-ci. Un axe que le pack n'a pas, un axe vide ou plusieurs axes à la fois donnent une erreur 404 ;
+- **tout le site**, `/<locale>/feed.xml` : le contenu des flux des packs, réuni, avec le nom du pack en catégorie. Les packs archivés n'y sont pas, comme sur la page d'accueil. Il n'accepte pas d'axe : `?axis=` donne une erreur 404.
+
+La page d'accueil a un lien vers le flux du site, et l'onglet Sélection vers ceux du pack et de ses axes. Ils sont aussi annoncés par `<link rel="alternate">` pour les lecteurs de flux : le site sur la page d'accueil, le pack sur ses onglets Actus et Sélection, avec l'axe quand la page est filtrée par l'un d'eux. Une entrée garde le même identifiant dans tous les flux d'une langue : un lecteur qui en suit plusieurs peut voir que c'est la même. Les flux se rafraîchissent comme les pages publiques, et un lecteur peut garder sa copie un quart d'heure.
 
 Chaque page a un titre, une description et des balises Open Graph, pour qu'un lien partagé affiche un aperçu. Leurs adresses complètes utilisent `SITE_URL`, ou `BETTER_AUTH_URL` s'il n'est pas défini.
 

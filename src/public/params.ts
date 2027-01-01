@@ -204,9 +204,15 @@ export function publicSiteMethodPath(locale: string): string {
 }
 
 /**
- * Path of the RSS feed of a pack, with its links in the locale. Like the calendar feed, it ends in a file
- * extension, so the proxy leaves it alone.
+ * Path of the RSS feed of a pack, or of one of its axes, with its links in the locale. Like the calendar feed, it
+ * ends in a file extension, so the proxy leaves it alone.
  */
-export function publicFeedPath(locale: string, packId: string): string {
-  return `/${locale}/packs/${encodeURIComponent(packId)}/feed.xml`;
+export function publicFeedPath(locale: string, packId: string, axis?: string): string {
+  const query = axis ? `?${new URLSearchParams({ axis })}` : "";
+  return `/${locale}/packs/${encodeURIComponent(packId)}/feed.xml${query}`;
+}
+
+/** Path of the RSS feed of the whole site, with its links in the locale. */
+export function publicSiteFeedPath(locale: string): string {
+  return `/${locale}/feed.xml`;
 }

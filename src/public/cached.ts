@@ -13,7 +13,7 @@ import { getPackStats, getSiteTotals, listFirstCollected, type PackStats, type S
 import { listPublicAddresses, type PublicAddresses } from "./addresses";
 import { publicEntry } from "./cache-entry";
 import { cachedPacks } from "./cached-packs";
-import { type FeedTexts, listFeedItems } from "./feed";
+import { type FeedTexts, listFeedItems, listSiteFeedItems } from "./feed";
 import { getHomeCards, type HomeCard } from "./home";
 import { getPublicItem, listPublicItems, listPublicSources, type PublicItemDetails, type PublicSource } from "./queries";
 import type { RssItem } from "./rss";
@@ -181,11 +181,19 @@ export async function cachedEvidence(packId: string): Promise<Evidence[]> {
   return (await resolveEvidence(getDb(), packId, pack.config.decision?.evidence ?? [])).shown;
 }
 
-/** The entries of the RSS feed of a pack, in a locale. */
-export async function cachedFeedItems(packId: string, locale: string, origin: string, texts: FeedTexts): Promise<RssItem[]> {
+/** The entries of the RSS feed of a pack, or of one of its axes, in a locale. */
+export async function cachedFeedItems(packId: string, locale: string, origin: string, texts: FeedTexts, axis?: string): Promise<RssItem[]> {
   "use cache: remote";
   publicEntry(packId);
-  return listFeedItems(getDb(), await findPack(packId), { locale, origin, texts });
+  return listFeedItems(getDb(), await findPack(packId), { locale, origin, texts, axis });
+}
+
+/** The entries of the RSS feed of the site, in a locale: those of the packs still followed. */
+export async function cachedSiteFeedItems(locale: string, origin: string, texts: FeedTexts): Promise<RssItem[]> {
+  "use cache: remote";
+  publicEntry();
+  const followed = (await cachedPacks()).filter((pack) => pack.archivedAt === null);
+  return listSiteFeedItems(getDb(), followed, { locale, origin, texts });
 }
 
 /** The entries of the sitemap. */

@@ -8,9 +8,9 @@ import { requestFeedItems, requestPack } from "@/public/request";
 
 /**
  * The RSS feed of a pack, in the locale of the address: its retained items, digests and articles, for feed
- * readers. Its path ends in `.xml`, which the proxy skips like every file: the locale comes from the path alone.
+ * readers; with `?axis=`, the retained items of this axis alone. Its path ends in `.xml`, which the proxy skips like every file: the locale comes from the path alone.
  */
-export async function GET(_request: Request, { params }: { params: Promise<{ locale: string; id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, id } = await params;
   if (!hasLocale(routing.locales, locale)) {
     return new Response("Not found", { status: 404 });
@@ -19,10 +19,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ loc
   const origin = siteOrigin();
   return packFeedResponse({
     loadPack: requestPack,
-    listItems: (pack, texts) => requestFeedItems(pack.id, locale, origin, texts),
+    listItems: (pack, texts, axis) => requestFeedItems(pack.id, locale, origin, texts, axis),
     locale,
     id,
+    query: new URL(request.url).searchParams,
     origin,
-    texts: async (pack) => ({ title: t("title", { name: localized(pack.config.name, locale) }), digest: t("digest"), article: t("article") }),
+    texts: async (pack, axis) => {
+      const name = localized(pack.config.name, locale);
+      return {
+        title: axis ? t("axisTitle", { name, axis: localized(axis.name, locale) }) : t("title", { name }),
+        digest: t("digest"),
+        article: t("article"),
+      };
+    },
   });
 }

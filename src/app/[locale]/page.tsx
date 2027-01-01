@@ -20,6 +20,7 @@ import {
   publicHomePath,
   publicItemPath,
   publicPackPath,
+  publicSiteFeedPath,
   publicSiteMethodPath,
   REPOSITORY,
 } from "@/public/params";
@@ -32,6 +33,7 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Home" });
+  const feed = await getTranslations({ locale, namespace: "PublicFeed" });
   // The addresses are those of the running server, which a build may not know. The frame of the page stays static.
   await connection();
   return publicMetadata({
@@ -40,6 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: t("metaTitle"),
     description: t("description"),
     type: "website",
+    feeds: [{ path: publicSiteFeedPath(locale), title: feed("siteFeedName") }],
     preview: { path: publicHomePath(locale), texts: homePreview(t) },
   });
 }
@@ -79,6 +82,7 @@ export default async function HomePage() {
 
 async function Front({ locale }: { locale: string }) {
   const t = await getTranslations({ locale, namespace: "Home" });
+  const feedText = await getTranslations({ locale, namespace: "PublicFeed" });
   const [followed, { totals, packs: shown }] = await Promise.all([requestPublicPacks(), requestHome()]);
   const stats = followed.flatMap((pack) => {
     const found = shown.find((entry) => entry.packId === pack.id);
@@ -121,6 +125,12 @@ async function Front({ locale }: { locale: string }) {
                 <PackCard key={card.pack.id} locale={locale} card={card} />
               ))}
             </ul>
+            <p className="mt-8 mb-0 text-[0.9375rem]">
+              {/* A file for feed readers, not a page: a plain link, not a client-side navigation. */}
+              <a href={publicSiteFeedPath(locale)} type="application/rss+xml" data-feed-link>
+                {feedText("siteFeedLink")}
+              </a>
+            </p>
           </section>
 
           <section data-home-rising aria-labelledby="rising-title" className="mt-14">

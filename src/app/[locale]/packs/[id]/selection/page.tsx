@@ -23,6 +23,7 @@ import { firstValue, parsePage } from "@/inbox/params";
 import { SOURCE_LANGS } from "@/retained/params";
 import { CRITERIA } from "@/sheets/fields";
 import { keptLabel } from "@/public/members";
+import { packFeedLinks } from "@/public/feed-links";
 import { publicMetadata } from "@/public/metadata";
 import {
   hasPublicFilters,
@@ -61,7 +62,6 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
   const { filters, page } = viewOf(await searchParams, pack.config.axes.map((axis) => axis.id));
   const t = await getTranslations({ locale, namespace: "PublicPack" });
-  const feed = await getTranslations({ locale, namespace: "PublicFeed" });
   return publicMetadata({
     locale,
     // A filtered view is an address of its own, so a shared filter keeps it; unknown values are left out.
@@ -71,7 +71,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     type: "website",
     // Anyone can make up the text of a search, and an address with it.
     index: filters.q === undefined,
-    feed: { path: publicFeedPath(locale, pack.id), title: feed("feedName", { name: localized(pack.config.name, locale) }) },
+    feeds: await packFeedLinks(locale, pack, filters.axis),
   });
 }
 
@@ -143,6 +143,20 @@ async function PackContent({ params, searchParams }: Props) {
             <a href={publicFeedPath(locale, pack.id)} type="application/rss+xml" data-feed-link>
               {feed("feedLink")}
             </a>
+          </li>
+          <li data-axis-feeds className="flex flex-wrap gap-x-3">
+            <span className="text-muted">{feed("axisFeeds")}</span>
+            {axes.map((axis) => (
+              <a
+                key={axis.id}
+                href={publicFeedPath(locale, pack.id, axis.id)}
+                type="application/rss+xml"
+                // The filters below have the same words: read alone, each link says it is a feed.
+                aria-label={feed("axisFeedName", { name: localized(pack.config.name, locale), axis: axis.name })}
+              >
+                {axis.name}
+              </a>
+            ))}
           </li>
         </ul>
       </div>

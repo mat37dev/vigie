@@ -1100,10 +1100,17 @@
   },
   "PublicFeed": {
     "title": "{name} · Vigie",
+    "axisTitle": "{name}, {axis} · Vigie",
+    "siteTitle": "Vigie",
+    "siteDescription": "The kept items, digests and articles of every pack.",
     "digest": "Digest",
     "article": "Article",
     "feedLink": "Follow in a feed reader: RSS feed",
-    "feedName": "{name}: RSS feed"
+    "axisFeeds": "Feed of one axis:",
+    "siteFeedLink": "Follow every pack in a feed reader: RSS feed",
+    "feedName": "{name}: RSS feed",
+    "axisFeedName": "{name}, {axis}: RSS feed",
+    "siteFeedName": "Vigie: RSS feed of every pack"
   },
   "Account": {
     "title": "Account",
