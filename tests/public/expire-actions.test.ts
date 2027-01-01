@@ -123,6 +123,7 @@ async function addKept(): Promise<number> {
     impact: "low",
     impactNote: "",
     axis: "components",
+    updatedBy: MEMBER.id,
   });
   return itemId;
 }
@@ -130,7 +131,7 @@ async function addKept(): Promise<number> {
 async function addArticle(state: "draft" | "published"): Promise<string> {
   const [row] = await db
     .insert(schema.articles)
-    .values({ packId: PACK, slug: "first", title: "First", body: "Text.", lang: "en", state, publishedAt: state === "published" ? new Date() : null })
+    .values({ packId: PACK, slug: "first", title: "First", body: "Text.", lang: "en", state, updatedBy: MEMBER.id, publishedAt: state === "published" ? new Date() : null })
     .returning({ id: schema.articles.id });
   return String(row.id);
 }
@@ -138,7 +139,7 @@ async function addArticle(state: "draft" | "published"): Promise<string> {
 async function addDigest(state: "draft" | "published"): Promise<string> {
   const [row] = await db
     .insert(schema.digests)
-    .values({ packId: PACK, week: "2026-12-14", title: "First", body: "Text.", lang: "en", state, publishedAt: state === "published" ? new Date() : null })
+    .values({ packId: PACK, week: "2026-12-14", title: "First", body: "Text.", lang: "en", state, updatedBy: MEMBER.id, publishedAt: state === "published" ? new Date() : null })
     .returning({ id: schema.digests.id });
   return String(row.id);
 }

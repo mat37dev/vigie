@@ -1,8 +1,10 @@
+import { type Conflict, parseBase } from "@/drafts/conflict";
 import type { CommandDeps } from "@/inbox/commands";
 import { parseItemId } from "@/inbox/params";
 import { parsePackId } from "@/public/params";
 import { getPublicPack } from "@/public/queries";
 import type { ArticleErrors } from "./fields";
+import type { ArticleFormValues } from "./form";
 import { parseArticle, parseNewArticle, type RawArticleInput } from "./input";
 import { type ArticleOutcome, createArticle, saveArticle } from "./queries";
 import { slugify } from "./slug";
@@ -52,16 +54,18 @@ export type SaveArticleCommandResult =
   | { status: "forbidden" }
   | { status: "invalid"; errors?: ArticleErrors }
   | { status: "missing" }
-  | { status: "unchanged"; articleId: number }
-  | { status: "done"; articleId: number; outcome: ArticleOutcome; slug: string };
+  /** Refused: another member saved the article since the version the form started from. */
+  | { status: "conflict"; articleId: number; conflict: Conflict<ArticleFormValues> }
+  | { status: "unchanged"; articleId: number; version: string }
+  | { status: "done"; articleId: number; outcome: ArticleOutcome; slug: string; version: string };
 
 /**
  * Saves an article for a signed-in member, and publishes it with `publish`. Any member may edit any article,
- * like the sheets and the digests. The cited items may be any retained item of the article's pack.
+ * like the sheets and the digests; `base` is the version their text started from. The cited items may be any retained item of the article's pack.
  */
 export async function saveArticleCommand(
   deps: ArticleDeps,
-  input: { article: unknown; publish: boolean; fields: RawArticleInput },
+  input: { article: unknown; base?: unknown; publish: boolean; fields: RawArticleInput },
 ): Promise<SaveArticleCommandResult> {
   const user = await deps.getUser();
   if (!user) {
@@ -75,12 +79,13 @@ export async function saveArticleCommand(
   if (!parsed.ok) {
     return { status: "invalid", errors: parsed.errors };
   }
-  const result = await saveArticle(deps.db, articleId, parsed.article, input.publish, deps.now());
+  const result = await saveArticle(deps.db, articleId, parsed.article, input.publish, deps.now(), { userId: user.id, base: parseBase(input.base) });
   switch (result.status) {
     case "done":
-      return { status: "done", articleId, outcome: result.outcome, slug: result.slug };
+      return { status: "done", articleId, outcome: result.outcome, slug: result.slug, version: result.version };
     case "unchanged":
-      return { status: "unchanged", articleId };
+    case "conflict":
+      return { ...result, articleId };
     case "missing":
       return { status: "missing" };
     case "unknown_items":

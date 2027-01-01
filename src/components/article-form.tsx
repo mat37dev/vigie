@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type ArticleFormValues, saveArticle } from "@/app/[locale]/app/articles/actions";
+import { saveArticle } from "@/app/[locale]/app/articles/actions";
 import {
   ARTICLE_BODY_MAX_LENGTH,
   ARTICLE_FIELDS,
@@ -14,10 +14,13 @@ import {
   type ArticleErrors,
   type ArticleField,
 } from "@/articles/fields";
+import type { ArticleFormValues } from "@/articles/form";
 import { draftKey, dropNewArticleDraft } from "@/drafts/keeper";
+import { plainText } from "@/drafts/version";
 import { type CitableFormItem, type CitedFormItem, CitedItemsField } from "./cited-items-field";
 import { DraftOffer } from "./draft-offer";
 import { MarkdownField } from "./markdown-field";
+import { type ConflictField, SaveConflict } from "./save-conflict";
 import { SaveStatus } from "./save-status";
 import { button, buttonPrimary, textInput } from "./ui";
 import { useFormDraft } from "./use-form-draft";
@@ -74,10 +77,12 @@ function readForm(formData: FormData): ArticleFormValues {
 export function ArticleForm({ memberId, locale, articleId, published, addressPrefix, initial, items, candidates }: ArticleFormProps) {
   const t = useTranslations("ArticleForm");
   const drafts = useTranslations("Drafts");
+  const conflicts = useTranslations("SaveConflict");
+  const sheet = useTranslations("Sheet");
   // A published article's form sends no slug: it is the one the page was rendered with.
   const saved = useMemo(() => (published ? { ...initial, slug: null } : initial), [published, initial]);
   const draft = useFormDraft({ action: saveArticle, storageKey: draftKey(memberId, "article", articleId), saved, published, read: readForm });
-  const { formRef, onSubmit, state, pending, canSubmit, byShortcut, start } = draft;
+  const { formRef, onSubmit, state, pending, canSubmit, byShortcut, start, conflict } = draft;
 
   useEffect(() => {
     try {
@@ -94,7 +99,7 @@ export function ArticleForm({ memberId, locale, articleId, published, addressPre
     if (state && !inPlace) {
       alertRef.current?.focus();
     }
-  }, [state, inPlace]);
+  }, [state, inPlace, conflict?.step]);
 
   const errors: ArticleErrors = state?.status === "invalid" && state.errors ? state.errors : {};
   const message = (field: ArticleField, code: ArticleErrorCode) => t(`errors.${field}.${code}`, { max: LIMITS[field] ?? 0 });
@@ -103,7 +108,7 @@ export function ArticleForm({ memberId, locale, articleId, published, addressPre
     return code ? [{ field, text: message(field, code) }] : [];
   });
   const notice =
-    state === null
+    state === null || conflict
       ? null
       : errorList.length > 0
         ? { kind: "error", text: t("errorSummary", { count: errorList.length }) }
@@ -113,12 +118,35 @@ export function ArticleForm({ memberId, locale, articleId, published, addressPre
             ? { kind: "ok", text: t("unchanged") }
             : { kind: "error", text: t(state.status === "missing" ? "missing" : "failed") };
 
+  /** The fields in words, for the version of another member. */
+  const inWords = (values: ArticleFormValues): ConflictField[] => {
+    const titles = new Map([...candidates, ...items].map((item) => [item.id, item.title]));
+    return [
+      { name: "title", label: t("title"), text: values.title, lang: values.lang },
+      ...(values.slug === null ? [] : [{ name: "slug", label: t("slug"), text: values.slug }]),
+      { name: "lang", label: t("lang"), text: sheet(`langs.${values.lang === "fr" ? "fr" : "en"}`) },
+      { name: "body", label: t("body"), text: plainText(values.body), lang: values.lang },
+      { name: "items", label: t("items"), text: values.items.map((id) => titles.get(id) ?? id).join("\n") },
+    ];
+  };
+
   return (
     <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-7">
       <input type="hidden" name="locale" value={locale} />
       <input type="hidden" name="article" value={articleId} />
 
       <DraftOffer {...draft} />
+
+      {conflict && state && "values" in state ? (
+        <SaveConflict
+          {...draft}
+          conflict={conflict}
+          mine={inWords(state.values)}
+          theirs={inWords(conflict.saved)}
+          note={conflicts(conflict.published ? "notePublished" : "noteDraft")}
+          noticeRef={alertRef}
+        />
+      ) : null}
 
       {notice && !inPlace ? (
         <div

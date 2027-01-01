@@ -960,7 +960,22 @@
     "leave": "Some changes are not saved. Leave the page? A draft stays in this browser.",
     "leaveNotKept": "Some changes are not saved, and this browser could not keep a draft: they will be lost. Leave the page?",
     "leaveSignOut": "Some changes are not saved. Signing out erases them, with the drafts kept in this browser. Sign out?",
-    "hint": "Ctrl+S (Cmd+S on a Mac) saves without publishing. What is not saved is kept in this browser until you sign out."
+    "hint": "Ctrl+S (Cmd+S on a Mac) saves without publishing. What is not saved is kept in this browser until you sign out.",
+    "takeNotKept": "This browser could not keep a draft of your text: it will be lost when you leave the page. Take the saved version?"
+  },
+  "SaveConflict": {
+    "label": "A newer version was saved",
+    "open": "{known, select, yes {{name}} other {Another member}} saved a newer version on {date}. Your changes are not saved.",
+    "kept": "What you typed is still in the form.",
+    "differs": "What differs in the saved version",
+    "empty": "Empty",
+    "help": "Take the saved version: it goes in the form, and your text stays in this browser as a draft. Or replace it with your text: what the saved version had is lost, so copy into the form what you want to keep of it first.",
+    "notePublished": "This text is published: if you replace it, yours shows on the public page at once.",
+    "noteDraft": "Replacing saves without publishing.",
+    "take": "Take the saved version",
+    "replace": "Replace it with my text",
+    "loaded": "{known, select, yes {{name}} other {Another member}} saved a newer version on {date}. You had changed nothing, so the form now shows it. Nothing was saved or published.",
+    "taken": "The form now shows the version saved on {date} by {known, select, yes {{name}} other {another member}}."
   },
   "CitedItems": {
     "noItems": "No item cited.",

@@ -290,6 +290,8 @@ export const itemSheets = pgTable(
     authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+    /** The member who saved it last; null when unknown: saved before this was recorded, or by a deleted account. Never public. */
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
   },
   (table) => [
     check("item_sheets_summary_lang_check", sql`${table.summaryLang} in ('fr', 'en')`),
@@ -354,6 +356,8 @@ export const digests = pgTable(
     authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+    /** The member who saved it last; null when unknown: saved before this was recorded, or by a deleted account. Never public. */
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
     publishedAt: timestamptz("published_at"),
     /** When a published digest was last edited; null while it is as first published. */
     correctedAt: timestamptz("corrected_at"),
@@ -413,6 +417,8 @@ export const articles = pgTable(
     authorId: text("author_id").references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     updatedAt: timestamptz("updated_at").notNull().defaultNow(),
+    /** The member who saved it last; null when unknown: saved before this was recorded, or by a deleted account. Never public. */
+    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
     publishedAt: timestamptz("published_at"),
     /** When a published article was last edited; null while it is as first published. */
     correctedAt: timestamptz("corrected_at"),
