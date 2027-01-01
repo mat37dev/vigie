@@ -42,7 +42,7 @@ export function escapeDiscord(text: string): string {
   return text.replace(/\s+/g, " ").trim().replace(/[\\*_~`|<>[\]]/g, (character) => `\\${character}`);
 }
 
-/** The published digest a message announces. */
+/** What a post needs from around it: the addresses of the webhooks, the network and the logs. */
 export type WebhookDeps = {
   env: Record<string, string | undefined>;
   fetch: typeof fetch;
