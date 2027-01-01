@@ -16,11 +16,11 @@ import { formatDate, localized } from "@/inbox/format";
 import { firstValue, parsePage } from "@/inbox/params";
 import { formatKeyDate, splitKeyDates } from "@/public/calendar";
 import { keptLabel } from "@/public/members";
+import { packFeedLinks } from "@/public/feed-links";
 import { publicMetadata } from "@/public/metadata";
 import {
   packQuestion,
   publicCalendarPath,
-  publicFeedPath,
   publicItemPath,
   publicPackPath,
   publicSelectionPath,
@@ -66,7 +66,6 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   }
   const view = viewOf(await searchParams, pack.config.axes.map((axis) => axis.id));
   const t = await getTranslations({ locale, namespace: "PublicPack" });
-  const feed = await getTranslations({ locale, namespace: "PublicFeed" });
   const name = localized(pack.config.name, locale);
   return publicMetadata({
     locale,
@@ -74,7 +73,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     title: t("metaTitle", { name }),
     description: packQuestion(pack.config, locale),
     type: "website",
-    feed: { path: publicFeedPath(locale, pack.id), title: feed("feedName", { name }) },
+    feeds: await packFeedLinks(locale, pack, view.axis),
     preview: { path: publicPackPath(locale, pack.id), texts: packPreview(pack.config, locale) },
   });
 }

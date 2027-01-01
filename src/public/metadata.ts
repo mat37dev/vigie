@@ -51,8 +51,8 @@ type PublicMetadataInput = {
   title: string;
   description: string;
   type: "website" | "article";
-  /** An RSS feed to announce with `<link rel="alternate">`, by its path and title. */
-  feed?: { path: string; title: string };
+  /** The RSS feeds to announce with `<link rel="alternate">`: the closest to the page first, some readers take only it. */
+  feeds?: Array<{ path: string; title: string }>;
   /** False for a page search engines should leave out. */
   index?: boolean;
   /** The preview image, for a page that has one: the path of the page without its query, and what the image says. */
@@ -70,7 +70,7 @@ export function publicMetadata({
   title,
   description,
   type,
-  feed,
+  feeds = [],
   index = true,
   preview,
   origin = siteOrigin(),
@@ -86,7 +86,9 @@ export function publicMetadata({
     alternates: {
       canonical: url(locale),
       languages: localeAddresses(pathFor, origin),
-      ...(feed ? { types: { "application/rss+xml": [{ url: `${origin}${feed.path}`, title: feed.title }] } } : {}),
+      ...(feeds.length > 0
+        ? { types: { "application/rss+xml": feeds.map(({ path, title }) => ({ url: `${origin}${path}`, title })) } }
+        : {}),
     },
     openGraph: {
       title,

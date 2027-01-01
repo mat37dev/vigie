@@ -6,7 +6,8 @@ import { renderToReadableStream } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import ItemPage from "@/app/[locale]/items/[id]/page";
 import SiteMethodPage from "@/app/[locale]/method/page";
-import HomePage from "@/app/[locale]/page";
+import { GET as siteRssFeed } from "@/app/[locale]/feed.xml/route";
+import HomePage, { generateMetadata as generateHomeMetadata } from "@/app/[locale]/page";
 import ArticlePage from "@/app/[locale]/packs/[id]/articles/[slug]/page";
 import ArticlesPage from "@/app/[locale]/packs/[id]/articles/page";
 import { GET as calendarFeed } from "@/app/[locale]/packs/[id]/calendar.ics/route";
@@ -16,7 +17,7 @@ import DigestPage from "@/app/[locale]/packs/[id]/digests/[slug]/page";
 import DigestsPage from "@/app/[locale]/packs/[id]/digests/page";
 import { GET as rssFeed } from "@/app/[locale]/packs/[id]/feed.xml/route";
 import MethodPage from "@/app/[locale]/packs/[id]/method/page";
-import PackNewsPage from "@/app/[locale]/packs/[id]/page";
+import PackNewsPage, { generateMetadata as generateNewsMetadata } from "@/app/[locale]/packs/[id]/page";
 import SelectionPage, { generateMetadata as generateSelectionMetadata } from "@/app/[locale]/packs/[id]/selection/page";
 import TrendsPage from "@/app/[locale]/packs/[id]/trends/page";
 import sitemap from "@/app/sitemap";
@@ -182,6 +183,7 @@ async function fetchFile(answer: () => Promise<unknown>): Promise<{ html: string
 }
 
 const NO_REQUEST = new Request("http://localhost/");
+const asking = (query: string) => new Request(`http://localhost/feed.xml?${query}`);
 
 /** Every public address, with a text it shows. */
 const PUBLIC_ADDRESSES: Array<[name: string, text: string, open: () => Promise<{ html: string; sent: string[] }>]> = [
@@ -203,6 +205,8 @@ const PUBLIC_ADDRESSES: Array<[name: string, text: string, open: () => Promise<{
   ["the decision", "crm kept 3", () => visit(DecisionPage(packProps()))],
   ["an item", "crm kept 3", () => visit(ItemPage(packProps({}, { id: String(keptId) })))],
   ["the RSS feed", "crm kept 3", () => fetchFile(() => rssFeed(NO_REQUEST, packProps()))],
+  ["the RSS feed of an axis", "crm kept 3", () => fetchFile(() => rssFeed(asking("axis=components"), packProps()))],
+  ["the RSS feed of the site", "web kept 3", () => fetchFile(() => siteRssFeed(NO_REQUEST, packProps()))],
   ["the calendar feed", "BEGIN:VCALENDAR", () => fetchFile(() => calendarFeed(NO_REQUEST, packProps()))],
   ["the sitemap", "/en/packs/crm/articles/first", () => fetchFile(() => sitemap())],
 ];
@@ -323,6 +327,31 @@ describe("the cache of the public pages", () => {
       });
       expect(sent).toEqual([]);
     }
+    expect((await cacheEntries()).length).toBe(known);
+  });
+
+  it("an axis a feed does not have is not found, reads nothing and adds nothing", async () => {
+    await visit(HomePage());
+    const known = (await cacheEntries()).length;
+
+    for (const query of ["axis=x1", "axis=x2", "axis=", "axis=components&axis=components"]) {
+      for (const feed of [rssFeed, siteRssFeed]) {
+        const { sent } = await fetchFile(async () => {
+          const response = await feed(asking(query), packProps());
+          expect(response.status, query).toBe(404);
+          return response;
+        });
+        expect(sent, query).toEqual([]);
+      }
+    }
+    expect((await cacheEntries()).length).toBe(known);
+  });
+
+  it("the parameters a feed does not know share one entry", async () => {
+    await fetchFile(() => rssFeed(NO_REQUEST, packProps()));
+    const known = (await cacheEntries()).length;
+
+    expect((await fetchFile(() => rssFeed(asking("utm_source=a"), packProps()))).sent).toEqual([]);
     expect((await cacheEntries()).length).toBe(known);
   });
 
@@ -525,5 +554,33 @@ describe("the selection over 90 days", () => {
     expect(html).toContain("crm kept 3");
     expect(html).toMatch(/aria-current="true"[^>]*>90 days</);
     expect((await visit(SelectionPage(packProps({ period: "90d" })))).sent).toEqual([]);
+  });
+});
+
+describe("the feeds a page announces", () => {
+  type Announced = { alternates?: { types?: Record<string, unknown> | null } | null };
+  const paths = ({ alternates }: Announced) =>
+    (alternates?.types?.["application/rss+xml"] as Array<{ url: string; title: string }>).map(({ url, title }) => [new URL(url).pathname + new URL(url).search, title]);
+  const pack = ["/en/packs/crm/feed.xml", "crm: RSS feed"];
+  const axis = ["/en/packs/crm/feed.xml?axis=components", "crm, Components: RSS feed"];
+
+  it("are the one of the site on the home page, linked on the page too", async () => {
+    expect(paths(await generateHomeMetadata(packProps()))).toEqual([["/en/feed.xml", "Vigie: RSS feed of every pack"]]);
+    expect((await visit(HomePage())).html).toContain('href="/en/feed.xml"');
+  });
+
+  it("are the one of the pack on its pages, after the one of the axis shown", async () => {
+    for (const metadata of [generateNewsMetadata, generateSelectionMetadata]) {
+      expect(paths(await metadata(packProps()))).toEqual([pack]);
+      expect(paths(await metadata(packProps({ axis: "components" })))).toEqual([axis, pack]);
+      expect(paths(await metadata(packProps({ axis: "nope" })))).toEqual([pack]);
+    }
+  });
+
+  it("are all linked from the selection, each axis named as a feed for screen readers", async () => {
+    const { html } = await visit(SelectionPage(packProps()));
+
+    expect(html).toContain('href="/en/packs/crm/feed.xml"');
+    expect(html).toMatch(/<a href="\/en\/packs\/crm\/feed\.xml\?axis=components"[^>]*aria-label="crm, Components: RSS feed"/);
   });
 });

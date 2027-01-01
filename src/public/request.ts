@@ -23,6 +23,7 @@ import {
   cachedNews,
   cachedSelection,
   cachedShowcase,
+  cachedSiteFeedItems,
   cachedSitemap,
   cachedTags,
   cachedTrends,
@@ -217,9 +218,15 @@ export async function requestEvidence(packId: string) {
   return cachedEvidence(packId);
 }
 
-export async function requestFeedItems(packId: string, locale: string, origin: string, texts: FeedTexts) {
+/** The entries of the feed of a pack. The axis is one of the pack's. */
+export async function requestFeedItems(packId: string, locale: string, origin: string, texts: FeedTexts, axis?: string) {
   await connection();
-  return cachedFeedItems(packId, locale, origin, texts);
+  return cachedFeedItems(packId, locale, origin, texts, axis);
+}
+
+export async function requestSiteFeedItems(locale: string, origin: string, texts: FeedTexts) {
+  await connection();
+  return cachedSiteFeedItems(locale, origin, texts);
 }
 
 export async function requestSitemap(origin: string) {

@@ -2,16 +2,21 @@ import { eq } from "drizzle-orm";
 import { parseRssFeed } from "feedsmith";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/db/client";
-import { articles, digests, items, itemSheets, type NewItem } from "@/db/schema";
-import { FEED_SIZE, listFeedItems, packFeedResponse } from "@/public/feed";
+import { articles, digests, items, itemSheets, packs, type NewItem } from "@/db/schema";
+import { FEED_SIZE, listFeedItems, listSiteFeedItems, packFeedResponse, siteFeedResponse } from "@/public/feed";
 import { publicMetadata } from "@/public/metadata";
-import { getPublicPack } from "@/public/queries";
+import { publicFeedPath, publicSiteFeedPath } from "@/public/params";
+import { getPublicPack, listPublicPacks } from "@/public/queries";
 import { buildRss, rssDate, xmlText } from "@/public/rss";
 import { closeTestDb, createTestDb } from "../helpers/db";
 import { addItem, addPack, addUser } from "../helpers/inbox";
 
 const ORIGIN = "https://vigie.example.org";
-const texts = async () => ({ title: "salesforce · Vigie", digest: "Digest", article: "Article" });
+const texts = async (_pack?: unknown, axis?: { id: string }) => ({
+  title: axis ? `salesforce, ${axis.id} · Vigie` : "salesforce · Vigie",
+  digest: "Digest",
+  article: "Article",
+});
 
 /**
  * Checks that a document is well-formed XML: one root, every tag closed in order, attributes quoted, and no raw
@@ -94,7 +99,7 @@ describe("buildRss", () => {
   });
 });
 
-describe("packFeedResponse", () => {
+describe("the feeds", () => {
   const PACK = "salesforce";
   let db: Db;
 
@@ -109,7 +114,7 @@ describe("packFeedResponse", () => {
     await closeTestDb(db);
   });
 
-  async function addKept(decidedAt: Date, item: Partial<NewItem> = {}, summary = "A summary."): Promise<number> {
+  async function addKept(decidedAt: Date, item: Partial<NewItem> = {}, summary = "A summary.", axis = "components"): Promise<number> {
     const id = await addItem(db, item.packId ?? PACK, { state: "retained", decidedAt, excerpt: "SECRET EXCERPT", ...item });
     await db.insert(itemSheets).values({
       itemId: id,
@@ -123,20 +128,50 @@ describe("packFeedResponse", () => {
       relevance: true,
       impact: "high",
       impactNote: "Why.",
-      axis: "components",
+      axis,
       authorId: "alice",
     });
     return id;
   }
 
-  const respond = (id = PACK, locale = "fr") => packFeedResponse({
+  /** The axes that `listItems` was asked for: nothing is read, or cached, for the others. */
+  let asked: Array<string | undefined> = [];
+
+  const respond = (id = PACK, locale = "fr", search = "") => {
+    asked = [];
+    return packFeedResponse({
       loadPack: (packId) => getPublicPack(db, packId),
-      listItems: (pack, words) => listFeedItems(db, pack, { locale, origin: ORIGIN, texts: words }),
+      listItems: (pack, words, axis) => {
+        asked.push(axis);
+        return listFeedItems(db, pack, { locale, origin: ORIGIN, texts: words, axis });
+      },
       locale,
       id,
+      query: new URLSearchParams(search),
       origin: ORIGIN,
       texts,
     });
+  };
+
+  const respondSite = (locale = "fr", search = "") =>
+    siteFeedResponse({
+      listItems: async (words) =>
+        listSiteFeedItems(db, await listPublicPacks(db), { locale, origin: ORIGIN, texts: words }),
+      locale,
+      query: new URLSearchParams(search),
+      origin: ORIGIN,
+      texts: { title: "Vigie", description: "Every pack", digest: "Digest", article: "Article" },
+    });
+
+  /** A second axis for the pack, next to the one the helper gives it. */
+  async function addAxis(id: string): Promise<void> {
+    const pack = await getPublicPack(db, PACK);
+    if (!pack) throw new Error("no pack");
+    const axis = { ...pack.config.axes[0], id, name: { fr: "Marché & carrières", en: "Market & careers" } };
+    await db.update(packs).set({ config: { ...pack.config, axes: [...pack.config.axes, axis] } }).where(eq(packs.id, PACK));
+  }
+
+  const entriesOf = async (response: Response) => parseRssFeed(await response.text()).items ?? [];
 
   it("answers a real 404 for an unknown or malformed pack", async () => {
     expect((await respond("nope")).status).toBe(404);
@@ -216,22 +251,170 @@ describe("packFeedResponse", () => {
 
     expect(await (await respond()).text()).not.toContain("Kept then returned");
   });
+
+  describe("of an axis", () => {
+    it("holds the kept items of this axis alone: a digest or an article has no axis", async () => {
+      await addAxis("market");
+      const market = await addKept(new Date("2026-12-08T10:00:00Z"), { title: "On the market" }, "S & co.", "market");
+      await addKept(new Date("2026-12-09T10:00:00Z"), { title: "On components" });
+      await db.insert(digests).values({ packId: PACK, week: "2026-12-07", lang: "fr", title: "Synthèse", body: "B", state: "published", publishedAt: new Date() });
+      await db.insert(articles).values({ packId: PACK, slug: "a", title: "Article", body: "B", lang: "en", state: "published", publishedAt: new Date() });
+
+      const response = await respond(PACK, "fr", "axis=market");
+      const xml = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/rss+xml; charset=utf-8");
+      expect(response.headers.get("cache-control")).toBe("public, max-age=900");
+      assertWellFormed(xml);
+      const feed = parseRssFeed(xml);
+      expect(feed.title).toBe("salesforce, market · Vigie");
+      expect(feed.link).toBe(`${ORIGIN}/fr/packs/salesforce/selection?axis=market`);
+      expect(xml).toContain(`<atom:link href="${ORIGIN}/fr/packs/salesforce/feed.xml?axis=market" rel="self"`);
+      expect(feed.items?.map((entry) => entry.title)).toEqual(["On the market"]);
+      expect(feed.items?.[0]?.guid?.value).toBe(`${ORIGIN}/fr/items/${market}`);
+      expect(feed.items?.[0]?.categories?.map((category) => category.name)).toEqual(["Marché & carrières"]);
+      expect(xml).not.toContain("SECRET EXCERPT");
+    });
+
+    it("goes back as far as the pack's own feed, whatever the other axes received since", async () => {
+      await addAxis("market");
+      const start = Date.UTC(2026, 10, 1);
+      await addKept(new Date(start), { title: "Old, on the market" }, "S.", "market");
+      for (let i = 1; i <= FEED_SIZE; i += 1) await addKept(new Date(start + i * 3_600_000));
+
+      expect((await entriesOf(await respond())).map((entry) => entry.title)).not.toContain("Old, on the market");
+      expect((await entriesOf(await respond(PACK, "fr", "axis=market"))).map((entry) => entry.title)).toEqual(["Old, on the market"]);
+    });
+
+    it("is an empty feed for an axis of the pack with nothing kept yet", async () => {
+      await addAxis("market");
+      const response = await respond(PACK, "fr", "axis=market");
+
+      expect(response.status).toBe(200);
+      expect(await entriesOf(response)).toEqual([]);
+    });
+
+    it.each(["axis=nope", "axis=", "axis", "axis=components&axis=components", "axis=components&axis=nope", "axis=Components", "axis=components%20", "axis=__proto__"])(
+      "is not found, and nothing is read, for ?%s",
+      async (search) => {
+        await addKept(new Date("2026-12-08T10:00:00Z"));
+        const response = await respond(PACK, "fr", search);
+
+        expect(response.status).toBe(404);
+        expect(await response.text()).toBe("Not found");
+        expect(asked).toEqual([]);
+      },
+    );
+
+    it("leaves the other parameters of an address alone, such as those a shared link gains", async () => {
+      await addKept(new Date("2026-12-08T10:00:00Z"), { title: "Kept" });
+      const xml = await (await respond(PACK, "fr", "utm_source=x")).text();
+
+      expect(asked).toEqual([undefined]);
+      expect(xml).toContain(`<atom:link href="${ORIGIN}/fr/packs/salesforce/feed.xml" rel="self"`);
+      expect(parseRssFeed(xml).items).toHaveLength(1);
+    });
+  });
+
+  describe("of the site", () => {
+    it("gathers the packs still followed, newest first, each entry under the same id as in the feed of its pack", async () => {
+      await addPack(db, "gone");
+      await db.update(packs).set({ archivedAt: new Date() }).where(eq(packs.id, "gone"));
+      const first = await addKept(new Date("2026-12-08T10:00:00Z"), { title: "From salesforce" });
+      const second = await addKept(new Date("2026-12-09T10:00:00Z"), { title: "From other", packId: "other", sourceId: "other/feed" });
+      await addKept(new Date("2026-12-10T10:00:00Z"), { title: "Archived item", packId: "gone", sourceId: "gone/feed" });
+      await addItem(db, PACK, { state: "new", title: "Not kept" });
+      const published = { body: "Text.", lang: "en", state: "published", publishedAt: new Date("2026-12-11T10:00:00Z") } as const;
+      const draft = { body: "Hidden", lang: "en" } as const;
+      await db.insert(digests).values([
+        { ...published, packId: "other", week: "2026-12-07", title: "Digest of other" },
+        { ...published, packId: "gone", week: "2026-12-07", title: "Archived digest" },
+        { ...draft, packId: PACK, week: "2026-12-07", title: "Draft digest" },
+      ]);
+      await db.insert(articles).values([
+        { ...published, packId: PACK, slug: "deep", title: "Article of salesforce", publishedAt: new Date("2026-12-12T10:00:00Z") },
+        { ...published, packId: "gone", slug: "deep", title: "Archived article" },
+        { ...draft, packId: "other", slug: "draft", title: "Draft article" },
+      ]);
+
+      const response = await respondSite();
+      const xml = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/rss+xml; charset=utf-8");
+      expect(response.headers.get("cache-control")).toBe("public, max-age=900");
+      assertWellFormed(xml);
+      const feed = parseRssFeed(xml);
+      expect(feed).toMatchObject({ title: "Vigie", link: `${ORIGIN}/fr`, description: "Every pack", language: "fr" });
+      expect(xml).toContain(`<atom:link href="${ORIGIN}/fr/feed.xml" rel="self"`);
+      expect(feed.items?.map((entry) => entry.title)).toEqual(["Article of salesforce", "Digest of other", "From other", "From salesforce"]);
+      expect(feed.items?.map((entry) => entry.categories?.map((category) => category.name))).toEqual([
+        ["salesforce", "Article"],
+        ["other", "Digest"],
+        ["other", "Composants"],
+        ["salesforce", "Composants"],
+      ]);
+      const ids = (entries: typeof feed.items) => entries?.map((entry) => entry.guid?.value);
+      expect(ids(feed.items)?.slice(2)).toEqual([`${ORIGIN}/fr/items/${second}`, `${ORIGIN}/fr/items/${first}`]);
+      const ofPacks = [...(await entriesOf(await respond())), ...(await entriesOf(await respond("other")))];
+      expect(ids(feed.items)?.toSorted()).toEqual(ids(ofPacks)?.toSorted());
+      expect(xml).not.toMatch(/SECRET EXCERPT|Hidden|Draft|Archived|Not kept/);
+    });
+
+    it("keeps the newest entries only, and is empty for a site without packs", async () => {
+      for (let i = 0; i < FEED_SIZE; i += 1) {
+        const packId = i % 2 ? "other" : PACK;
+        await addKept(new Date(Date.UTC(2026, 10, 1, i)), { title: `Item ${i}`, packId, sourceId: `${packId}/feed` });
+      }
+      await addKept(new Date(Date.UTC(2026, 11, 1)), { title: "Newest" });
+      const entries = await entriesOf(await respondSite());
+      expect(entries).toHaveLength(FEED_SIZE);
+      expect(entries[0]?.title).toBe("Newest");
+      expect(entries.at(-1)?.title).toBe("Item 1");
+
+      await db.update(packs).set({ archivedAt: new Date() });
+      const empty = await respondSite();
+      expect(empty.status).toBe(200);
+      expect(await entriesOf(empty)).toEqual([]);
+    });
+
+    it("has no axis to ask for: each pack has its own", async () => {
+      expect((await respondSite("fr", "axis=components")).status).toBe(404);
+      expect((await respondSite("fr", "axis=")).status).toBe(404);
+      expect((await respondSite("fr", "utm_source=x")).status).toBe(200);
+    });
+  });
+});
+
+describe("the feed addresses", () => {
+  it("are one for the site, one per pack and one per axis", () => {
+    expect(publicSiteFeedPath("en")).toBe("/en/feed.xml");
+    expect(publicFeedPath("en", "salesforce")).toBe("/en/packs/salesforce/feed.xml");
+    expect(publicFeedPath("en", "salesforce", "ia-agents")).toBe("/en/packs/salesforce/feed.xml?axis=ia-agents");
+  });
 });
 
 describe("the feed announcement", () => {
-  it("adds a link rel=alternate to the metadata of a page that has a feed", () => {
+  it("adds a link rel=alternate to the metadata of a page for each of its feeds", () => {
     const metadata = publicMetadata({
       locale: "fr",
       pathFor: (locale) => `/${locale}/packs/salesforce`,
       title: "Salesforce · Vigie",
       description: "D",
       type: "website",
-      feed: { path: "/fr/packs/salesforce/feed.xml", title: "Salesforce : flux RSS" },
+      feeds: [
+        { path: "/fr/packs/salesforce/feed.xml?axis=ia", title: "Salesforce, IA : flux RSS" },
+        { path: "/fr/packs/salesforce/feed.xml", title: "Salesforce : flux RSS" },
+      ],
       origin: ORIGIN,
     });
 
     expect(metadata.alternates?.types).toEqual({
-      "application/rss+xml": [{ url: `${ORIGIN}/fr/packs/salesforce/feed.xml`, title: "Salesforce : flux RSS" }],
+      "application/rss+xml": [
+        { url: `${ORIGIN}/fr/packs/salesforce/feed.xml?axis=ia`, title: "Salesforce, IA : flux RSS" },
+        { url: `${ORIGIN}/fr/packs/salesforce/feed.xml`, title: "Salesforce : flux RSS" },
+      ],
     });
   });
 });

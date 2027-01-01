@@ -1100,10 +1100,17 @@
   },
   "PublicFeed": {
     "title": "{name} · Vigie",
+    "axisTitle": "{name}, {axis} · Vigie",
+    "siteTitle": "Vigie",
+    "siteDescription": "Les infos gardées, les synthèses et les articles de tous les packs.",
     "digest": "Synthèse",
     "article": "Article",
     "feedLink": "Suivre dans un lecteur de flux : flux RSS",
-    "feedName": "{name} : flux RSS"
+    "axisFeeds": "Flux d'un seul axe :",
+    "siteFeedLink": "Suivre tous les packs dans un lecteur de flux : flux RSS",
+    "feedName": "{name} : flux RSS",
+    "axisFeedName": "{name}, {axis} : flux RSS",
+    "siteFeedName": "Vigie : flux RSS de tous les packs"
   },
   "Account": {
     "title": "Mon compte",

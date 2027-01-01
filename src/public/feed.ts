@@ -1,17 +1,27 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { publicArticlePath } from "@/articles/paths";
 import type { Db } from "@/db/client";
 import { articles, digests, items, itemSheets } from "@/db/schema";
 import { publicDigestPath } from "@/digests/paths";
 import { localized } from "@/inbox/format";
-import { parsePackId, publicFeedPath, publicItemPath, publicPackPath } from "./params";
+import {
+  parsePackId,
+  publicFeedPath,
+  publicHomePath,
+  publicItemPath,
+  publicPackPath,
+  publicSelectionPath,
+  publicSiteFeedPath,
+} from "./params";
 import { markdownToText, shorten } from "./plain-text";
 import type { PublicPack } from "./queries";
-import { buildRss, type RssItem } from "./rss";
+import { buildRss, type RssChannel, type RssItem } from "./rss";
 
 /*
- * The RSS feed of a pack: what a reader would follow on its public pages, newest first. Its retained items,
- * with their summary (never the feed excerpt), and its published digests and articles. Drafts never show.
+ * The RSS feeds: what a reader would follow on the public pages, newest first. One per pack, with its retained
+ * items, their summary (never the feed excerpt), and its published digests and articles; one for the site, with
+ * those of every pack still followed; and one per axis of a pack, with its retained items alone, since a digest or
+ * an article covers the whole pack. Drafts never show. An entry has the same id in each feed it is in.
  */
 
 /** Most entries in a feed: readers keep what they already fetched, so the latest are enough. */
@@ -20,7 +30,7 @@ export const FEED_SIZE = 50;
 /** Longest description of a digest or an article: the start of its text, the rest is on its page. */
 const TEXT_DESCRIPTION_MAX_LENGTH = 400;
 
-/** The words of the feed, in its locale. */
+/** The words of a feed, in its locale. */
 export type FeedTexts = {
   /** The channel title, such as "Salesforce · Vigie". */
   title: string;
@@ -28,17 +38,45 @@ export type FeedTexts = {
   article: string;
 };
 
-/** The entries of a pack's feed, newest first, `FEED_SIZE` at most, with absolute links in `locale`. */
+type FeedOptions = { locale: string; origin: string; texts: Pick<FeedTexts, "digest" | "article"> };
+
+/**
+ * The entries of a pack's feed, or of the feed of one of its axes, newest first, `FEED_SIZE` at most, with
+ * absolute links in `locale`.
+ */
 export async function listFeedItems(
   db: Db,
   pack: PublicPack,
-  { locale, origin, texts }: { locale: string; origin: string; texts: FeedTexts },
+  { axis, ...options }: FeedOptions & { axis?: string },
 ): Promise<RssItem[]> {
-  const axisNames = new Map(pack.config.axes.map((axis) => [axis.id, localized(axis.name, locale)]));
+  return (await listEntries(db, [pack], options, axis)).map(({ entry }) => entry);
+}
+
+/** The entries of the feed of the site: those of `packs` together, each with the name of its pack as a category. */
+export async function listSiteFeedItems(db: Db, packs: readonly PublicPack[], options: FeedOptions): Promise<RssItem[]> {
+  const names = new Map(packs.map((pack) => [pack.id, localized(pack.config.name, options.locale)]));
+  return (await listEntries(db, packs, options)).map(({ packId, entry }) => ({
+    ...entry,
+    categories: [names.get(packId) ?? packId, ...entry.categories],
+  }));
+}
+
+/** The newest entries of `packs`, each with its pack; of the kept items of one axis alone when it is given. */
+async function listEntries(
+  db: Db,
+  packs: readonly PublicPack[],
+  { locale, origin, texts }: FeedOptions,
+  axis?: string,
+): Promise<Array<{ packId: string; entry: RssItem }>> {
+  const packIds = packs.map((pack) => pack.id);
+  const axisNames = new Map(
+    packs.map((pack) => [pack.id, new Map(pack.config.axes.map(({ id, name }) => [id, localized(name, locale)]))]),
+  );
   // Each kind is cut to the feed size first: whatever the mix, the newest of all are among them.
   const [kept, published, written] = await Promise.all([
     db
       .select({
+        packId: items.packId,
         id: items.id,
         title: items.title,
         date: sql<Date>`coalesce(${items.decidedAt}, ${items.collectedAt})`.mapWith(items.collectedAt),
@@ -47,41 +85,70 @@ export async function listFeedItems(
       })
       .from(items)
       .innerJoin(itemSheets, eq(itemSheets.itemId, items.id))
-      .where(and(eq(items.packId, pack.id), eq(items.state, "retained")))
+      .where(
+        and(
+          inArray(items.packId, packIds),
+          eq(items.state, "retained"),
+          axis === undefined ? undefined : eq(itemSheets.axis, axis),
+        ),
+      )
       .orderBy(sql`${items.decidedAt} desc nulls last`, desc(items.id))
       .limit(FEED_SIZE),
-    db
-      .select({ week: digests.week, lang: digests.lang, title: digests.title, body: digests.body, publishedAt: digests.publishedAt })
-      .from(digests)
-      .where(and(eq(digests.packId, pack.id), eq(digests.state, "published")))
-      .orderBy(desc(digests.publishedAt), desc(digests.id))
-      .limit(FEED_SIZE),
-    db
-      .select({ slug: articles.slug, title: articles.title, body: articles.body, publishedAt: articles.publishedAt })
-      .from(articles)
-      .where(and(eq(articles.packId, pack.id), eq(articles.state, "published")))
-      .orderBy(desc(articles.publishedAt), desc(articles.id))
-      .limit(FEED_SIZE),
+    axis === undefined
+      ? db
+          .select({
+            packId: digests.packId,
+            week: digests.week,
+            lang: digests.lang,
+            title: digests.title,
+            body: digests.body,
+            publishedAt: digests.publishedAt,
+          })
+          .from(digests)
+          .where(and(inArray(digests.packId, packIds), eq(digests.state, "published")))
+          .orderBy(desc(digests.publishedAt), desc(digests.id))
+          .limit(FEED_SIZE)
+      : [],
+    axis === undefined
+      ? db
+          .select({
+            packId: articles.packId,
+            slug: articles.slug,
+            title: articles.title,
+            body: articles.body,
+            publishedAt: articles.publishedAt,
+          })
+          .from(articles)
+          .where(and(inArray(articles.packId, packIds), eq(articles.state, "published")))
+          .orderBy(desc(articles.publishedAt), desc(articles.id))
+          .limit(FEED_SIZE)
+      : [],
   ]);
 
   const textOf = (body: string) => shorten(markdownToText(body), TEXT_DESCRIPTION_MAX_LENGTH);
-  const entries: RssItem[] = [
+  const entries: Array<{ packId: string; entry: RssItem }> = [
     ...kept.map((item) => ({
-      title: item.title,
-      link: `${origin}${publicItemPath(locale, item.id)}`,
-      date: item.date,
-      description: item.summary,
-      categories: [axisNames.get(item.axis) ?? item.axis],
+      packId: item.packId,
+      entry: {
+        title: item.title,
+        link: `${origin}${publicItemPath(locale, item.id)}`,
+        date: item.date,
+        description: item.summary,
+        categories: [axisNames.get(item.packId)?.get(item.axis) ?? item.axis],
+      },
     })),
     ...published.flatMap((digest) =>
       digest.publishedAt
         ? [
             {
-              title: digest.title,
-              link: `${origin}${publicDigestPath(locale, pack.id, digest.week, digest.lang)}`,
-              date: digest.publishedAt,
-              description: textOf(digest.body),
-              categories: [texts.digest],
+              packId: digest.packId,
+              entry: {
+                title: digest.title,
+                link: `${origin}${publicDigestPath(locale, digest.packId, digest.week, digest.lang)}`,
+                date: digest.publishedAt,
+                description: textOf(digest.body),
+                categories: [texts.digest],
+              },
             },
           ]
         : [],
@@ -90,59 +157,109 @@ export async function listFeedItems(
       article.publishedAt
         ? [
             {
-              title: article.title,
-              link: `${origin}${publicArticlePath(locale, pack.id, article.slug)}`,
-              date: article.publishedAt,
-              description: textOf(article.body),
-              categories: [texts.article],
+              packId: article.packId,
+              entry: {
+                title: article.title,
+                link: `${origin}${publicArticlePath(locale, article.packId, article.slug)}`,
+                date: article.publishedAt,
+                description: textOf(article.body),
+                categories: [texts.article],
+              },
             },
           ]
         : [],
     ),
   ];
-  return entries.sort((a, b) => b.date.getTime() - a.date.getTime() || a.link.localeCompare(b.link)).slice(0, FEED_SIZE);
+  return entries
+    .sort((a, b) => b.entry.date.getTime() - a.entry.date.getTime() || a.entry.link.localeCompare(b.entry.link))
+    .slice(0, FEED_SIZE);
 }
 
 const notFound = () => new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
+function rssResponse(channel: RssChannel): Response {
+  return new Response(buildRss(channel), {
+    headers: {
+      "Content-Type": "application/rss+xml; charset=utf-8",
+      // Readers poll the feed; a quarter of an hour is fresh enough for a watch kept a few times a day.
+      "Cache-Control": "public, max-age=900",
+    },
+  });
+}
+
+type Axis = PublicPack["config"]["axes"][number];
+
 /**
- * The response of the feed address of a pack: the RSS document, or a real 404 for an address that names no
- * pack. Kept apart from the route, which gives it the cached reads, so that it runs against a test database.
+ * The response of the feed address of a pack: the RSS document, of one axis when the query names it, or a real 404
+ * for an address that names no pack. An axis the pack does not have, an empty one or several are not found either:
+ * an empty feed, or that of the whole pack, would look like an answer, and a reader would keep following it.
+ * Kept apart from the route, which gives it the cached reads, so that it runs against a test database.
  */
 export async function packFeedResponse({
   loadPack,
   listItems,
   locale,
   id,
+  query,
   origin,
   texts,
 }: {
   loadPack: (packId: string) => Promise<PublicPack | null>;
-  listItems: (pack: PublicPack, texts: FeedTexts) => Promise<RssItem[]>;
+  listItems: (pack: PublicPack, texts: FeedTexts, axis?: string) => Promise<RssItem[]>;
   locale: string;
   id: string;
+  query: URLSearchParams;
   origin: string;
-  texts: (pack: PublicPack) => Promise<FeedTexts>;
+  texts: (pack: PublicPack, axis?: Axis) => Promise<FeedTexts>;
 }): Promise<Response> {
   const packId = parsePackId(id);
   const pack = packId === null ? null : await loadPack(packId);
   if (!pack) {
     return notFound();
   }
-  const words = await texts(pack);
-  const body = buildRss({
+  const asked = query.getAll("axis");
+  const axis = asked.length === 1 ? pack.config.axes.find((candidate) => candidate.id === asked[0]) : undefined;
+  if (asked.length > 0 && !axis) {
+    return notFound();
+  }
+  const words = await texts(pack, axis);
+  return rssResponse({
     title: words.title,
-    link: `${origin}${publicPackPath(locale, pack.id)}`,
+    link: `${origin}${axis ? publicSelectionPath(locale, pack.id, { axis: axis.id }) : publicPackPath(locale, pack.id)}`,
     description: localized(pack.config.description, locale),
     language: locale,
-    self: `${origin}${publicFeedPath(locale, pack.id)}`,
-    items: await listItems(pack, words),
+    self: `${origin}${publicFeedPath(locale, pack.id, axis?.id)}`,
+    items: await listItems(pack, words, axis?.id),
   });
-  return new Response(body, {
-    headers: {
-      "Content-Type": "application/rss+xml; charset=utf-8",
-      // Readers poll the feed; a quarter of an hour is fresh enough for a watch kept a few times a day.
-      "Cache-Control": "public, max-age=900",
-    },
+}
+
+/**
+ * The response of the feed address of the site. Axes belong to a pack, and two packs may name one the same: asking
+ * for one here is not found, rather than answered with everything.
+ */
+export async function siteFeedResponse({
+  listItems,
+  locale,
+  query,
+  origin,
+  texts,
+}: {
+  listItems: (texts: FeedTexts) => Promise<RssItem[]>;
+  locale: string;
+  query: URLSearchParams;
+  origin: string;
+  texts: FeedTexts & { description: string };
+}): Promise<Response> {
+  if (query.has("axis")) {
+    return notFound();
+  }
+  const { description, ...words } = texts;
+  return rssResponse({
+    title: words.title,
+    link: `${origin}${publicHomePath(locale)}`,
+    description,
+    language: locale,
+    self: `${origin}${publicSiteFeedPath(locale)}`,
+    items: await listItems(words),
   });
 }

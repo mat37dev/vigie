@@ -205,7 +205,13 @@ The **Digests** tab (`/<locale>/packs/<pack>/digests`) lists the published diges
 
 The Digests tab also links to the published articles (`/<locale>/packs/<pack>/articles`), the latest first. An article has its own page (`/<locale>/packs/<pack>/articles/<slug>`): its text, the date of its last correction if any, a language badge when it is written in the other language, and the cited items still kept. The page of a cited item lists the published articles and digests that cite it under "Cited in". Drafts are never public, and no author is named.
 
-Each pack has an RSS 2.0 feed, `/<locale>/packs/<pack>/feed.xml`, linked from the Selection tab ("RSS feed") and announced with `<link rel="alternate">` for feed readers: its retained items (with their summary, never the excerpt), published digests and published articles, newest first, 50 at most, with links to their public pages in the language of the address.
+Three kinds of RSS 2.0 feed follow the watch, each with 50 entries at most, newest first, linked to their public pages in the language of the address:
+
+- **a pack**, `/<locale>/packs/<pack>/feed.xml`: its retained items (with their summary, never the excerpt), published digests and published articles;
+- **one axis of a pack**, `/<locale>/packs/<pack>/feed.xml?axis=<axis>`, with the id of the axis in `pack.yml`: the retained items of this axis only. Digests and articles cover the whole pack and have no axis, so they are in the feed of the pack and not in this one. An axis the pack does not have, an empty one or several at once answer 404;
+- **the whole site**, `/<locale>/feed.xml`: what the feeds of the packs hold, together, with the name of the pack as a category. Archived packs are left out, as on the home page. It takes no axis: `?axis=` answers 404.
+
+The home page links to the feed of the site, and the Selection tab to those of the pack and of its axes. They are also announced with `<link rel="alternate">` for feed readers: the site on the home page, the pack on its News and Selection tabs, with the axis when the page is filtered by one. An entry keeps the same id in every feed of a language, so a reader that follows several can tell it is the same. Feeds are refreshed like the public pages, and a reader may keep its copy for a quarter of an hour.
 
 Each page has a title, a description and Open Graph tags, so a shared link shows a preview. Their absolute addresses use `SITE_URL`, or `BETTER_AUTH_URL` when it is not set.
 
