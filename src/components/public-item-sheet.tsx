@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { ItemFormat } from "@/collect/format";
 import type { Impact } from "@/db/schema";
 import { FormatBadge } from "./format-badge";
@@ -35,6 +36,8 @@ export type PublicItemSheetProps = {
   tags: LinkTo[];
   /** The cross-check links as stored; only the http(s) ones are rendered. */
   links: string[];
+  /** The share button, beside the link to the original. */
+  share?: ReactNode;
   labels: {
     back: string;
     readOriginal: string;
@@ -53,8 +56,8 @@ export type PublicItemSheetProps = {
 
 /**
  * The public page of a retained item: what its sheet says, and nothing private (no excerpt; of the members, only
- * the first name of whoever kept the item). It takes plain strings only and renders every value as text; only
- * http(s) addresses become links.
+ * the first name of whoever kept the item). Besides the share button, it takes plain strings only and renders every
+ * value as text; only http(s) addresses become links.
  */
 export function PublicItemSheet(props: PublicItemSheetProps) {
   const { labels } = props;
@@ -76,14 +79,17 @@ export function PublicItemSheet(props: PublicItemSheetProps) {
         <span>{props.publishedLabel}</span>
         {props.keptLabel ? <span data-kept>{props.keptLabel}</span> : null}
       </p>
-      {original ? (
-        <p className="mt-0 mb-6">
-          <a href={original} target="_blank" rel="noopener noreferrer" className={button}>
-            {labels.readOriginal}
-            <span aria-hidden="true">&nbsp;↗</span>
-            <span className="sr-only"> {labels.newTab}</span>
-          </a>
-        </p>
+      {original || props.share ? (
+        <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+          {original ? (
+            <a href={original} target="_blank" rel="noopener noreferrer" className={button}>
+              {labels.readOriginal}
+              <span aria-hidden="true">&nbsp;↗</span>
+              <span className="sr-only"> {labels.newTab}</span>
+            </a>
+          ) : null}
+          {props.share}
+        </div>
       ) : null}
 
       <dl className="mt-0 mb-8 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[0.9375rem]">

@@ -29,6 +29,11 @@ export function siteOrigin(env: Record<string, string | undefined> = process.env
   return FALLBACK_ORIGIN;
 }
 
+/** The absolute address of a public page, by its path: its canonical address, which is also the one to share. */
+export function publicAddress(path: string, origin: string = siteOrigin()): string {
+  return `${origin}${path}`;
+}
+
 /** Spaces instead of line breaks and runs of spaces, for a description shown on one line. */
 export function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
@@ -70,7 +75,7 @@ export function publicMetadata({
   preview,
   origin = siteOrigin(),
 }: PublicMetadataInput): Metadata {
-  const url = (target: string) => `${origin}${pathFor(target)}`;
+  const url = (target: string) => publicAddress(pathFor(target), origin);
   const text = oneLine(description);
   const image = preview && { url: `${origin}${publicPreviewPath(preview.path)}`, alt: previewAlt(preview.texts) };
 

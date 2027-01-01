@@ -6,13 +6,14 @@ import { publicArticlePath } from "@/articles/paths";
 import { PublicCitations } from "@/components/public-citations";
 import { PublicHeader } from "@/components/public-header";
 import { PublicItemSheet } from "@/components/public-item-sheet";
+import { SharePage } from "@/components/share-page";
 import { pageFrame } from "@/components/ui";
 import { publicDigestPath } from "@/digests/paths";
 import { formatDate, localized } from "@/inbox/format";
 import { CRITERIA } from "@/sheets/fields";
 import { keptLabel } from "@/public/members";
 import { publicItemMetadata } from "@/public/metadata";
-import { publicPackPath, publicSelectionPath } from "@/public/params";
+import { publicItemPath, publicPackPath, publicSelectionPath } from "@/public/params";
 import { requestItem } from "@/public/request";
 
 type Props = {
@@ -92,6 +93,7 @@ async function ItemContent({ params }: Props) {
         impactNote={item.impactNote}
         tags={item.tags.map((tag) => ({ name: tag, href: publicSelectionPath(locale, item.pack.id, { tag }) }))}
         links={item.links}
+        share={<SharePage locale={locale} path={publicItemPath(locale, item.id)} title={item.title} />}
         labels={{
           back: t("back", { pack: packName }),
           readOriginal: t("readOriginal"),

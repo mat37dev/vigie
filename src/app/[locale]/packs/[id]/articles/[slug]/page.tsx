@@ -8,6 +8,7 @@ import { LangBadge } from "@/components/lang-badge";
 import { MarkdownText } from "@/components/markdown-text";
 import { PublicCitedItems } from "@/components/public-cited-items";
 import { PublicHeader } from "@/components/public-header";
+import { SharePage } from "@/components/share-page";
 import { pageFrame, pageTitle } from "@/components/ui";
 import { formatDate, localized } from "@/inbox/format";
 import { publicMetadata } from "@/public/metadata";
@@ -95,6 +96,9 @@ async function ArticleContent({ params }: Props) {
               </span>
             ) : null}
           </p>
+          <div lang={locale} className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <SharePage locale={locale} path={publicArticlePath(locale, article.pack.id, article.slug)} title={article.title} />
+          </div>
         </header>
 
         <MarkdownText body={article.body} />

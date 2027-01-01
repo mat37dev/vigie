@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { oneLine, publicItemMetadata, publicMetadata, siteOrigin } from "@/public/metadata";
-import { publicSelectionPath } from "@/public/params";
+import { oneLine, publicAddress, publicItemMetadata, publicMetadata, siteOrigin } from "@/public/metadata";
+import { publicItemPath, publicSelectionPath } from "@/public/params";
 
 describe("siteOrigin", () => {
   it("takes SITE_URL, else BETTER_AUTH_URL, else the local server, keeping the origin only", () => {
@@ -20,6 +20,16 @@ describe("siteOrigin", () => {
 describe("oneLine", () => {
   it("turns line breaks and runs of spaces into single spaces", () => {
     expect(oneLine("  Line one.\nLine   two.\r\n")).toBe("Line one. Line two.");
+  });
+});
+
+describe("publicAddress", () => {
+  it("is the canonical address of the page", () => {
+    const item = { id: 12, title: "Title", summary: "Summary" };
+    const address = publicAddress(publicItemPath("fr", 12), "https://vigie.example.org");
+
+    expect(address).toBe("https://vigie.example.org/fr/items/12");
+    expect(publicItemMetadata("fr", item, "https://vigie.example.org").alternates?.canonical).toBe(address);
   });
 });
 
