@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { packs as packsTable, sources as sourcesTable } from "@/db/schema";
+import { lockSources } from "@/db/source-lock";
 import { MANUAL_SOURCE_KEY, type Pack, showcaseOf, sourceAddress } from "@/packs/schema";
 
 /** The packs a sync archived because their folder is gone, and those it brought back. */
@@ -16,6 +17,8 @@ export type SyncResult = { archived: string[]; restored: string[] };
  */
 export async function syncPacks(db: Db, packs: Pack[], now: Date): Promise<SyncResult> {
   return db.transaction(async (tx) => {
+    // Those already stored, before they are written in the order of the files.
+    await lockSources(tx);
     const ids = packs.map((pack) => pack.config.id);
     const restored =
       ids.length === 0

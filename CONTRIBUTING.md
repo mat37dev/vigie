@@ -41,7 +41,7 @@ npm run test:e2e
 docker rm -f vigie-e2e-pg
 ```
 
-The same job runs the tests in `tests/postgres/` (`npm run test:postgres`), about writes that happen at the same time: they need several connections, and the in-memory database of `npm test` has only one. They create a database of their own on the server and drop it at the end. A write that touches several items must lock them in the order given in `src/db/item-lock.ts`.
+The same job runs the tests in `tests/postgres/` (`npm run test:postgres`), about writes that happen at the same time: they need several connections, and the in-memory database of `npm test` has only one. They create a database of their own on the server and drop it at the end. A write that touches several items must lock them in the order given in `src/db/item-lock.ts`, and one that touches several sources starts with `lockSources` (`src/db/source-lock.ts`).
 
 ```
 docker run -d --name vigie-test-pg -e POSTGRES_PASSWORD=vigie-test -p 127.0.0.1:54330:5432 postgres:18
