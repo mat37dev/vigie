@@ -168,7 +168,7 @@ export function buildRows(
       format: entry.format ?? itemFormat(url),
     });
   }
-  // Same key order in every statement, so concurrent inserts that share URLs cannot deadlock on each other.
+  // The order in which every write locks the items (`itemLockOrder`), so that none can deadlock with this one.
   rows.sort((a, b) => (a.urlHash < b.urlHash ? -1 : a.urlHash > b.urlHash ? 1 : 0));
   return { rows, formerHashes, tooOld, known, dropped };
 }

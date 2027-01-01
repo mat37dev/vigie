@@ -26,7 +26,8 @@ jobs:
       - run: npm run build
 
   # The whole path on a real Postgres and in a real browser: migrations, the account script, a collection from
-  # a local feed, sign-in, the inbox, sign-out. Not a required check: `checks` stays the gate.
+  # a local feed, sign-in, the inbox, sign-out. Before it, the tests that need several connections to the
+  # database, which `npm test` cannot open. Not a required check: `checks` stays the gate.
   smoke:
     name: smoke
     runs-on: ubuntu-latest
@@ -58,6 +59,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # In a database of its own, which it creates and drops: the one of the job stays empty.
+      - run: npm run test:postgres
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
       - run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npm run test:e2e

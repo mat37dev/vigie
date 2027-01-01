@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, ne, not, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
+import { lockItems } from "@/db/item-lock";
 import { items, sources as sourcesTable, type ItemState } from "@/db/schema";
 import { wasRescued } from "@/filter-sample/rescued";
 import type { Pack } from "@/packs/schema";
@@ -121,6 +122,8 @@ export async function applyRefilter(db: Db, plan: RefilterPlan): Promise<void> {
   const changes = [...plan.becomeNew, ...plan.setAside, ...plan.axesChanged, ...plan.termsChanged];
   if (changes.length === 0) return;
   await db.transaction(async (tx) => {
+    // All of them first: the changes come list by list, not in the order the other writes follow.
+    await lockItems(tx, changes.map((change) => change.id));
     for (const change of changes) {
       await tx
         .update(items)

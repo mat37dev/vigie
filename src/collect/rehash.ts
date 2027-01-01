@@ -111,8 +111,10 @@ export async function adoptStoredLinks(
 ): Promise<void> {
   if ((await findFormer(db, packId, former)).length === 0) return;
   await db.transaction(async (tx) => {
-    // Two sources that give the same links adopt them one after the other: the second then finds them settled.
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('vigie:adopt-links'))`);
+    // Two sources that give the same links adopt them one after the other: the second then finds them settled. The
+    // whole table, as in `runRehash`: a new hash conflicts with every other lock on the item, even the one that
+    // marking it read takes. This waits before it holds anything, so it cannot deadlock.
+    await tx.execute(sql`lock table items in exclusive mode`);
     await setHashes(tx, await findFormer(tx, packId, former));
   });
 }
