@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, ne, not, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { lockItems } from "@/db/item-lock";
 import { items, sources as sourcesTable, type ItemState } from "@/db/schema";
+import { lockSources } from "@/db/source-lock";
 import { wasRescued } from "@/filter-sample/rescued";
 import type { Pack } from "@/packs/schema";
 import { matchItem } from "./filter";
@@ -135,6 +136,7 @@ export async function applyRefilter(db: Db, plan: RefilterPlan): Promise<void> {
         })
         .where(and(eq(items.id, change.id), eq(items.state, change.from)));
     }
+    await lockSources(tx, plan.packId);
     await tx.update(sourcesTable).set({ readingKey: null }).where(eq(sourcesTable.packId, plan.packId));
   });
 }

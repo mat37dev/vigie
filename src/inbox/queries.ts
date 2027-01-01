@@ -205,6 +205,9 @@ export async function listInbox(
 /**
  * Marks an item read for a member. False when it already was, or when the item does not exist: the row is
  * only written for an existing item, so an unknown id never reaches the foreign key.
+ *
+ * The item is locked before the row is written. The foreign key takes the same lock, but after the row: `runRehash`,
+ * which locks the items and then writes rows here, could wait for that row while this waits for the items.
  */
 export async function markRead(db: Db, itemId: number, userId: string): Promise<boolean> {
   const added = await db
@@ -213,7 +216,8 @@ export async function markRead(db: Db, itemId: number, userId: string): Promise<
       db
         .select({ itemId: items.id, userId: sql<string>`${userId}`.as("user_id"), readAt: sql<Date>`now()`.as("read_at") })
         .from(items)
-        .where(eq(items.id, itemId)),
+        .where(eq(items.id, itemId))
+        .for("key share"),
     )
     .onConflictDoNothing()
     .returning({ itemId: itemReads.itemId });
@@ -407,6 +411,7 @@ export type ReadBatchView = { packId: string; userId: string; ownerHandle?: stri
  * the member's batch for the pack, replacing the previous one, so it can be undone. Only the given items that
  * belong to the view are touched: the pack, still to triage, and the member's sources when the view is "my
  * sources". Returns the ids newly marked; none when they all were read already, and then no batch is written.
+ * The items are locked before the rows are written, as in `markRead`.
  */
 export async function markShownRead(db: Db, itemIds: readonly number[], view: ReadBatchView): Promise<number[]> {
   if (itemIds.length === 0) {
@@ -427,7 +432,8 @@ export async function markShownRead(db: Db, itemIds: readonly number[], view: Re
               eq(items.state, "new"),
               view.ownerHandle === undefined ? undefined : sql`lower(${sources.owner}) = lower(${view.ownerHandle})`,
             ),
-          ),
+          )
+          .for("key share", { of: items }),
       )
       .onConflictDoNothing()
       .returning({ itemId: itemReads.itemId });

@@ -1,24 +1,25 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, like, sql } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { Client, Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { RawEntry } from "@/collect/connectors";
 import { urlHash } from "@/collect/normalize";
 import { applyRefilter, type RefilterChange } from "@/collect/refilter";
-import { adoptStoredLinks } from "@/collect/rehash";
+import { adoptStoredLinks, runRehash } from "@/collect/rehash";
 import { runCollect } from "@/collect/run";
+import { syncPacks } from "@/collect/sync";
 import { FILTERED_RETENTION_DAYS, tidyItems } from "@/collect/tidy";
 import type { Db } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
 import * as schema from "@/db/schema";
-import { items } from "@/db/schema";
-import { discardItems, markShownRead, setDiscardReason, undoDiscard } from "@/inbox/queries";
+import { itemReads, items, sources } from "@/db/schema";
+import { discardItems, markRead, markShownRead, setDiscardReason, undoDiscard } from "@/inbox/queries";
 import { addPack, addUser } from "../helpers/inbox";
 import { makePack, makeSource } from "../helpers/packs";
 
 /*
- * Two writes that touch the same items at the same moment must lock them in the same order, or each may end up
+ * Two writes that touch the same rows at the same moment must lock them in the same order, or each may end up
  * waiting for the other: Postgres then cancels one of them. The in-memory database of the other tests has a
  * single connection and cannot show it, so these run on a real server, in a database of their own that is created
  * here and dropped at the end.
@@ -109,10 +110,15 @@ async function collect(): Promise<void> {
 }
 
 /**
- * Runs the two writes at the same moment: another connection holds one item, at random, until each of them has
- * either finished or is waiting for a lock. `flip` starts the second one first.
+ * Runs the two writes at the same moment: another connection holds one row of `held`, at random, until each of them
+ * has either finished or is waiting for a lock. `flip` starts the second one first.
  */
-async function together(first: () => Promise<unknown>, second: () => Promise<unknown>, flip: boolean): Promise<void> {
+async function together(
+  first: () => Promise<unknown>,
+  second: () => Promise<unknown>,
+  flip: boolean,
+  held: "items" | "sources" = "items",
+): Promise<void> {
   const gate = await pool.connect();
   const running: Promise<unknown>[] = [];
   let settled = 0;
@@ -131,7 +137,7 @@ async function together(first: () => Promise<unknown>, second: () => Promise<unk
   };
   try {
     await gate.query("begin");
-    await gate.query("select id from items order by random() limit 1 for update");
+    await gate.query(`select id from ${held} order by random() limit 1 for update`);
     for (const write of flip ? [second, first] : [first, second]) await start(write);
   } finally {
     await gate.query("rollback");
@@ -184,7 +190,41 @@ function adopt(): Promise<void> {
   return adoptStoredLinks(db, "sf", new Map(links.map((url) => [urlHash(url), [formerHash(url)]])));
 }
 
-describe("writes that touch the same items at the same moment", () => {
+const feeds = Array.from({ length: 12 }, (_, index) => makeSource(`feed-${index}`));
+
+/** Gives the pack more sources, stored in the reverse of the order of its file, which the synchronisation follows. */
+async function storeFeeds(): Promise<void> {
+  await db.delete(sources).where(like(sources.key, "feed-%"));
+  await db.insert(sources).values(
+    feeds.toReversed().map(({ id, ...feed }) => ({ ...feed, id: `sf/${id}`, packId: "sf", key: id, readingKey: "read" })),
+  );
+}
+
+/**
+ * Stores each link twice, under its current hash and under a former one that `items:rehash` merges into it. Ada has
+ * read the second of each: the merge marks the first read for her. Returns the ids of the first ones.
+ */
+async function storeTwice(): Promise<number[]> {
+  const ids = await storeLinks();
+  const again = await db
+    .insert(items)
+    .values(
+      links.map((url) => ({
+        packId: "sf",
+        sourceId: "sf/b",
+        url,
+        urlHash: formerHash(url),
+        title: "A post about lwc",
+        excerpt: "An excerpt",
+        lang: "en" as const,
+      })),
+    )
+    .returning({ id: items.id });
+  await db.insert(itemReads).values(again.map(({ id }) => ({ itemId: id, userId: "ada" })));
+  return ids;
+}
+
+describe("writes that touch the same rows at the same moment", () => {
   it("a bulk discard and a collection", async () => {
     await rounds(async (flip) => {
       const ids = await storeLinks();
@@ -267,6 +307,35 @@ describe("writes that touch the same items at the same moment", () => {
       const ids = await storeLinks();
       await together(() => discardItems(db, ids, byAda), () => markShownRead(db, ids, { packId: "sf", userId: "bob" }), flip);
       expect(await countWhere(sql`state = 'discarded'`)).toBe(LINKS);
+    });
+  });
+
+  it("the new terms of a pack and the synchronisation of its sources", async () => {
+    const pack = makePack("sf", [...feeds, makeSource("a"), makeSource("b")]);
+    await rounds(async (flip) => {
+      const ids = await storeLinks();
+      await storeFeeds();
+      await together(() => refilter(ids), () => syncPacks(db, [pack], new Date()), flip, "sources");
+      expect(await countWhere(sql`axes = array['data']`)).toBe(LINKS);
+      expect(await db.$count(sources, sql`reading_key is null and removed_at is null and key like 'feed-%'`)).toBe(feeds.length);
+    });
+  });
+
+  it("the merge of links stored twice and a page marked read", async () => {
+    await rounds(async (flip) => {
+      const ids = await storeTwice();
+      await together(() => runRehash(db, true), () => markShownRead(db, ids, byAda), flip);
+      expect(await db.$count(items)).toBe(LINKS);
+      expect(await db.$count(itemReads, eq(itemReads.userId, "ada"))).toBe(LINKS);
+    });
+  });
+
+  it("the merge of links stored twice and an item marked read", async () => {
+    await rounds(async (flip) => {
+      const ids = await storeTwice();
+      await together(() => runRehash(db, true), () => markRead(db, ids[0], "ada"), flip);
+      expect(await db.$count(items)).toBe(LINKS);
+      expect(await db.$count(itemReads, eq(itemReads.userId, "ada"))).toBe(LINKS);
     });
   });
 });
